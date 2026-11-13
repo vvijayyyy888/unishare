@@ -1,0 +1,177 @@
+export const SECTORS = [
+  "Computer Science",
+  "Medicine",
+  "Law",
+  "Business",
+  "Engineering",
+  "Natural Sciences",
+  "Humanities",
+] as const;
+
+export type Sector = (typeof SECTORS)[number];
+
+import type { MaterialType } from "./constants";
+
+export type { MaterialType };
+
+export type UploaderRole = "student" | "professor";
+
+import type { ContentFileType, FileType } from "./file-types";
+
+export type { ContentFileType, FileType };
+
+/** One file of a material: a single upload has one, a ZIP upload has one per chosen file. */
+export interface MaterialFile {
+  id: string;
+  name: string;
+  type: ContentFileType;
+  path: string;
+  sizeBytes: number;
+  /** Public URL of the original, for viewing and downloading. */
+  url: string;
+  /** This file's own extracted text (the material's `content` combines all files). */
+  text: string;
+}
+
+export interface Material {
+  id: string;
+  title: string;
+  course?: string;
+  sector: Sector;
+  materialType: MaterialType;
+  /** The uploader's current role (from their profile). */
+  role: UploaderRole;
+  uploaderId: string;
+  uploaderName: string;
+  description: string;
+  /** ISO 8601 timestamp */
+  uploadedAt: string;
+  sizeBytes: number;
+  fileName: string;
+  fileType: FileType;
+  /** Path of the original file inside the "documents" storage bucket. */
+  filePath: string;
+  /** "private": only the uploader can see it, its files and its AI results. */
+  visibility: Visibility;
+  /** Text extracted from the document, used for preview and AI tools. Empty in list views. */
+  content: string;
+}
+
+export interface Profile {
+  id: string;
+  fullName: string;
+  role: UploaderRole;
+  university: string;
+  createdAt: string;
+}
+
+// ---- Filters ----
+
+export type RoleFilter = "all" | UploaderRole;
+export type DateFilter = "any" | "24h" | "7d" | "30d";
+export type SortOrder = "newest" | "oldest";
+
+export type Visibility = "public" | "private";
+export type VisibilityFilter = "all" | Visibility;
+
+export interface MaterialFilters {
+  query: string;
+  sector: Sector | "all";
+  materialType: MaterialType | "all";
+  role: RoleFilter;
+  date: DateFilter;
+  sort: SortOrder;
+  /** Only used on My uploads (everywhere else lists public materials only). */
+  visibility: VisibilityFilter;
+}
+
+// ---- Study tools ----
+
+export type StudyTool = "summary" | "quiz" | "mindmap" | "concepts" | "tutor";
+
+/** Tools that produce a one-shot result via `generate()`. Summary, quiz and tutor have their own generators. */
+export type GeneratedTool = "mindmap" | "concepts";
+
+/** Used only by the offline placeholder in ai-placeholder.ts. */
+export type SummaryLength = "short" | "standard" | "detailed";
+
+/**
+ * The old paragraph summary, used only by the offline placeholder. The app's
+ * summary is the structured `StudySummary` in lib/ai/schemas.ts.
+ */
+export interface StudySummary {
+  /** What the document is about, in one sentence. */
+  oneSentence: string;
+  /** Connected paragraphs of 2–4 short sentences, one main idea each. */
+  paragraphs: string[];
+  /** The single most important point, in one sentence. */
+  takeaway: string;
+  /** 3–5 terms to bold (first occurrence only). */
+  keyTerms: string[];
+}
+
+export type QuizDifficulty = "easy" | "medium" | "hard";
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string;
+  difficulty: QuizDifficulty;
+  /** Short name of the concept or fact the question tests, e.g. "Big-O". */
+  topic: string;
+}
+
+export interface MindMapNode {
+  label: string;
+  /** One short sentence, shown in a popover. */
+  note?: string;
+  marker?: "important" | "question" | "idea" | "example" | "warning";
+  /** A summary of this topic's sub-points, drawn as a bracket beside them. */
+  summary?: string;
+  children?: MindMapNode[];
+}
+
+export interface Concept {
+  term: string;
+  definition: string;
+  whyItMatters: string;
+}
+
+export interface ToolResultMap {
+  mindmap: MindMapNode;
+  concepts: Concept[];
+}
+
+// ---- AI tutor ----
+
+/**
+ * Conversation state the tutor attaches to its own messages, so the next reply
+ * can follow on (e.g. grading a "Quiz me" answer). A real model reads the whole
+ * history instead, so it can ignore this.
+ */
+export interface TutorMeta {
+  /** Concept the message was about, for follow-ups like "explain simpler". */
+  topic?: string;
+  /** The tutor asked a check-your-understanding question about `topic`. */
+  awaitingCheck?: boolean;
+  /** A "Quiz me" question waiting for the student's answer. */
+  quiz?: { term: string; options: string[]; answerIndex: number; asked: string[]; correct: number; total: number };
+  /** Final score of a finished "Quiz me" round. */
+  quizResult?: { correct: number; total: number };
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  /** Clickable follow-ups shown under a tutor message. */
+  suggestions?: string[];
+  meta?: TutorMeta;
+  /** An error shown in place of a reply; not sent to the model as history. */
+  failed?: boolean;
+}
+
+/** Streamed tutor output: text arrives in pieces, then the follow-ups. */
+export type TutorEvent =
+  | { type: "token"; text: string }
+  | { type: "done"; suggestions: string[]; meta?: TutorMeta };

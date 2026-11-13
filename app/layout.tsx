@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import AuthProvider from "@/components/AuthProvider";
+import Sidebar from "@/components/Sidebar";
+import TopBar from "@/components/TopBar";
+import UploadManagerProvider from "@/components/UploadManager";
+import ThemeProvider from "@/components/ThemeProvider";
+import { themeScript } from "@/lib/theme";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "UniShare",
+  description: "Share study materials and learn from them with AI study tools.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // The inline theme script adds `.dark` / color-scheme before React hydrates.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-full font-sans">
+        <ThemeProvider>
+          <AuthProvider>
+            <UploadManagerProvider>
+              <div className="flex min-h-screen">
+                <Sidebar />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <TopBar />
+                  {/* Pages that need the full width (the two-pane material view) mark themselves with data-wide. */}
+                  <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12 has-[[data-wide]]:max-w-[110rem] has-[[data-wide]]:py-6 sm:has-[[data-wide]]:py-8">
+                    {children}
+                  </main>
+                </div>
+              </div>
+            </UploadManagerProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

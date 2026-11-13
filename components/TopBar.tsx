@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import AuthMenu from "./AuthMenu";
+import MobileNav from "./MobileNav";
+import ThemeToggle from "./ThemeToggle";
+
+/** Slim top bar: menu + wordmark on phones; theme switch and account on the right. */
+export default function TopBar() {
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+      <MobileNav />
+      <Link href="/" className="rounded-full text-lg font-bold tracking-tight md:hidden">
+        UniShare
+      </Link>
+      <div className="ml-auto flex items-center gap-2">
+        <ThemeToggle />
+        <Suspense fallback={<div className="h-9 w-9" aria-hidden="true" />}>
+          <AuthMenu />
+        </Suspense>
+      </div>
+    </header>
+  );
+}

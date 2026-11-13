@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+type NavId = "browse" | "books" | "my-uploads" | "upload" | "convert";
+
+const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[] = [
+  {
+    id: "browse",
+    href: "/",
+    label: "Browse",
+    icon: (
+      <>
+        <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+      </>
+    ),
+  },
+  {
+    id: "books",
+    href: "/books",
+    label: "Books",
+    // Open book
+    icon: <path d="M12 6.5C10.4 5.1 8 4.5 3.5 4.5v13c4.5 0 6.9.6 8.5 2 1.6-1.4 4-2 8.5-2v-13c-4.5 0-6.9.6-8.5 2zm0 0v13" />,
+  },
+  {
+    id: "my-uploads",
+    href: "/my-uploads",
+    label: "My uploads",
+    // Folder with a person: your own files
+    icon: (
+      <>
+        <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+        <circle cx="12" cy="12.5" r="1.8" />
+        <path d="M8.8 17.2a3.4 3.4 0 0 1 6.4 0" />
+      </>
+    ),
+  },
+  {
+    id: "upload",
+    href: "/upload",
+    label: "Upload",
+    icon: <path d="M12 15V4m0 0-4 4m4-4 4 4M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />,
+  },
+  {
+    id: "convert",
+    href: "/convert",
+    label: "Convert files",
+    icon: <path d="M4 8h13m0 0-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0 3.5-3.5M7 16l3.5 3.5" />,
+  },
+];
+
+function activeFor(pathname: string): NavId | undefined {
+  if (pathname === "/" || pathname.startsWith("/materials/")) return "browse";
+  if (pathname.startsWith("/books")) return "books";
+  if (pathname.startsWith("/my-uploads")) return "my-uploads";
+  if (pathname.startsWith("/upload")) return "upload";
+  if (pathname.startsWith("/convert")) return "convert";
+  return undefined;
+}
+
+function Items({ active, onNavigate }: { active?: NavId; onNavigate?: () => void }) {
+  return (
+    <ul className="space-y-1">
+      {ITEMS.map((item) => {
+        const isActive = item.id === active;
+        return (
+          <li key={item.id}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={isActive ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-sidebar-active text-sidebar-active-foreground"
+                  : "text-muted hover:bg-subtle hover:text-foreground"
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {item.icon}
+              </svg>
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  return <Items active={activeFor(usePathname())} onNavigate={onNavigate} />;
+}
+
+/** Fallback without active highlighting, rendered while the pathname resolves. */
+export function StaticSidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  return <Items onNavigate={onNavigate} />;
+}

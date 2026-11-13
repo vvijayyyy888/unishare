@@ -1,0 +1,313 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: <html class="dark"> is set by the inline script / ThemeProvider. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * ---- Design tokens ----
+ * Monochrome: the brand is black and white only. Green/red exist purely as
+ * functional feedback (quiz answers, errors). Every text pair is WCAG AA;
+ * form-field borders are darker than card borders to meet the 3:1 UI rule.
+ */
+:root {
+  --background: #ffffff;
+  --card: #ffffff;
+  --field: #ffffff;
+  --foreground: #0a0a0a;
+  --muted: #5f5f5f;
+  --placeholder: #737373;
+  --border: #e5e5e5;
+  --field-border: #8f8f8f;
+
+  --primary: #0a0a0a;
+  --primary-hover: #262626;
+  --on-primary: #ffffff;
+  --secondary: #efefef;
+  --secondary-hover: #e2e2e2;
+  --on-secondary: #0a0a0a;
+  /* Hover wash and active pills */
+  --subtle: #f2f2f2;
+
+  --sidebar: #ffffff;
+  --sidebar-border: #e5e5e5;
+  --sidebar-active: #f2f2f2;
+  --sidebar-active-foreground: #0a0a0a;
+
+  --success: #2f6b45;
+  --success-soft: #edf5ef;
+  --success-border: #4f8a63;
+  --danger: #a3302f;
+  --danger-soft: #faeeed;
+  --danger-border: #c0504d;
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --card: #141414;
+  --field: #141414;
+  --foreground: #f5f5f5;
+  --muted: #a3a3a3;
+  --placeholder: #8c8c8c;
+  --border: #262626;
+  --field-border: #6b6b6b;
+
+  --primary: #f5f5f5;
+  --primary-hover: #d4d4d4;
+  --on-primary: #0a0a0a;
+  --secondary: #1f1f1f;
+  --secondary-hover: #2a2a2a;
+  --on-secondary: #f5f5f5;
+  --subtle: #1f1f1f;
+
+  --sidebar: #0a0a0a;
+  --sidebar-border: #262626;
+  --sidebar-active: #1f1f1f;
+  --sidebar-active-foreground: #f5f5f5;
+
+  --success: #7cc495;
+  --success-soft: #13241a;
+  --success-border: #4f9a6a;
+  --danger: #ec8a86;
+  --danger-soft: #2a1414;
+  --danger-border: #b8524e;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-field: var(--field);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-placeholder: var(--placeholder);
+  --color-border: var(--border);
+  --color-field-border: var(--field-border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-on-secondary: var(--on-secondary);
+  --color-subtle: var(--subtle);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  /* One consistent, visible focus ring for every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--foreground);
+    color: var(--background);
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-xl border border-field-border bg-field px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors focus:border-foreground focus:ring-2 focus:ring-foreground/15;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-5 py-2.5 text-sm font-medium text-on-secondary transition-colors hover:bg-secondary-hover disabled:opacity-60;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-subtle;
+  }
+
+  /* Inline text link: same colour as body text, so it's told apart by the underline. */
+  .link {
+    @apply font-medium text-foreground underline decoration-field-border underline-offset-4 transition-colors hover:decoration-foreground;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-border bg-card;
+  }
+}
+
+/* Phone navigation drawer (a modal <dialog>) */
+html:has(dialog.drawer[open]) {
+  overflow: hidden;
+}
+dialog.drawer[open] {
+  animation: drawer-in 0.2s ease-out;
+}
+dialog.drawer[open]::backdrop {
+  animation: fade-in 0.2s ease-out;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.drawer[open],
+  dialog.drawer[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* Indeterminate progress bar for conversions */
+.progress-indeterminate {
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   PDF viewer text layer (adapted from pdfjs-dist/web/pdf_viewer.css). The text
+   sits transparently over the rendered page, so it can be selected and quoted.
+   --------------------------------------------------------------------------- */
+.pdf-page .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.pdf-page .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-page .textLayer .markedContent {
+  display: contents;
+}
+.pdf-page .textLayer ::selection {
+  background: rgb(0 0 0 / 0.25);
+  color: transparent;
+}
+.pdf-page .textLayer br::selection {
+  background: transparent;
+}
+.pdf-page .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.pdf-page .textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Mind map (React Flow). Connection points are invisible; the selection,
+   search matches and the collapse knob are drawn here.
+   --------------------------------------------------------------------------- */
+.mm-root .react-flow__handle.mm-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.mm-root .react-flow__node {
+  cursor: pointer;
+}
+.mm-root .react-flow__node.dragging {
+  cursor: grabbing;
+}
+.mm-root .mm-selected {
+  outline: 2.5px solid var(--mm-text);
+  outline-offset: 3px;
+}
+.mm-root .mm-match {
+  box-shadow: 0 0 0 4px #f59e0b;
+}
+.mm-root .mm-knob-open {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.mm-root .mm-topic:hover .mm-knob-open,
+.mm-root .mm-selected .mm-knob-open,
+.mm-root .mm-knob-open:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mm-root .mm-knob-open {
+    opacity: 1;
+  }
+  /* Bigger touch targets for the knob on phones and tablets. */
+  .mm-root .mm-knob {
+    min-width: 26px;
+    height: 26px;
+  }
+}
+.mm-root .react-flow__attribution {
+  background: transparent;
+}
