@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { QUIZ_QUESTION_CHOICES } from "@/lib/ai";
+import type { QuizMode } from "@/lib/study-options";
 import type { QuizQuestion } from "@/lib/types";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -68,10 +69,13 @@ function resultMessage(correct: number, total: number) {
 export default function QuizView({
   questions,
   resultsExtra,
+  mode = "practice",
 }: {
   questions: QuizQuestion[];
   /** Extra controls shown at the bottom of the results card (e.g. "New quiz"). */
   resultsExtra?: ReactNode;
+  /** "practice": right or wrong after each answer. "exam": everything is revealed at the end. */
+  mode?: QuizMode;
 }) {
   // Which questions are in the current round (all, or only the ones missed last time).
   const [savedRound, setRound] = useState(() => questions.map((_, i) => i));
@@ -124,7 +128,7 @@ export default function QuizView({
       >
         <span>
           {roundNumber > 1 && <span className="font-normal text-muted">Retry {roundNumber - 1} · </span>}
-          Score: {correct} / {answered}
+          {mode === "exam" && !finished ? "Exam mode" : `Score: ${correct} / ${answered}`}
         </span>
         <span className="font-normal text-muted">
           {answered} of {round.length} answered
@@ -136,6 +140,8 @@ export default function QuizView({
           const q = questions[qi];
           const chosen = answers[qi];
           const isAnswered = chosen !== undefined;
+          // Exam mode keeps answers hidden until every question is answered.
+          const revealed = isAnswered && (mode === "practice" || finished);
           const gotItRight = chosen === q.answerIndex;
           return (
             <li key={`${roundNumber}-${qi}`} className="rounded-2xl border border-border p-5">
@@ -149,8 +155,10 @@ export default function QuizView({
                     const isCorrect = oi === q.answerIndex;
                     const isChosen = oi === chosen;
                     let style = "border-field-border bg-field hover:bg-subtle";
-                    if (isAnswered && isCorrect) style = "border-success-border bg-success-soft";
-                    else if (isAnswered && isChosen) style = "border-danger-border bg-danger-soft";
+                    if (revealed && isCorrect) style = "border-success-border bg-success-soft";
+                    else if (revealed && isChosen) style = "border-danger-border bg-danger-soft";
+                    else if (revealed) style = "border-border bg-field text-muted";
+                    else if (isChosen) style = "border-foreground bg-subtle font-medium";
                     else if (isAnswered) style = "border-border bg-field text-muted";
                     return (
                       <button
@@ -163,12 +171,12 @@ export default function QuizView({
                       >
                         <span className="mt-px font-bold">{LETTERS[oi]}</span>
                         <span className="flex-1">{opt}</span>
-                        {isAnswered && isCorrect && (
+                        {revealed && isCorrect && (
                           <span className="font-bold text-success" aria-label="Correct answer">
                             ✓
                           </span>
                         )}
-                        {isAnswered && isChosen && !isCorrect && (
+                        {revealed && isChosen && !isCorrect && (
                           <span className="font-bold text-danger" aria-label="Your answer, incorrect">
                             ✗
                           </span>
@@ -177,7 +185,7 @@ export default function QuizView({
                     );
                   })}
                 </div>
-                {isAnswered && (
+                {revealed && (
                   <p
                     className={`mt-3 rounded-lg border-l-4 px-3 py-2 text-sm ${
                       gotItRight ? "border-success-border bg-success-soft" : "border-danger-border bg-danger-soft"

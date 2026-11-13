@@ -1,5 +1,5 @@
 import "server-only";
-import type { z } from "zod";
+import { z } from "zod";
 import { getMaterial } from "../materials";
 import { createAdminClient } from "../supabase/admin";
 import type { Json } from "../supabase/database.types";
@@ -15,15 +15,26 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 /** Bump when prompts or result shapes change, so old cached results are no longer used. */
 const CACHE_VERSION = "v1";
 
+/**
+ * What the client asks for. Only "generate" and "regenerate" may call the AI:
+ *   lookup      the saved result for these options, or null. Never calls the AI, never counts.
+ *   generate    the saved result if there is one, otherwise a new one (counts one use).
+ *   regenerate  always a new one, replacing the saved one (counts one use).
+ */
+export const aiActionSchema = z.enum(["lookup", "generate", "regenerate"]);
+export type AiAction = z.infer<typeof aiActionSchema>;
+
 export interface AiRequestContext<B> {
   supabase: Supabase;
+  userId: string;
   material: Material;
   body: B;
   tool: ToolContext;
 }
 
 /**
- * Shared start of every AI route: signed-in user, valid body, existing material.
+ * Shared start of every AI route: signed-in user, valid body, existing material
+ * (read with the user's own session, so private materials stay private).
  * Throws AiError, which `aiErrorResponse` turns into a friendly JSON error.
  */
 export async function startAiRequest<S extends z.ZodType<{ materialId: string }>>(
@@ -47,6 +58,7 @@ export async function startAiRequest<S extends z.ZodType<{ materialId: string }>
 
   return {
     supabase,
+    userId: auth.user.id,
     material,
     body,
     tool: {
@@ -61,15 +73,38 @@ export async function startAiRequest<S extends z.ZodType<{ materialId: string }>
   };
 }
 
+// ---- One request at a time per user, material, tool and options ----
+
 /**
- * Count one AI call against the user's daily limit, then run `fn`. The call is
- * claimed before generating and is not given back if generation fails, so
- * parallel requests can't slip past the limit.
+ * Generations running now, by user + material + tool + options. In-memory, so
+ * it covers one server process (enough to stop double clicks and a second tab).
  */
-export async function withDailyLimit<T>(supabase: Supabase, tool: AiTool, fn: () => Promise<T>): Promise<T> {
-  await claimAiCall(supabase, tool);
-  return fn();
+const inFlight = new Set<string>();
+
+export const inFlightKey = (userId: string, materialId: string, tool: AiTool, optionsKey: string) =>
+  `${userId}|${materialId}|${tool}|${optionsKey}`;
+
+/** Mark a generation as running; throws "duplicate" if the same one already is. Returns the release function. */
+export function claimInFlight(key: string): () => void {
+  if (inFlight.has(key)) throw new AiError("duplicate");
+  inFlight.add(key);
+  let released = false;
+  return () => {
+    if (!released) inFlight.delete(key);
+    released = true;
+  };
 }
+
+export async function withInFlight<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const release = claimInFlight(key);
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+// ---- The daily limit ----
 
 /** The limit itself lives in the database (app_settings.ai_daily_limit), out of the caller's reach. */
 export async function claimAiCall(supabase: Supabase, tool: AiTool): Promise<string> {
@@ -86,6 +121,65 @@ export async function claimAiCall(supabase: Supabase, tool: AiTool): Promise<str
   if (!data) throw new AiError("daily_limit");
   return data;
 }
+
+/**
+ * Give back a claimed use. Only the server can (service role): users have no
+ * way to delete their own rows, so the limit can't be reset from the browser.
+ * Used only when the student cancelled before any result was produced.
+ */
+export async function refundAiCall(claimId: string) {
+  const admin = createAdminClient();
+  if (!admin) return;
+  const { error } = await admin.from("ai_calls").delete().eq("id", claimId);
+  if (error) console.error("[ai] refund failed", error);
+  else console.info("[ai] cancelled before a result: use refunded", claimId);
+}
+
+/**
+ * Count one AI use, then run `fn`. The use is claimed first, so parallel
+ * requests can't slip past the limit. If the student cancels (the request is
+ * aborted) before a result exists, the use is given back. Other failures still
+ * count, as before.
+ */
+export async function generateCounted<T>(
+  ctx: Pick<AiRequestContext<unknown>, "supabase" | "tool">,
+  tool: AiTool,
+  fn: () => Promise<T>,
+  timer?: StepTimer,
+): Promise<T> {
+  const claim = () => claimAiCall(ctx.supabase, tool);
+  const claimId = timer ? await timer.time("claim daily call", claim) : await claim();
+  console.info(`[ai] AI call: ${tool}`);
+  try {
+    return await fn();
+  } catch (err) {
+    if (ctx.tool.signal?.aborted) await refundAiCall(claimId);
+    throw err;
+  }
+}
+
+/** Uses left today for the signed-in user (null when unknown). */
+export async function aiUsage(supabase: Supabase, userId: string) {
+  let limit = 20;
+  const admin = createAdminClient();
+  if (admin) {
+    const { data } = await admin.from("app_settings").select("value").eq("key", "ai_daily_limit").maybeSingle();
+    if (data?.value != null) limit = Math.max(0, data.value);
+  }
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  const { count, error } = await supabase
+    .from("ai_calls")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", startOfDay.toISOString());
+  if (error) return null;
+  const used = count ?? 0;
+  const resetsAt = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  return { limit, used, remaining: Math.max(0, limit - used), resetsAt };
+}
+
+// ---- The shared cache ----
 
 /** Cache key for a tool's options, e.g. "v1:length=short". */
 export function optionsKey(options: Record<string, string | number>): string {
@@ -138,27 +232,29 @@ export async function writeCache(
 }
 
 /**
- * The cached result for this material, tool and options, or a new one (which
- * counts against the daily limit and is then cached). `fresh` skips the cache
- * read and replaces the cached result.
+ * The result for this material, tool and options, by action:
+ *   lookup      the cached result or null (no AI call, nothing counted)
+ *   generate    the cached result, or a new one (counts one use, then cached)
+ *   regenerate  a new one that replaces the cached one (counts one use)
+ * A second identical generation from the same user while one runs is rejected.
  */
 export async function cachedOrGenerate<S extends z.ZodType>(
   ctx: AiRequestContext<unknown>,
-  options: { tool: AiTool; optionsKey: string; fresh?: boolean; schema: S; generate: () => Promise<z.infer<S>>; timer?: StepTimer },
-): Promise<{ result: z.infer<S>; cached: boolean }> {
+  options: { tool: AiTool; optionsKey: string; action: AiAction; schema: S; generate: () => Promise<z.infer<S>>; timer?: StepTimer },
+): Promise<{ result: z.infer<S> | null; cached: boolean }> {
   const key = { materialId: ctx.material.id, tool: options.tool, optionsKey: options.optionsKey };
-  if (!options.fresh) {
-    const read = () => readCache(ctx.supabase, key, options.schema);
-    const hit = options.timer ? await options.timer.time("cache read", read) : await read();
-    if (hit !== null) return { result: hit, cached: true };
-  }
   const timer = options.timer;
-  const result = timer
-    ? await timer.time("claim daily call", () => claimAiCall(ctx.supabase, options.tool)).then(options.generate)
-    : await withDailyLimit(ctx.supabase, options.tool, options.generate);
-  const write = () => writeCache(key, result, ctx.tool.provider);
-  await (timer ? timer.time("cache write", write) : write());
-  return { result, cached: false };
+  if (options.action !== "regenerate") {
+    const read = () => readCache(ctx.supabase, key, options.schema);
+    const hit = timer ? await timer.time("cache read", read) : await read();
+    if (hit !== null || options.action === "lookup") return { result: hit, cached: hit !== null };
+  }
+  return withInFlight(inFlightKey(ctx.userId, key.materialId, key.tool, key.optionsKey), async () => {
+    const result = await generateCounted(ctx, options.tool, options.generate, timer);
+    const write = () => writeCache(key, result, ctx.tool.provider);
+    await (timer ? timer.time("cache write", write) : write());
+    return { result, cached: false };
+  });
 }
 
 export function aiJson(body: unknown, status = 200) {

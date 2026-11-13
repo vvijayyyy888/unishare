@@ -89,6 +89,13 @@ export type Database = {
         Update: { data?: Json; updated_at?: string };
         Relationships: [];
       };
+      /** Server-only settings (service role). */
+      app_settings: {
+        Row: { key: string; value: number | null };
+        Insert: { key: string; value?: number | null };
+        Update: { value?: number | null };
+        Relationships: [];
+      };
       ai_calls: {
         Row: { id: string; user_id: string; tool: string; created_at: string };
         Insert: never;

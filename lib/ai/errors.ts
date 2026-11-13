@@ -6,6 +6,7 @@ export type AiErrorCode =
   | "not_configured"
   | "not_found"
   | "invalid"
+  | "duplicate"
   | "failed";
 
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
@@ -16,6 +17,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_configured: "AI isn't set up on this server yet.",
   not_found: "This material doesn't exist or is private.",
   invalid: "That request wasn't valid. Please reload the page and try again.",
+  duplicate: "This is already being generated. It will appear in a moment.",
   failed: "Something went wrong with the AI. Please try again.",
 };
 
@@ -27,6 +29,7 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   not_configured: 503,
   not_found: 404,
   invalid: 400,
+  duplicate: 409,
   failed: 500,
 };
 

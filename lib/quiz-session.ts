@@ -5,7 +5,15 @@ import type { QuizQuestion } from "./types";
 
 export interface QuizSession {
   /** The quiz on screen, if any. */
-  current: { questions: QuizQuestion[]; number: number; requested: number } | null;
+  current: {
+    questions: QuizQuestion[];
+    number: number;
+    requested: number;
+    /** The options that produced it (count and question types). */
+    optionsId: string;
+    /** A saved quiz (no AI call was made for it). */
+    saved: boolean;
+  } | null;
   /** Quizzes generated since the session began or since "Start over". */
   generated: number;
   /** Topics tested so far (lower-cased for comparison, original kept for prompts). */
@@ -36,8 +44,14 @@ function set(id: string, next: QuizSession) {
 }
 
 /** Record a newly generated quiz and add its topics/questions to the history. */
-export function recordQuiz(id: string, questions: QuizQuestion[], requested: number, estimatedTopics?: number) {
+export function recordQuiz(
+  id: string,
+  questions: QuizQuestion[],
+  requested: number,
+  meta: { optionsId: string; saved: boolean; estimatedTopics?: number },
+) {
   const s = getQuizSession(id);
+  const { estimatedTopics } = meta;
   const seen = new Set(s.coveredTopics.map((t) => t.toLowerCase()));
   const newTopics = questions.map((q) => q.topic).filter((t) => {
     const key = t.toLowerCase();
@@ -46,10 +60,10 @@ export function recordQuiz(id: string, questions: QuizQuestion[], requested: num
     return true;
   });
   set(id, {
-    current: { questions, number: s.generated + 1, requested },
+    current: { questions, number: s.generated + 1, requested, optionsId: meta.optionsId, saved: meta.saved },
     generated: s.generated + 1,
     coveredTopics: [...s.coveredTopics, ...newTopics],
-    askedQuestions: [...s.askedQuestions, ...questions.map((q) => q.question)],
+    askedQuestions: [...new Set([...s.askedQuestions, ...questions.map((q) => q.question)])],
     estimatedTopics: estimatedTopics ?? s.estimatedTopics,
   });
 }

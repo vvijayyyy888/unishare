@@ -1,4 +1,5 @@
 import "server-only";
+import { DEFAULT_SUMMARY_STYLE, type SummaryStyle } from "../study-options";
 import { cleanExtractedText } from "../clean-text";
 import { BUCKET } from "../materials";
 import type { createClient } from "../supabase/server";
@@ -59,7 +60,7 @@ export async function studySummary(
   ctx: ToolContext,
   pdf: AiFile | null,
   extractedText: string,
-  { timer, onEvent }: { timer?: StepTimer; onEvent?: (event: SummaryEvent) => void } = {},
+  { timer, onEvent, style = DEFAULT_SUMMARY_STYLE }: { timer?: StepTimer; onEvent?: (event: SummaryEvent) => void; style?: SummaryStyle } = {},
 ): Promise<StudySummary> {
   const settings = PROVIDER_SETTINGS[ctx.provider];
   const t = <T,>(step: string, fn: () => Promise<T> | T) => (timer ? timer.time(step, fn) : Promise.resolve(fn()));
@@ -90,7 +91,7 @@ export async function studySummary(
   // 1. Scanned PDFs (or every PDF, if configured): the file itself.
   if (pdf) {
     try {
-      summary = await writeSummary("AI (quality, streamed): summary from PDF file", PROMPTS.studySummary("document"), [
+      summary = await writeSummary("AI (quality, streamed): summary from PDF file", PROMPTS.studySummary("document", style), [
         { role: "user", content: `${header}\n\nThe document is attached as a PDF. Summarise all of it.`, files: [pdf] },
       ]);
     } catch (err) {
@@ -103,7 +104,7 @@ export async function studySummary(
   // 2. Fits comfortably in one request: no sections.
   const singleCallLimit = Math.min(SUMMARY_SETTINGS.singleCallChars, settings.maxInputChars);
   if (!summary && text.length <= singleCallLimit) {
-    summary = await writeSummary("AI (quality, streamed): summary from text", PROMPTS.studySummary("document"), [
+    summary = await writeSummary("AI (quality, streamed): summary from text", PROMPTS.studySummary("document", style), [
       { role: "user", content: `${header}\n\n<document>\n${text}\n</document>` },
     ]);
   }
@@ -163,7 +164,7 @@ export async function studySummary(
         .map((n, i) => `\n### Part ${i + 1}\n${n ? JSON.stringify(n) : "(This part could not be read. Mention it in \"gaps\".)"}`)
         .join("\n")}`,
     };
-    summary = await writeSummary("AI (quality, streamed): combine section notes", PROMPTS.studySummary("notes"), [notesMessage]);
+    summary = await writeSummary("AI (quality, streamed): combine section notes", PROMPTS.studySummary("notes", style), [notesMessage]);
   }
 
   const final = summary;

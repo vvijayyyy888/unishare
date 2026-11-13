@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { prefetchSummary } from "@/lib/ai";
 import { extractText } from "@/lib/extract-text";
 import { fetchPreviewStates, hasPreview, requestPreview, type PreviewState } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
@@ -104,8 +103,6 @@ export function useUploadManager(): UploadManagerValue {
 
 /** Files uploaded at the same time; the rest wait in the queue. */
 const CONCURRENCY = 3;
-/** Summaries started in the background after publishing, at most this many a minute. */
-const MAX_PREFETCH_PER_MINUTE = 3;
 /** How often the panel checks on previews being prepared on the server. */
 const PREVIEW_POLL_MS = 4000;
 const ACTIVE: FileStatus[] = ["queued", "uploading", "extracting"];
@@ -123,7 +120,6 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
   const [announcement, setAnnouncement] = useState("");
   const jobsRef = useRef<UploadJob[]>([]);
   const controllers = useRef(new Map<string, AbortController>());
-  const prefetchTimes = useRef<number[]>([]);
   const userId = auth.status === "signedIn" ? auth.user.id : null;
 
   const commit = useCallback((next: UploadJob[]) => {
@@ -217,14 +213,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       patchJob(jobId, { phase: converting ? "converting" : "done", materialId: data.id });
       setAnnouncement(converting ? `${job.details.title}: preparing the slides` : `Upload complete: ${job.details.title}`);
       notifyMaterialsChanged();
-      // Write the summary now, so it's usually ready when someone opens the material. Each one uses
-      // an AI call, so a big batch only prefetches a few; the rest are written when first opened.
-      const now = Date.now();
-      prefetchTimes.current = prefetchTimes.current.filter((t) => now - t < 60_000);
-      if (prefetchTimes.current.length < MAX_PREFETCH_PER_MINUTE) {
-        prefetchTimes.current.push(now);
-        prefetchSummary(data.id);
-      }
+      // No AI work here: study tools only generate when the student clicks Generate.
       router.refresh();
       if (converting) void startPreviews(jobId);
     } catch (err) {

@@ -2,6 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { normaliseQuestion } from "../ai-placeholder";
 import { cleanExtractedText } from "../clean-text";
+import type { QuizType } from "../study-options";
 import type { Concept, MindMapNode, QuizQuestion } from "../types";
 import { PROVIDER_SETTINGS, type ProviderId } from "./config";
 import { sampleAcross } from "./context";
@@ -50,6 +51,7 @@ export async function concepts(ctx: ToolContext): Promise<Concept[]> {
 
 export interface QuizRequest {
   count: number;
+  types: QuizType;
   excludeTopics: string[];
   previousQuestions: string[];
 }
@@ -70,10 +72,14 @@ export async function quiz(ctx: ToolContext, request: QuizRequest): Promise<Quiz
     generateJson(quizSchema, {
       provider: ctx.provider,
       signal: ctx.signal,
-      system: PROMPTS.quiz(count, {
-        excludeTopics: excludeTopics.slice(-MAX_QUIZ_HISTORY),
-        previousQuestions: previousQuestions.slice(-MAX_QUIZ_HISTORY),
-      }),
+      system: PROMPTS.quiz(
+        count,
+        {
+          excludeTopics: excludeTopics.slice(-MAX_QUIZ_HISTORY),
+          previousQuestions: previousQuestions.slice(-MAX_QUIZ_HISTORY),
+        },
+        request.types,
+      ),
       messages: [documentMessage(ctx, document)],
     });
 

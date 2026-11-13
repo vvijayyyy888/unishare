@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   try {
     const ctx = await startAiRequest(request, "tutor", bodySchema);
     await claimAiCall(ctx.supabase, "tutor");
+    console.info("[ai] AI call: tutor");
     const stream = await tutorStream(ctx.tool, ctx.body.messages);
     return new Response(stream, {
       headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },

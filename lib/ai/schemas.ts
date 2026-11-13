@@ -91,12 +91,13 @@ export const studyNotesSchema = z.object({
 
 export const quizQuestionSchema = z.object({
   question: text,
-  options: z.array(text).length(4),
+  // 4 options for multiple choice, 2 ("True", "False") for true/false.
+  options: z.array(text).min(2).max(4),
   answerIndex: z.number().int().min(0).max(3),
   explanation: text,
   difficulty: z.enum(["easy", "medium", "hard"]).catch("medium"),
   topic: text,
-});
+}).refine((q) => q.answerIndex < q.options.length, { message: "answerIndex is not one of the options" });
 
 export const quizSchema = z.object({
   estimatedTopics: z.number().int().positive().nullish(),

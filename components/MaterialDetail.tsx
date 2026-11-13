@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { generate } from "@/lib/ai";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
 import { setQuote } from "@/lib/tutor-session";
-import type { GeneratedTool, Material, MaterialFile, StudyTool, ToolResultMap } from "@/lib/types";
+import type { GeneratedTool, Material, MaterialFile, StudyTool } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import { MaterialTypeBadge, RoleBadge, SectorBadge } from "./Badges";
-import ConceptsView from "./ConceptsView";
 import FileViewer from "./FileViewer";
-import MindMapView from "./MindMapView";
+import GeneratedToolPanel from "./GeneratedToolPanel";
 import QuizPanel from "./QuizPanel";
 import SplitPanes, { type PaneTab } from "./SplitPanes";
 import StudyBar, { STUDY_TOOLS, ToolIcon } from "./StudyBar";
@@ -19,9 +17,7 @@ import SummaryPanel from "./SummaryPanel";
 import TutorChat from "./TutorChat";
 import { VisibilityBadge, VisibilityToggle } from "./Visibility";
 
-type Results = { [K in GeneratedTool]?: ToolResultMap[K] };
-
-// Summary, quiz and tutor manage their own generation; the others run here.
+// Mind map and core concepts share one panel; summary, quiz and tutor have their own.
 const isGenerated = (tool: StudyTool | null): tool is GeneratedTool => tool === "mindmap" || tool === "concepts";
 
 export default function MaterialDetail({
@@ -40,13 +36,11 @@ export default function MaterialDetail({
   const [visibility, setVisibility] = useState(material.visibility);
   // ?tool=summary (used after an upload) opens that tool; ?file=2 opens that file.
   const requestedTool = params.get("tool");
+  // Opening a tool only shows it, ready to generate: no tool calls the AI until Generate is clicked.
   const [activeTool, setActiveTool] = useState<StudyTool | null>(() =>
-    STUDY_TOOLS.some((t) => t.id === requestedTool) && !isGenerated(requestedTool as StudyTool) ? (requestedTool as StudyTool) : null,
+    STUDY_TOOLS.some((t) => t.id === requestedTool) ? (requestedTool as StudyTool) : null,
   );
   const [tab, setTab] = useState<PaneTab>(requestedTool ? "study" : "file");
-  const [results, setResults] = useState<Results>({});
-  const [loading, setLoading] = useState<Partial<Record<GeneratedTool, boolean>>>({});
-  const [errors, setErrors] = useState<Partial<Record<GeneratedTool, string>>>({});
 
   // Materials from before multi-file uploads have no file rows: show their one original.
   const viewerFiles: MaterialFile[] = files.length
@@ -63,22 +57,8 @@ export default function MaterialDetail({
         },
       ];
 
-  async function run(tool: GeneratedTool, { fresh = false } = {}) {
-    setLoading((l) => ({ ...l, [tool]: true }));
-    setErrors((e) => ({ ...e, [tool]: undefined }));
-    try {
-      const result = await generate(tool, material.id, { fresh });
-      setResults((r) => ({ ...r, [tool]: result }));
-    } catch (err) {
-      setErrors((e) => ({ ...e, [tool]: err instanceof Error ? err.message : "Something went wrong." }));
-    } finally {
-      setLoading((l) => ({ ...l, [tool]: false }));
-    }
-  }
-
   function select(tool: StudyTool) {
     setActiveTool(tool);
-    if (isGenerated(tool) && !results[tool] && !loading[tool]) run(tool);
   }
 
   function askTutor(text: string) {
@@ -165,11 +145,6 @@ export default function MaterialDetail({
                       <ToolIcon tool={toolMeta.id} className="h-5 w-5" />
                       {toolMeta.label}
                     </h3>
-                    {isGenerated(activeTool) && results[activeTool] && !loading[activeTool] && (
-                      <button type="button" onClick={() => run(activeTool, { fresh: true })} className="btn-ghost">
-                        ↻ Regenerate
-                      </button>
-                    )}
                   </div>
                   {activeTool === "tutor" ? (
                     <TutorChat materialId={material.id} materialTitle={material.title} materialText={studyText} />
@@ -177,18 +152,9 @@ export default function MaterialDetail({
                     <QuizPanel materialId={material.id} />
                   ) : activeTool === "summary" ? (
                     <SummaryPanel materialId={material.id} fileName={material.fileName} />
-                  ) : (
-                    <ToolResult
-                      tool={activeTool}
-                      results={results}
-                      loading={!!loading[activeTool]}
-                      error={errors[activeTool]}
-                      onRetry={() => run(activeTool)}
-                      materialId={material.id}
-                      title={material.title}
-                      onAskTutor={askTutor}
-                    />
-                  )}
+                  ) : isGenerated(activeTool) ? (
+                    <GeneratedToolPanel key={activeTool} tool={activeTool} materialId={material.id} title={material.title} onAskTutor={askTutor} />
+                  ) : null}
                 </>
               )}
             </div>
@@ -265,52 +231,6 @@ function QuotableArea({ onAsk, children }: { onAsk: (text: string) => void; chil
       )}
     </div>
   );
-}
-
-function ToolResult({
-  tool,
-  results,
-  loading,
-  error,
-  onRetry,
-  materialId,
-  title,
-  onAskTutor,
-}: {
-  tool: GeneratedTool;
-  results: Results;
-  loading: boolean;
-  error?: string;
-  onRetry: () => void;
-  materialId: string;
-  title: string;
-  onAskTutor: (text: string) => void;
-}) {
-  if (loading) {
-    return (
-      <div className="flex items-center gap-3 py-8 text-sm text-muted" role="status">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-foreground border-t-transparent" aria-hidden="true" />
-        {tool === "mindmap" ? "Building the mind map…" : "Generating…"}
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="rounded-xl border border-danger-border bg-danger-soft p-4 text-sm" role="alert">
-        {error}{" "}
-        <button type="button" onClick={onRetry} className="rounded font-semibold text-danger underline">
-          Try again
-        </button>
-      </div>
-    );
-  }
-
-  switch (tool) {
-    case "mindmap":
-      return results.mindmap ? <MindMapView root={results.mindmap} materialId={materialId} title={title} onAskTutor={onAskTutor} /> : null;
-    case "concepts":
-      return results.concepts ? <ConceptsView concepts={results.concepts} /> : null;
-  }
 }
 
 export function MaterialDetailSkeleton() {

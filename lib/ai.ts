@@ -1,6 +1,7 @@
 import { parse, tutorOpeningTurn } from "./ai-placeholder";
 import { AiError, type AiErrorCode } from "./ai/errors";
 import type { StudySummary } from "./ai/schemas";
+import { DEFAULT_QUIZ_COUNT, DEFAULT_SUMMARY_STYLE, QUIZ_COUNTS, type QuizType, type SummaryStyle } from "./study-options";
 import type { ChatMessage, GeneratedTool, QuizQuestion, ToolResultMap, TutorEvent } from "./types";
 
 // Browser-side API for the study tools. Each call goes to a route under
@@ -10,8 +11,14 @@ import type { ChatMessage, GeneratedTool, QuizQuestion, ToolResultMap, TutorEven
 export { AiError };
 export type { StudySummary };
 
-export const DEFAULT_QUIZ_QUESTIONS = 12;
-export const QUIZ_QUESTION_CHOICES = [10, 12, 15, 20] as const;
+export const DEFAULT_QUIZ_QUESTIONS = DEFAULT_QUIZ_COUNT;
+export const QUIZ_QUESTION_CHOICES = QUIZ_COUNTS;
+
+/**
+ * What a study-tool request asks for. Only "generate" and "regenerate" can call
+ * the AI; "lookup" only reads a saved result (never counts against the limit).
+ */
+export type AiAction = "lookup" | "generate" | "regenerate";
 
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
@@ -38,14 +45,24 @@ async function errorFrom(res: Response): Promise<AiError> {
   return new AiError("failed");
 }
 
-/** The mind map or core concepts for a material. `fresh` asks for a new one instead of the saved one. */
+/**
+ * The mind map or core concepts for a material. "lookup" returns the saved one
+ * or null without calling the AI; "generate" returns the saved one or a new
+ * one; "regenerate" always makes a new one.
+ */
 export async function generate<T extends GeneratedTool>(
   tool: T,
   materialId: string,
-  options: { fresh?: boolean } = {},
-): Promise<ToolResultMap[T]> {
-  const data = await post<Record<string, unknown>>(`/api/ai/${tool}`, { materialId, fresh: options.fresh ?? false });
-  return data[tool] as ToolResultMap[T];
+  options: { action: AiAction; signal?: AbortSignal },
+): Promise<{ result: ToolResultMap[T] | null; cached: boolean }> {
+  const data = await post<Record<string, unknown>>(`/api/ai/${tool}`, { materialId, action: options.action }, options.signal);
+  return { result: (data[tool] ?? null) as ToolResultMap[T] | null, cached: Boolean(data.cached) };
+}
+
+/** The saved summary for these options, or null. Never calls the AI. */
+export async function lookupSummary(materialId: string, style: SummaryStyle, signal?: AbortSignal): Promise<StudySummary | null> {
+  const data = await post<{ summary: StudySummary | null }>("/api/ai/summary", { materialId, action: "lookup", style }, signal);
+  return data.summary;
 }
 
 /** What the summary route reports while it works. */
@@ -57,19 +74,24 @@ export type SummaryStreamEvent =
 /**
  * The structured study summary of a material, streamed: `onEvent` gets the
  * progress ("Reading section 2 of 5…") and the summary as it is written; the
- * promise resolves with the finished summary. `fresh` writes a new one instead
- * of using the saved one.
+ * promise resolves with the finished summary. "regenerate" writes a new one
+ * instead of using the saved one. Aborting `signal` cancels it on the server too.
  */
 export async function generateSummary(
   materialId: string,
-  options: { fresh?: boolean; signal?: AbortSignal; onEvent?: (event: SummaryStreamEvent) => void } = {},
-): Promise<StudySummary> {
+  options: {
+    action: Exclude<AiAction, "lookup">;
+    style?: SummaryStyle;
+    signal?: AbortSignal;
+    onEvent?: (event: SummaryStreamEvent) => void;
+  },
+): Promise<{ summary: StudySummary; cached: boolean }> {
   let res: Response;
   try {
     res = await fetch("/api/ai/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ materialId, fresh: options.fresh ?? false }),
+      body: JSON.stringify({ materialId, action: options.action, style: options.style ?? DEFAULT_SUMMARY_STYLE }),
       signal: options.signal,
     });
   } catch (err) {
@@ -92,25 +114,19 @@ export async function generateSummary(
       const event = JSON.parse(line) as SummaryStreamEvent | { type: "error"; message: string; code: AiErrorCode };
       if (event.type === "error") throw new AiError(event.code, event.message);
       options.onEvent?.(event);
-      if (event.type === "done") return event.summary;
+      if (event.type === "done") return { summary: event.summary, cached: event.cached };
     }
   }
   throw new AiError("failed", "The summary stopped before it was finished. Please try again.");
 }
 
-/** Start writing a new material's summary in the background (fire and forget). */
-export function prefetchSummary(materialId: string) {
-  void fetch("/api/ai/summary/prefetch", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ materialId }),
-    keepalive: true,
-  }).catch(() => {});
-}
-
 export interface QuizOptions {
+  action: AiAction;
   /** Number of questions (default 12). */
   count?: number;
+  /** Multiple choice, true/false or a mix (default multiple choice). */
+  types?: QuizType;
+  signal?: AbortSignal;
   /** Topics already tested this session; the new quiz should cover others. */
   excludeTopics?: string[];
   /** Earlier question texts; none may be repeated or rephrased. */
@@ -121,16 +137,47 @@ export interface QuizResult {
   questions: QuizQuestion[];
   /** Rough number of distinct testable topics in the material, when known. */
   estimatedTopics?: number;
+  /** True when this is a saved quiz (no AI call was made). */
+  cached?: boolean;
 }
 
-/** A quiz that avoids the topics and questions of earlier quizzes. */
-export function generateQuiz(materialId: string, options: QuizOptions = {}): Promise<QuizResult> {
-  return post<QuizResult>("/api/ai/quiz", {
-    materialId,
-    count: options.count ?? DEFAULT_QUIZ_QUESTIONS,
-    excludeTopics: options.excludeTopics ?? [],
-    previousQuestions: options.previousQuestions ?? [],
-  });
+/**
+ * A quiz. With earlier topics and questions it avoids them (never saved).
+ * "lookup" returns the saved quiz for these options, or null, without an AI call.
+ */
+export async function generateQuiz(materialId: string, options: QuizOptions): Promise<QuizResult | null> {
+  const data = await post<Omit<QuizResult, "questions"> & { questions: QuizQuestion[] | null }>(
+    "/api/ai/quiz",
+    {
+      materialId,
+      action: options.action,
+      count: options.count ?? DEFAULT_QUIZ_QUESTIONS,
+      types: options.types ?? "mcq",
+      excludeTopics: options.excludeTopics ?? [],
+      previousQuestions: options.previousQuestions ?? [],
+    },
+    options.signal,
+  );
+  return data.questions ? { questions: data.questions, estimatedTopics: data.estimatedTopics, cached: data.cached } : null;
+}
+
+export interface AiUsage {
+  signedIn: boolean;
+  limit?: number;
+  used?: number;
+  remaining?: number;
+  /** ISO time the uses reset (midnight UTC). */
+  resetsAt?: string;
+}
+
+/** AI uses left today. Reads the count; never calls the AI. */
+export async function fetchAiUsage(): Promise<AiUsage | null> {
+  try {
+    const res = await fetch("/api/ai/usage", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as AiUsage) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The tutor's first message for a material: a greeting plus suggested questions. Made locally, no AI call. */

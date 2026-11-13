@@ -1,3 +1,4 @@
+import { DEFAULT_SUMMARY_STYLE, type QuizType, type SummaryStyle } from "../study-options";
 /** Sent with a "Regenerate quiz" request, after the covered topics and earlier questions. */
 export const REGENERATE_INSTRUCTION =
   "Write new questions on different concepts, sections and facts from the material than those already covered. Do not repeat or rephrase earlier questions. Spread the questions across the whole document. If most of the material is already covered, go deeper on details, apply the concepts to new situations, and vary the question style.";
@@ -61,11 +62,44 @@ const STUDY_SHAPE = `Return JSON only, in exactly this shape (the // notes expla
 }
 Use empty arrays when a list has nothing grounded in the document. Answers to professor questions must be short, accurate and taken from the document; prioritise questions on concepts, implementation, calculations, results and conclusions.`;
 
+/**
+ * Extra instructions for the summary options. The default (study guide,
+ * standard length, normal explanations) adds none, so its prompt and cache
+ * key are unchanged.
+ */
+function styleRules(style: SummaryStyle): string[] {
+  const rules: string[] = [];
+  if (style.format === "exam")
+    rules.push(
+      '- Format: exam preparation. Keep section explanations to 1-3 sentences and focus on what a student must memorise and be able to answer: fill "remember", "professorQuestions" (aim for 8-10) and "quickRevision" generously.',
+    );
+  if (style.length === "short")
+    rules.push("- Length: short. Use at most 4 sections with up to 4 key points each, and at most 5 professor questions. Leave out minor details.");
+  if (style.length === "detailed")
+    rules.push(
+      "- Length: detailed. Cover every part of the document thoroughly: more sections when the document has them, fuller explanations (3-6 sentences) and all definitions, numbers and results.",
+    );
+  if (style.easy)
+    rules.push(
+      "- Explain it easily: write for a student who is new to the subject. Use the simplest everyday words and very short sentences, explain every technical term the moment it appears, and say why each idea matters. Still use only the document's content.",
+    );
+  return rules.length ? ["", "Options chosen by the student (these override the length guidance above):", ...rules] : [];
+}
+
+const QUIZ_TYPE_RULES: Record<QuizType, string> = {
+  mcq: "",
+  truefalse:
+    'Every question is a true/false statement: "options" is exactly ["True", "False"] and "answerIndex" is 0 for true or 1 for false. Make about half of the statements false, by changing one detail of a true fact from the document.',
+  mixed:
+    'Mix the two kinds: about two thirds multiple-choice with 4 options, and about one third true/false statements whose "options" are exactly ["True", "False"] (answerIndex 0 for true, 1 for false).',
+};
+
 export const PROMPTS = {
   /** Study summary from the whole document, or (for long documents) from notes on each part. */
-  studySummary: (input: "document" | "notes") =>
+  studySummary: (input: "document" | "notes", style: SummaryStyle = DEFAULT_SUMMARY_STYLE) =>
     [
       STUDY_RULES,
+      ...styleRules(style),
       input === "notes"
         ? "\nThe document was too long to read at once, so you are given detailed notes on every part of it, in order. Treat the notes as the document: cover all parts, and keep every number, formula and term exactly as written in them."
         : "",
@@ -82,9 +116,12 @@ export const PROMPTS = {
     'Return JSON only: {"sections": [{"heading": string, "points": string[]}], "definitions": [{"term": string, "definition": string}], "formulas": [{"name": string, "expression": string, "meaning": string}], "numbers": [{"label": string, "value": string, "context": string}], "results": string[], "examples": string[], "tables": [{"caption": string, "columns": string[], "rows": string[][]}], "unclear": string[]}',
   ].join("\n"),
 
-  quiz: (count: number, history: { excludeTopics?: string[]; previousQuestions?: string[] } = {}) =>
+  quiz: (count: number, history: { excludeTopics?: string[]; previousQuestions?: string[] } = {}, types: QuizType = "mcq") =>
     [
-      `Write exactly ${count} multiple-choice questions about the document, each with 4 options and one correct answer.`,
+      types === "mcq"
+        ? `Write exactly ${count} multiple-choice questions about the document, each with 4 options and one correct answer.`
+        : `Write exactly ${count} questions about the document, each with one correct answer.`,
+      ...(QUIZ_TYPE_RULES[types] ? [QUIZ_TYPE_RULES[types]] : []),
       "Vary the difficulty: roughly a third easy (recall), a third medium (understanding), a third hard (application or detail).",
       "Cover the whole document: draw questions from the beginning, middle and end, not just the opening.",
       "No duplicate or near-duplicate questions, and do not test the same fact twice.",
@@ -103,7 +140,9 @@ export const PROMPTS = {
             REGENERATE_INSTRUCTION,
           ]
         : []),
-      'Return JSON only: {"estimatedTopics": number | null, "questions": [{"question": string, "options": [string, string, string, string], "answerIndex": 0 | 1 | 2 | 3, "explanation": string, "difficulty": "easy" | "medium" | "hard", "topic": string}]}.',
+      types === "mcq"
+        ? 'Return JSON only: {"estimatedTopics": number | null, "questions": [{"question": string, "options": [string, string, string, string], "answerIndex": 0 | 1 | 2 | 3, "explanation": string, "difficulty": "easy" | "medium" | "hard", "topic": string}]}.'
+        : 'Return JSON only: {"estimatedTopics": number | null, "questions": [{"question": string, "options": string[] (4 options, or exactly ["True", "False"]), "answerIndex": number (index of the correct option), "explanation": string, "difficulty": "easy" | "medium" | "hard", "topic": string}]}.',
     ].join("\n"),
 
   mindmap: (materialTitle: string) =>
