@@ -2,15 +2,22 @@ import { z } from "zod";
 
 const text = z.string().trim().min(1);
 
-const list = (max: number) => z.array(text).max(max).default([]);
-const termList = (max: number) => z.array(z.object({ term: text, definition: text })).max(max).default([]);
+/**
+ * At most `max` items: extra ones are dropped instead of rejecting the whole
+ * answer. Models asked for a detailed summary often write a few more items
+ * than the limit, and one extra exam question shouldn't throw away the summary.
+ */
+const capped = <T extends z.ZodType>(item: T, max: number) => z.array(item).transform((items) => items.slice(0, max));
+
+const list = (max: number) => capped(text, max).default([]);
+const termList = (max: number) => capped(z.object({ term: text, definition: text }), max).default([]);
 
 /** A table; rows are padded or cut to the number of columns so it always renders. */
 const tableSchema = z
   .object({
     caption: z.string().default(""),
-    columns: z.array(text).min(2).max(8),
-    rows: z.array(z.array(z.coerce.string())).min(1).max(30),
+    columns: z.array(text).min(2).transform((c) => c.slice(0, 8)),
+    rows: z.array(z.array(z.coerce.string())).min(1).transform((r) => r.slice(0, 30)),
   })
   .transform((t) => ({
     ...t,
@@ -31,32 +38,26 @@ export const studySummarySchema = z.object({
       }),
     )
     .min(1)
-    .max(15),
+    .transform((s) => s.slice(0, 15)),
   keyInformation: z
     .object({
       facts: list(15),
       terms: termList(20),
-      formulas: z
-        .array(z.object({ name: text, expression: text, meaning: z.string().default("") }))
-        .max(15)
-        .default([]),
-      numbers: z
-        .array(z.object({ label: text, value: z.coerce.string().trim().min(1), context: z.string().default("") }))
-        .max(20)
-        .default([]),
-      tables: z.array(tableSchema).max(4).default([]),
+      formulas: capped(z.object({ name: text, expression: text, meaning: z.string().default("") }), 15).default([]),
+      numbers: capped(z.object({ label: text, value: z.coerce.string().trim().min(1), context: z.string().default("") }), 20).default([]),
+      tables: capped(tableSchema, 4).default([]),
     })
     .default({ facts: [], terms: [], formulas: [], numbers: [], tables: [] }),
   results: z
     .object({
       applicable: z.boolean().default(false),
-      items: z.array(z.object({ finding: text, meaning: z.string().default("") })).max(12).default([]),
-      comparisons: z.array(tableSchema).max(4).default([]),
+      items: capped(z.object({ finding: text, meaning: z.string().default("") }), 12).default([]),
+      comparisons: capped(tableSchema, 4).default([]),
       notes: z.string().default(""),
     })
     .default({ applicable: false, items: [], comparisons: [], notes: "" }),
-  conclusion: z.object({ findings: z.array(text).min(1).max(8), lesson: text }),
-  remember: z.array(text).min(1).max(15),
+  conclusion: z.object({ findings: z.array(text).min(1).transform((f) => f.slice(0, 8)), lesson: text }),
+  remember: z.array(text).min(1).transform((r) => r.slice(0, 15)),
   professorQuestions: z
     .array(
       z.object({
@@ -66,8 +67,8 @@ export const studySummarySchema = z.object({
       }),
     )
     .min(1)
-    .max(10),
-  quickRevision: z.array(text).min(1).max(12),
+    .transform((q) => q.slice(0, 10)),
+  quickRevision: z.array(text).min(1).transform((q) => q.slice(0, 12)),
   gaps: list(10),
   keywords: list(30),
 });
@@ -76,16 +77,13 @@ export type StudySummary = z.output<typeof studySummarySchema>;
 
 /** Notes on one part of a long document, combined later into the study summary. */
 export const studyNotesSchema = z.object({
-  sections: z.array(z.object({ heading: text, points: list(10) })).max(10).default([]),
+  sections: capped(z.object({ heading: text, points: list(10) }), 10).default([]),
   definitions: termList(15),
-  formulas: z.array(z.object({ name: text, expression: text, meaning: z.string().default("") })).max(15).default([]),
-  numbers: z
-    .array(z.object({ label: text, value: z.coerce.string().trim().min(1), context: z.string().default("") }))
-    .max(25)
-    .default([]),
+  formulas: capped(z.object({ name: text, expression: text, meaning: z.string().default("") }), 15).default([]),
+  numbers: capped(z.object({ label: text, value: z.coerce.string().trim().min(1), context: z.string().default("") }), 25).default([]),
   results: list(12),
   examples: list(8),
-  tables: z.array(tableSchema).max(4).default([]),
+  tables: capped(tableSchema, 4).default([]),
   unclear: list(6),
 });
 

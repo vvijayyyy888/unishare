@@ -73,7 +73,9 @@ export async function studySummary(
   const common = {
     provider: ctx.provider,
     signal: ctx.signal,
-    timeoutMs: 90_000,
+    // The provider's timeout covers the whole streamed answer, not just its start:
+    // a detailed summary is much longer to write, so it gets more time.
+    timeoutMs: style.length === "detailed" ? 180_000 : 90_000,
     onWait: ({ seconds }: { seconds: number }) =>
       emit({ type: "progress", stage: "waiting", message: `The AI is busy right now, trying again in ${seconds} s…` }),
   };

@@ -77,7 +77,7 @@ function styleRules(style: SummaryStyle): string[] {
     rules.push("- Length: short. Use at most 4 sections with up to 4 key points each, and at most 5 professor questions. Leave out minor details.");
   if (style.length === "detailed")
     rules.push(
-      "- Length: detailed. Cover every part of the document thoroughly: more sections when the document has them, fuller explanations (3-6 sentences) and all definitions, numbers and results.",
+      "- Length: detailed. Cover every part of the document thoroughly: more sections when the document has them (at most 15), fuller explanations (3-6 sentences) and the important definitions, numbers and results. Stay within the limits: at most 8 key points and 8 definitions per section, 20 terms, 20 numbers, 10 professor questions and 12 quick-revision lines.",
     );
   if (style.easy)
     rules.push(
