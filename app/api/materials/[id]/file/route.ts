@@ -7,17 +7,18 @@ const SIGNED_URL_SECONDS = 300;
 const noStore = { "Cache-Control": "private, no-store" };
 
 /**
- * Open (or download) one of a material's files. The bucket is private, so files
- * are never reachable by a public URL: this checks, with the visitor's own
- * session, that they may read the material (public, or their own), then
- * redirects to a short-lived signed URL. Storage policies check again when the
- * URL is signed.
+ * Open (or download) one of a material's files, or (preview=1) the PDF preview
+ * of a PowerPoint or Word file. The bucket is private, so files are never
+ * reachable by a public URL: this checks, with the visitor's own session, that
+ * they may read the material (public, or their own), then redirects to a
+ * short-lived signed URL. Storage policies check again when the URL is signed.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/materials/[id]/file">) {
   const { id } = await ctx.params;
   const params = new URL(request.url).searchParams;
   const index = Number(params.get("i") ?? 0);
   const download = params.get("download") === "1";
+  const preview = params.get("preview") === "1";
 
   const supabase = await createClient();
   const material = await getMaterial(supabase, id).catch(() => null);
@@ -28,9 +29,24 @@ export async function GET(request: Request, ctx: RouteContext<"/api/materials/[i
   const file = files.length ? files[Number.isInteger(index) && index >= 0 ? index : -1] : { path: material.filePath, name: material.fileName };
   if (!file) return new Response("That file isn't part of this material.", { status: 404, headers: noStore });
 
+  let path = file.path;
+  let name = file.name.split("/").pop() ?? "file";
+  if (preview) {
+    // Read the preview's path with the visitor's session too (Row Level Security applies).
+    const fileId = "id" in file ? file.id : null;
+    const { data: row } = fileId
+      ? await supabase.from("material_files").select("preview_pdf_path, preview_status").eq("id", fileId).maybeSingle()
+      : { data: null };
+    if (!row?.preview_pdf_path || row.preview_status !== "ready") {
+      return new Response("This file has no preview yet.", { status: 404, headers: noStore });
+    }
+    path = row.preview_pdf_path;
+    name = `${name.replace(/\.[^.]+$/, "")}.pdf`;
+  }
+
   const { data, error } = await supabase.storage
     .from(BUCKET)
-    .createSignedUrl(file.path, SIGNED_URL_SECONDS, download ? { download: file.name.split("/").pop() } : undefined);
+    .createSignedUrl(path, SIGNED_URL_SECONDS, download ? { download: name } : undefined);
   if (error || !data) {
     console.error("[files] couldn't sign a URL", error);
     return new Response("The file couldn't be opened. Please try again.", { status: 404, headers: noStore });

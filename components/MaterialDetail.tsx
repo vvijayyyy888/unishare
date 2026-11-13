@@ -146,7 +146,7 @@ export default function MaterialDetail({
         onTabChange={setTab}
         left={
           <QuotableArea onAsk={askTutor}>
-            <FileViewer files={viewerFiles} initialIndex={Number(params.get("file")) || 0} />
+            <FileViewer files={viewerFiles} initialIndex={Number(params.get("file")) || 0} materialId={material.id} isOwner={isOwner} />
           </QuotableArea>
         }
         right={

@@ -7,13 +7,14 @@ import { isActiveFile, isFinishedJob, useUploadManager, type UploadFileItem, typ
 
 /** Bottom-right upload progress, like a cloud drive's. Stays visible across pages. */
 export default function UploadPanel() {
-  const { jobs, announcement, busy, cancelFile, retryFile, retryPublish, retryAllFailed, publishWithoutFailed, dismissFinished } = useUploadManager();
+  const { jobs, announcement, busy, cancelFile, retryFile, retryPublish, retryAllFailed, publishWithoutFailed, dismissFinished, retryPreview } = useUploadManager();
   const [minimised, setMinimised] = useState(false);
 
   const files = jobs.flatMap((j) => j.files);
   const active = files.filter(isActiveFile).length;
   const attention = jobs.filter((j) => j.phase === "waiting" || j.phase === "failed").length;
   const saving = jobs.some((j) => j.phase === "saving");
+  const previewing = files.filter((f) => f.status === "converting").length;
 
   const title = active
     ? `Uploading ${active} ${active === 1 ? "file" : "files"}`
@@ -21,7 +22,9 @@ export default function UploadPanel() {
       ? "Publishing…"
       : attention
         ? `${attention} ${attention === 1 ? "upload needs" : "uploads need"} attention`
-        : `${jobs.filter((j) => j.phase === "done").length === 1 ? "Upload" : "Uploads"} complete`;
+        : previewing
+          ? `Converting ${previewing === 1 ? "1 file" : `${previewing} files`}…`
+          : `${jobs.filter((j) => j.phase === "done").length === 1 ? "Upload" : "Uploads"} complete`;
 
   return (
     <>
@@ -34,7 +37,7 @@ export default function UploadPanel() {
           className="fixed inset-x-0 bottom-0 z-40 flex max-h-[70dvh] flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[25rem] sm:rounded-2xl"
         >
           <header className="flex items-center gap-2 border-b border-border bg-primary px-4 py-3 text-on-primary">
-            {(active > 0 || saving) && (
+            {(active > 0 || saving || previewing > 0) && (
               <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
             )}
             <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
@@ -75,6 +78,7 @@ export default function UploadPanel() {
                   onRetry={retryFile}
                   onRetryPublish={retryPublish}
                   onPublishWithoutFailed={publishWithoutFailed}
+                  onRetryPreview={retryPreview}
                 />
               ))}
             </div>
@@ -91,7 +95,7 @@ function BatchSummary({ jobs, onRetryAll }: { jobs: UploadJob[]; onRetryAll: () 
   const done = files.filter((f) => f.status === "done").length;
   const failedFiles = files.filter((f) => f.status === "failed").length;
   const failedJobs = jobs.filter((j) => j.phase === "failed").length;
-  const running = files.some(isActiveFile) || jobs.some((j) => j.phase === "saving");
+  const running = files.some(isActiveFile) || jobs.some((j) => j.phase === "saving" || j.phase === "converting");
   const published = jobs.filter((j) => j.phase === "done");
   if (!files.length) return null;
 
@@ -139,12 +143,14 @@ function JobGroup({
   onRetry,
   onRetryPublish,
   onPublishWithoutFailed,
+  onRetryPreview,
 }: {
   job: UploadJob;
   onCancel: (jobId: string, fileId: string) => void;
   onRetry: (jobId: string, fileId: string) => void;
   onRetryPublish: (jobId: string) => void;
   onPublishWithoutFailed: (jobId: string) => void;
+  onRetryPreview: (jobId: string, fileId: string) => void;
 }) {
   const visible = job.files.filter((f) => f.status !== "cancelled" || job.files.length === 1);
   const doneFiles = job.files.filter((f) => f.status === "done");
@@ -165,6 +171,7 @@ function JobGroup({
             viewHref={job.phase === "done" && job.materialId && file.status === "done" ? `/materials/${job.materialId}?file=${doneFiles.indexOf(file)}` : undefined}
             onCancel={() => onCancel(job.id, file.id)}
             onRetry={() => onRetry(job.id, file.id)}
+            onRetryPreview={() => onRetryPreview(job.id, file.id)}
           />
         ))}
       </ul>
@@ -191,6 +198,8 @@ function JobStatus({ job, onRetryPublish }: { job: UploadJob; onRetryPublish: (j
   switch (job.phase) {
     case "saving":
       return <span className="shrink-0 text-muted">Publishing…</span>;
+    case "converting":
+      return <span className="shrink-0 text-muted">Preparing slides…</span>;
     case "done":
       return (
         <Link href={`/materials/${job.materialId}?tool=summary`} className="shrink-0 font-semibold underline underline-offset-2">
@@ -216,6 +225,7 @@ const STATUS_LABEL: Record<UploadFileItem["status"], string> = {
   queued: "Queued",
   uploading: "Uploading",
   extracting: "Extracting text",
+  converting: "Converting",
   done: "Done",
   failed: "Failed",
   cancelled: "Cancelled",
@@ -226,19 +236,24 @@ function FileRow({
   viewHref,
   onCancel,
   onRetry,
+  onRetryPreview,
 }: {
   file: UploadFileItem;
   viewHref?: string;
   onCancel: () => void;
   onRetry: () => void;
+  onRetryPreview: () => void;
 }) {
   const running = file.status === "uploading" || file.status === "extracting";
+  const converting = file.status === "converting";
   const pct = file.progress === null ? null : Math.round(file.progress * 100);
   const label =
     file.status === "uploading"
       ? `Uploading${pct !== null ? ` ${pct}%` : ""}`
       : file.status === "extracting"
         ? `${file.step ?? "Extracting text"}${pct !== null && pct > 0 ? ` ${pct}%` : ""}`
+        : converting
+          ? `${file.step ?? "Converting"}… (up to a minute)`
         : STATUS_LABEL[file.status];
 
   return (
@@ -274,7 +289,7 @@ function FileRow({
           </Link>
         )}
       </div>
-      {(running || file.status === "queued") && (
+      {(running || converting || file.status === "queued") && (
         <div
           role="progressbar"
           aria-label={`${file.name}: ${label}`}
@@ -292,6 +307,7 @@ function FileRow({
       )}
       {file.status === "failed" && file.error && <p className="mt-1.5 text-xs leading-relaxed">{file.error}</p>}
       {file.status === "done" && file.note && <p className="mt-1.5 text-xs leading-relaxed text-muted">{file.note}</p>}
+      {file.status === "done" && file.preview && <PreviewLine file={file} onRetry={onRetryPreview} />}
     </li>
   );
 }
@@ -321,4 +337,31 @@ function FileBadge({ status }: { status: UploadFileItem["status"] }) {
       {status === "queued" ? "" : <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-foreground border-t-transparent" />}
     </span>
   );
+}
+
+/** Under a published PowerPoint or Word file: its PDF preview being prepared on the server. */
+function PreviewLine({ file, onRetry }: { file: UploadFileItem; onRetry: () => void }) {
+  const preview = file.preview!;
+  switch (preview.status) {
+    case "pending":
+      return (
+        <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+          <span aria-hidden="true" className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          Preparing preview…
+        </p>
+      );
+    case "ready":
+      return <p className="mt-1.5 text-xs text-success">Preview ready: slides show as in the original.</p>;
+    case "failed":
+      return (
+        <div className="mt-1.5 flex items-start gap-2 text-xs">
+          <p className="min-w-0 flex-1 leading-relaxed text-danger">Preview failed. {preview.error} The text view still works.</p>
+          <button type="button" onClick={onRetry} className="shrink-0 rounded-full px-2.5 py-1 font-semibold hover:bg-subtle" aria-label={`Retry the preview of ${file.name}`}>
+            Retry
+          </button>
+        </div>
+      );
+    default:
+      return preview.error ? <p className="mt-1.5 text-xs leading-relaxed text-muted">{preview.error}</p> : null;
+  }
 }

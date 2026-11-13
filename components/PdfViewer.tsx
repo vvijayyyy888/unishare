@@ -9,9 +9,10 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 /**
  * One PDF page at a time, drawn with pdf.js, with page navigation and zoom.
  * A transparent text layer over the page keeps the text selectable (for
- * copying and "Ask the tutor").
+ * copying and "Ask the tutor"). With `thumbnails`, a narrow strip of page
+ * thumbnails sits on the left when the pane is wide enough (slide decks).
  */
-export default function PdfViewer({ url, name }: { url: string; name: string }) {
+export default function PdfViewer({ url, name, thumbnails = false }: { url: string; name: string; thumbnails?: boolean }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -160,7 +161,9 @@ export default function PdfViewer({ url, name }: { url: string; name: string }) 
         </span>
       </div>
 
-      <div ref={frame} className="relative min-h-0 flex-1 overflow-auto bg-subtle p-0">
+      <div className="@container flex min-h-0 flex-1">
+      {thumbnails && doc && pages > 1 && <ThumbnailStrip doc={doc} page={page} onSelect={go} />}
+      <div ref={frame} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-subtle p-0">
         {error ? (
           <p className="p-6 text-sm text-muted">{error} Use Download to open it on your device.</p>
         ) : (
@@ -177,7 +180,106 @@ export default function PdfViewer({ url, name }: { url: string; name: string }) 
           </div>
         )}
       </div>
+      </div>
     </div>
+  );
+}
+
+const THUMB_WIDTH = 88;
+
+/** Page thumbnails, drawn only when scrolled into view. Hidden in narrow panes (phones, a narrow split). */
+function ThumbnailStrip({ doc, page, onSelect }: { doc: PDFDocumentProxy; page: number; onSelect: (n: number) => void }) {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+
+  // Keep the current page's thumbnail in view (scrolling only the strip, never the page).
+  useEffect(() => {
+    const el = root?.querySelector<HTMLElement>(`[data-page="${page}"]`);
+    if (!root || !el) return;
+    const top = el.offsetTop; // the strip is `relative`, so this is measured from its top
+    if (top < root.scrollTop) root.scrollTo({ top: top - 8 });
+    else if (top + el.offsetHeight > root.scrollTop + root.clientHeight) root.scrollTo({ top: top + el.offsetHeight - root.clientHeight + 8 });
+  }, [root, page]);
+
+  return (
+    <nav
+      ref={setRoot}
+      aria-label="Pages"
+      className="relative hidden w-28 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2 @lg:flex"
+    >
+      {Array.from({ length: doc.numPages }, (_, i) => (
+        <Thumbnail key={i} doc={doc} n={i + 1} active={page === i + 1} root={root} onSelect={onSelect} />
+      ))}
+    </nav>
+  );
+}
+
+function Thumbnail({
+  doc,
+  n,
+  active,
+  root,
+  onSelect,
+}: {
+  doc: PDFDocumentProxy;
+  n: number;
+  active: boolean;
+  root: HTMLElement | null;
+  onSelect: (n: number) => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => {
+    const el = button.current;
+    if (!el || !root || visible) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { root, rootMargin: "200px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [root, visible]);
+
+  useEffect(() => {
+    if (!visible || drawn || !canvas.current) return;
+    let cancelled = false;
+    let task: RenderTask | undefined;
+    (async () => {
+      try {
+        const pdfPage = await doc.getPage(n);
+        if (cancelled) return;
+        const base = pdfPage.getViewport({ scale: 1 });
+        const viewport = pdfPage.getViewport({ scale: THUMB_WIDTH / base.width });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const c = canvas.current!;
+        c.width = Math.floor(viewport.width * dpr);
+        c.height = Math.floor(viewport.height * dpr);
+        c.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
+        task = pdfPage.render({ canvas: c, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+        await task.promise;
+        if (!cancelled) setDrawn(true);
+      } catch {
+        // Cancelled, or the document was closed.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }, [visible, drawn, doc, n]);
+
+  return (
+    <button
+      ref={button}
+      type="button"
+      data-page={n}
+      onClick={() => onSelect(n)}
+      aria-label={`Page ${n}`}
+      aria-current={active ? "page" : undefined}
+      className={`group shrink-0 rounded-md p-1 text-center ${active ? "bg-primary text-on-primary" : "text-muted hover:bg-subtle"}`}
+    >
+      <canvas ref={canvas} className="block w-full rounded-sm bg-white shadow-sm" style={{ aspectRatio: "4 / 3" }} />
+      <span className="mt-0.5 block text-[0.65rem] font-semibold tabular-nums">{n}</span>
+    </button>
   );
 }
 

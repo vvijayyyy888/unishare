@@ -31,7 +31,7 @@ export type Database = {
         Relationships: [];
       };
       conversions: {
-        Row: { id: string; user_id: string; created_at: string };
+        Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
         Insert: never;
         Update: never;
         Relationships: [];
@@ -47,6 +47,10 @@ export type Database = {
           extracted_text: string;
           sort_order: number;
           created_at: string;
+          preview_pdf_path: string | null;
+          preview_status: "pending" | "ready" | "failed" | null;
+          preview_error: string | null;
+          preview_updated_at: string | null;
         };
         Insert: {
           id?: string;
@@ -63,6 +67,11 @@ export type Database = {
           file_name?: string;
           extracted_text?: string;
           sort_order?: number;
+          /** Preview columns: only the server (service role) may write these. */
+          preview_pdf_path?: string | null;
+          preview_status?: "pending" | "ready" | "failed" | null;
+          preview_error?: string | null;
+          preview_updated_at?: string | null;
         };
         Relationships: [
           {
@@ -169,6 +178,7 @@ export type Database = {
     Functions: {
       claim_conversion: { Args: { daily_limit?: number }; Returns: string | null };
       refund_conversion: { Args: { conversion_id: string }; Returns: undefined };
+      claim_preview_conversion: { Args: Record<string, never>; Returns: string | null };
       claim_ai_call: { Args: { p_tool: string }; Returns: string | null };
       uploads_left_today: { Args: Record<string, never>; Returns: number };
       purge_old_ai_calls: { Args: Record<string, never>; Returns: number };

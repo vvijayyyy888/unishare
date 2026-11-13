@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { fetchPreviewStates, requestPreview, type PreviewState } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, formatBytes } from "@/lib/file-types";
 import type { MaterialFile } from "@/lib/types";
 import Markdown from "./Markdown";
@@ -12,11 +13,32 @@ const PdfViewer = dynamic(() => import("./PdfViewer"), {
   loading: () => <p className="p-6 text-sm text-muted">Loading the PDF viewer…</p>,
 });
 
-/** The material's files: tabs when there are several, and a viewer that suits each type. */
-export default function FileViewer({ files, initialIndex = 0 }: { files: MaterialFile[]; initialIndex?: number }) {
+/** How often the viewer checks on a preview that's being prepared. */
+const PREVIEW_POLL_MS = 4000;
+
+/**
+ * The material's files: tabs when there are several, and a viewer that suits
+ * each type. PowerPoint and Word files show their server-made PDF preview when
+ * it's ready, and their extracted text until then (or on request).
+ */
+export default function FileViewer({
+  files,
+  initialIndex = 0,
+  materialId,
+  isOwner = false,
+}: {
+  files: MaterialFile[];
+  initialIndex?: number;
+  materialId: string;
+  isOwner?: boolean;
+}) {
   const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), files.length - 1));
   const tabsId = useId();
   const file = files[index];
+  const previews = usePreviews(materialId, files);
+  const preview = file.preview ? (previews.states[file.id] ?? file.preview) : undefined;
+  const [showText, setShowText] = useState<Record<string, boolean>>({});
+  const textMode = !!showText[file.id];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -59,6 +81,16 @@ export default function FileViewer({ files, initialIndex = 0 }: { files: Materia
             {FILE_TYPE_INFO[file.type].label} · {formatBytes(file.sizeBytes)}
           </p>
         </div>
+        {preview?.status === "ready" && (
+          <button
+            type="button"
+            onClick={() => setShowText((m) => ({ ...m, [file.id]: !textMode }))}
+            aria-pressed={textMode}
+            className="btn-ghost shrink-0 px-3 py-1.5 text-xs"
+          >
+            {textMode ? (file.type === "pptx" ? "Show slides" : "Show pages") : "Show text"}
+          </button>
+        )}
         {/* The route answers with a signed URL that asks the browser to save the file under its own name. */}
         <a href={`${file.url}&download=1`} rel="noopener noreferrer" className="btn-secondary shrink-0 px-3.5 py-1.5 text-xs">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -69,8 +101,166 @@ export default function FileViewer({ files, initialIndex = 0 }: { files: Materia
       </div>
 
       <div id={`${tabsId}-panel`} role={files.length > 1 ? "tabpanel" : undefined} aria-labelledby={files.length > 1 ? `${tabsId}-tab-${index}` : undefined} className="min-h-0 flex-1">
-        <FileBody key={file.id} file={file} />
+        {preview ? (
+          <OfficeBody
+            key={file.id}
+            file={file}
+            preview={preview}
+            textMode={textMode}
+            configured={previews.configured}
+            isOwner={isOwner}
+            onGenerate={() => previews.generate(file.id)}
+            onShowText={() => setShowText((m) => ({ ...m, [file.id]: true }))}
+          />
+        ) : (
+          <FileBody key={file.id} file={file} />
+        )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Current preview states of the material's Office files. Checks the server
+ * once (to learn whether previews are set up) and then every few seconds while
+ * any preview is being prepared.
+ */
+function usePreviews(materialId: string, files: MaterialFile[]) {
+  const [states, setStates] = useState<Record<string, PreviewState>>({});
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const office = files.filter((f) => f.preview);
+  const current = (f: MaterialFile) => states[f.id] ?? f.preview!;
+  const pending = office.some((f) => current(f).status === "pending");
+  const hasOffice = office.length > 0;
+
+  useEffect(() => {
+    if (!hasOffice) return;
+    const controller = new AbortController();
+    const check = async () => {
+      const result = await fetchPreviewStates(materialId, controller.signal);
+      if (!result || controller.signal.aborted) return;
+      setConfigured(result.configured);
+      setStates((s) => ({ ...s, ...result.files }));
+    };
+    void check();
+    if (!pending) return () => controller.abort();
+    const timer = setInterval(check, PREVIEW_POLL_MS);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [materialId, hasOffice, pending]);
+
+  async function generate(fileId: string) {
+    setStates((s) => ({ ...s, [fileId]: { status: "pending" } }));
+    const state = await requestPreview(materialId, fileId);
+    setStates((s) => ({ ...s, [fileId]: state }));
+    if (state.status === "none") setConfigured(false);
+  }
+
+  return { states, configured, generate };
+}
+
+/** A PowerPoint or Word file: its PDF preview, or its text with a note about the preview. */
+function OfficeBody({
+  file,
+  preview,
+  textMode,
+  configured,
+  isOwner,
+  onGenerate,
+  onShowText,
+}: {
+  file: MaterialFile;
+  preview: PreviewState;
+  textMode: boolean;
+  configured: boolean | null;
+  isOwner: boolean;
+  onGenerate: () => void;
+  onShowText: () => void;
+}) {
+  if (preview.status === "ready" && !textMode) {
+    return <PdfViewer url={`${file.url}&preview=1`} name={file.name} thumbnails={file.type === "pptx"} />;
+  }
+  const what = file.type === "pptx" ? "slides" : "pages";
+  // Converting: wait for the real slides instead of showing the text (unless asked for it).
+  if (preview.status === "pending" && !textMode) {
+    return (
+      <div role="status" className="grid h-full min-h-64 place-items-center bg-subtle px-6 py-10 text-center">
+        <div className="max-w-xs space-y-3">
+          <span aria-hidden="true" className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-foreground border-t-transparent" />
+          <p className="font-semibold">Loading the {what}…</p>
+          <p className="text-sm text-muted">They&apos;re being prepared from the original file. This usually takes under a minute, and they&apos;ll open here by themselves.</p>
+          <button type="button" onClick={onShowText} className="btn-ghost text-xs text-muted">
+            Read the text meanwhile
+          </button>
+        </div>
+      </div>
+    );
+  }
+  let notice: ReactNode = null;
+  if (preview.status === "pending") {
+    notice = (
+      <Notice tone="info" spinner>
+        <strong className="font-semibold">Preparing preview…</strong> The {what} will appear here as they look in the original. Here&apos;s
+        the text meanwhile.
+      </Notice>
+    );
+  } else if (preview.status === "failed") {
+    notice = (
+      <Notice tone="danger" action={isOwner && configured !== false ? { label: "Retry", onClick: onGenerate } : undefined}>
+        <strong className="font-semibold">The preview couldn&apos;t be made.</strong> {preview.error}
+        {!isOwner && " The uploader can retry it."} Showing the extracted text instead.
+      </Notice>
+    );
+  } else if (preview.status === "none" && (configured === false || preview.error)) {
+    notice = (
+      <Notice tone="info">
+        {preview.error ?? "Slide and page previews aren't set up on this server yet, so the extracted text is shown instead."}
+      </Notice>
+    );
+  } else if (preview.status === "none" && isOwner && configured) {
+    notice = (
+      <Notice tone="info" action={{ label: "Generate preview", onClick: onGenerate }}>
+        This file was uploaded before previews existed. Generate a preview to see the {what} as they look in the original.
+      </Notice>
+    );
+  }
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {notice}
+      <div className="min-h-0 flex-1">
+        <FileBody file={file} />
+      </div>
+    </div>
+  );
+}
+
+function Notice({
+  tone,
+  spinner,
+  action,
+  children,
+}: {
+  tone: "info" | "danger";
+  spinner?: boolean;
+  action?: { label: string; onClick: () => void };
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5 text-xs leading-relaxed sm:px-6 ${
+        tone === "danger" ? "border-danger-border bg-danger-soft" : "border-border bg-subtle"
+      }`}
+    >
+      {spinner && <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-foreground border-t-transparent" />}
+      <p className="min-w-0 flex-1">{children}</p>
+      {action && (
+        <button type="button" onClick={action.onClick} className="btn-secondary shrink-0 px-3 py-1.5 text-xs">
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

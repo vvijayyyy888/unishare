@@ -16,6 +16,7 @@ export type { MaterialType };
 
 export type UploaderRole = "student" | "professor";
 
+import type { PreviewState } from "./file-preview";
 import type { ContentFileType, FileType } from "./file-types";
 
 export type { ContentFileType, FileType };
@@ -27,10 +28,12 @@ export interface MaterialFile {
   type: ContentFileType;
   path: string;
   sizeBytes: number;
-  /** Public URL of the original, for viewing and downloading. */
+  /** App URL of the original (redirects to a short-lived signed URL), for viewing and downloading. */
   url: string;
   /** This file's own extracted text (the material's `content` combines all files). */
   text: string;
+  /** PowerPoint and Word files: the state of their PDF preview. Undefined for other types. */
+  preview?: PreviewState;
 }
 
 export interface Material {

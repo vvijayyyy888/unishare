@@ -24,11 +24,15 @@ const fail = (error: string, status: number) => json({ error }, status);
 async function remainingToday(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const startOfDayUtc = new Date();
   startOfDayUtc.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await supabase
-    .from("conversions")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("created_at", startOfDayUtc.toISOString());
+  const query = () =>
+    supabase
+      .from("conversions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", startOfDayUtc.toISOString());
+  // Previews (add_file_previews.sql) have their own limit; before that migration there's no "kind".
+  let { count, error } = await query().eq("kind", "convert");
+  if (error) ({ count, error } = await query());
   if (error) return null;
   return Math.max(0, DAILY_SERVER_CONVERSIONS - (count ?? 0));
 }

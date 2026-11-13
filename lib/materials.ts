@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMaterialType } from "./constants";
+import { hasPreview, previewPathFor, previewStateOf } from "./file-preview";
 import { fileTypeOf } from "./file-types";
 import type { Database } from "./supabase/database.types";
 import {
@@ -194,11 +195,17 @@ export async function setMaterialVisibility(supabase: Client, id: string, visibi
  * shows the material's single original file.
  */
 export async function getMaterialFiles(supabase: Client, materialId: string): Promise<MaterialFile[]> {
-  const { data, error } = await supabase
+  const base = "id, file_name, file_type, file_path, size_bytes, extracted_text";
+  let result = await supabase
     .from("material_files")
-    .select("id, file_name, file_type, file_path, size_bytes, extracted_text")
+    .select(`${base}, preview_pdf_path, preview_status, preview_error, preview_updated_at`)
     .eq("material_id", materialId)
     .order("sort_order");
+  // Before add_file_previews.sql: the same files, without previews.
+  if (result.error && (result.error.code === "42703" || /preview_/.test(result.error.message))) {
+    result = (await supabase.from("material_files").select(base).eq("material_id", materialId).order("sort_order")) as typeof result;
+  }
+  const { data, error } = result;
   if (error) {
     if (error.code !== "PGRST205" && error.code !== "42P01") console.error("[materials] couldn't load files", error);
     return [];
@@ -206,6 +213,7 @@ export async function getMaterialFiles(supabase: Client, materialId: string): Pr
   return data.flatMap((row, index) => {
     const type = fileTypeOf(row.file_name);
     if (!type || type === "zip") return [];
+    const hasPreviewColumns = "preview_status" in row;
     return [
       {
         id: row.id,
@@ -215,6 +223,7 @@ export async function getMaterialFiles(supabase: Client, materialId: string): Pr
         sizeBytes: row.size_bytes,
         url: materialFileUrl(materialId, index),
         text: row.extracted_text,
+        preview: hasPreview(type) ? (hasPreviewColumns ? previewStateOf(row) : { status: "none" as const }) : undefined,
       },
     ];
   });
@@ -222,11 +231,22 @@ export async function getMaterialFiles(supabase: Client, materialId: string): Pr
 
 export async function deleteMaterial(supabase: Client, material: Pick<Material, "id" | "filePath">) {
   // Collect every stored file first: deleting the material also deletes its file rows.
-  const { data: files } = await supabase.from("material_files").select("file_path").eq("material_id", material.id);
+  let { data: files } = await supabase.from("material_files").select("file_path, preview_pdf_path").eq("material_id", material.id);
+  if (!files) {
+    const { data } = await supabase.from("material_files").select("file_path").eq("material_id", material.id);
+    files = (data ?? []).map((f) => ({ ...f, preview_pdf_path: null }));
+  }
   const { error } = await supabase.from("materials").delete().eq("id", material.id);
   if (error) throw dbError(error);
   // Row is gone; a failed file cleanup only leaves an unreachable object behind.
-  const paths = [...new Set([material.filePath, ...(files ?? []).map((f) => f.file_path)])];
+  // Previews of Office files are removed too (they sit next to the originals; one
+  // may also exist from a conversion that finished after its row was gone).
+  const originals = [material.filePath, ...files.map((f) => f.file_path)];
+  const previews = [
+    ...files.flatMap((f) => (f.preview_pdf_path ? [f.preview_pdf_path] : [])),
+    ...originals.filter((p) => hasPreview(fileTypeOf(p) ?? "")).map(previewPathFor),
+  ];
+  const paths = [...new Set([...originals, ...previews])];
   const { error: storageError } = await supabase.storage.from(BUCKET).remove(paths);
   if (storageError) console.warn("Could not delete stored file:", storageError.message);
 }

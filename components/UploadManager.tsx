@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { prefetchSummary } from "@/lib/ai";
 import { extractText } from "@/lib/extract-text";
+import { fetchPreviewStates, hasPreview, requestPreview, type PreviewState } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
 import { notifyMaterialsChanged } from "@/lib/material-events";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
@@ -19,8 +20,10 @@ import UploadPanel from "./UploadPanel";
 // extracted (OCR for images and scanned PDFs), and once all files are done the
 // material is saved.
 
-export type FileStatus = "queued" | "uploading" | "extracting" | "done" | "failed" | "cancelled";
-export type JobPhase = "running" | "waiting" | "saving" | "done" | "failed" | "cancelled";
+/** "converting": published, and a PowerPoint or Word file is being turned into its slide/page preview. */
+export type FileStatus = "queued" | "uploading" | "extracting" | "converting" | "done" | "failed" | "cancelled";
+/** "converting": the material is saved, and the upload finishes once its previews are ready. */
+export type JobPhase = "running" | "waiting" | "saving" | "converting" | "done" | "failed" | "cancelled";
 
 export interface UploadFileItem {
   id: string;
@@ -40,6 +43,10 @@ export interface UploadFileItem {
   note?: string;
   uploaded: boolean;
   text: string;
+  /** The material_files row, once published. */
+  rowId?: string;
+  /** PowerPoint and Word files: the server-made PDF preview, after publishing. */
+  preview?: PreviewState;
 }
 
 export interface MaterialDetails {
@@ -83,6 +90,8 @@ interface UploadManagerValue {
   /** Remove a material's failed files and publish the rest. */
   publishWithoutFailed(jobId: string): void;
   dismissFinished(): void;
+  /** Start the PDF preview of a file again after it failed. */
+  retryPreview(jobId: string, fileId: string): void;
 }
 
 const UploadManagerContext = createContext<UploadManagerValue | null>(null);
@@ -97,11 +106,15 @@ export function useUploadManager(): UploadManagerValue {
 const CONCURRENCY = 3;
 /** Summaries started in the background after publishing, at most this many a minute. */
 const MAX_PREFETCH_PER_MINUTE = 3;
+/** How often the panel checks on previews being prepared on the server. */
+const PREVIEW_POLL_MS = 4000;
 const ACTIVE: FileStatus[] = ["queued", "uploading", "extracting"];
 export const isActiveFile = (f: UploadFileItem) => ACTIVE.includes(f.status);
 export const isFinishedJob = (j: UploadJob) => j.phase === "done" || j.phase === "cancelled" || j.phase === "failed";
 
-const safeName = (name: string) => (name.split("/").pop() ?? name).replace(/[^\w.-]+/g, "_").slice(-80) || "file";
+// ".preview.pdf" is reserved for the server-made previews of Office files.
+const safeName = (name: string) =>
+  (name.split("/").pop() ?? name).replace(/[^\w.-]+/g, "_").replace(/\.preview\.pdf$/i, "-preview.pdf").slice(-80) || "file";
 
 export default function UploadManagerProvider({ children }: { children: ReactNode }) {
   const { auth } = useAuth();
@@ -171,7 +184,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
         .single();
       if (error) throw dbError(error, "Saving the material failed");
 
-      const { error: filesError } = await supabase.from("material_files").insert(
+      const { data: rows, error: filesError } = await supabase.from("material_files").insert(
         done.map((f, i) => ({
           material_id: data.id,
           file_name: f.name.slice(-255),
@@ -181,7 +194,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
           extracted_text: f.text.slice(0, MAX_TEXT_CHARS),
           sort_order: i,
         })),
-      );
+      ).select("id, sort_order");
       if (filesError) {
         const tableMissing = filesError.code === "PGRST205" || /material_files.*(schema cache|does not exist)|find the table/i.test(filesError.message);
         // A single file doesn't need the file table: the material row already points at it.
@@ -194,8 +207,15 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
             : dbError(filesError, "Saving the files failed");
         }
       }
-      patchJob(jobId, { phase: "done", materialId: data.id });
-      setAnnouncement(`Upload complete: ${job.details.title}`);
+      // Remember each file's row, so its preview can be followed.
+      for (const row of rows ?? []) {
+        const f = done[row.sort_order];
+        if (f) patchFile(jobId, f.id, { rowId: row.id });
+      }
+      // PowerPoint and Word files: the upload finishes once their slides/pages are ready to show.
+      const converting = (rows ?? []).some((row) => done[row.sort_order] && hasPreview(done[row.sort_order].type));
+      patchJob(jobId, { phase: converting ? "converting" : "done", materialId: data.id });
+      setAnnouncement(converting ? `${job.details.title}: preparing the slides` : `Upload complete: ${job.details.title}`);
       notifyMaterialsChanged();
       // Write the summary now, so it's usually ready when someone opens the material. Each one uses
       // an AI call, so a big batch only prefetches a few; the rest are written when first opened.
@@ -206,6 +226,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
         prefetchSummary(data.id);
       }
       router.refresh();
+      if (converting) void startPreviews(jobId);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Saving the material failed.";
       patchJob(jobId, { phase: "failed", error: message });
@@ -229,6 +250,81 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
     }
     void publish(jobId);
   }
+
+  // ---- Previews: PowerPoint and Word files are converted to PDF on the server ----
+
+  /**
+   * Ask the server for each Office file's preview. The server answers at once and converts in
+   * the background; the files show "Converting" until the poller below sees them finish.
+   */
+  async function startPreviews(jobId: string, onlyFileId?: string) {
+    const job = getJob(jobId);
+    if (!job?.materialId) return;
+    const files = job.files.filter((f) => f.status === "done" && f.rowId && hasPreview(f.type) && (!onlyFileId || f.id === onlyFileId));
+    if (!files.length) return finishConverting(jobId);
+    patchJob(jobId, { phase: "converting" });
+    for (const f of files) {
+      patchFile(jobId, f.id, { status: "converting", step: f.type === "pptx" ? "Converting slides" : "Converting pages", progress: null, preview: { status: "pending" } });
+    }
+    for (const f of files) {
+      const state = await requestPreview(job.materialId, f.rowId!);
+      if (state.status === "pending") continue;
+      finishPreview(jobId, f.id, state);
+      if (state.status === "none") {
+        // Not set up on this server: the rest would say the same.
+        for (const other of files) if (getFile(jobId, other.id)?.status === "converting") finishPreview(jobId, other.id, state);
+        break;
+      }
+    }
+  }
+
+  /** A file's preview is ready, failed or unavailable: the file is done either way. */
+  function finishPreview(jobId: string, fileId: string, state: PreviewState) {
+    const file = getFile(jobId, fileId);
+    if (!file || file.status !== "converting") return;
+    patchFile(jobId, fileId, { status: "done", step: undefined, progress: 1, preview: state });
+    if (state.status === "ready") setAnnouncement(`${file.name}: slides ready`);
+    if (state.status === "failed") setAnnouncement(`${file.name}: the preview failed. ${state.error ?? ""}`);
+    finishConverting(jobId);
+  }
+
+  /** Once no file is converting any more, the upload is complete. */
+  function finishConverting(jobId: string) {
+    const job = getJob(jobId);
+    if (!job || job.phase !== "converting" || job.files.some((f) => f.status === "converting")) return;
+    patchJob(jobId, { phase: "done" });
+    setAnnouncement(`Upload complete: ${job.details.title}`);
+    router.refresh();
+  }
+
+  function retryPreview(jobId: string, fileId: string) {
+    if (getFile(jobId, fileId)?.preview?.status === "failed") void startPreviews(jobId, fileId);
+  }
+
+  // While any preview is being prepared, check on it every few seconds.
+  const previewsPending = jobs.some((j) => j.files.some((f) => f.preview?.status === "pending"));
+  useEffect(() => {
+    if (!previewsPending) return;
+    const controller = new AbortController();
+    const timer = setInterval(async () => {
+      const waiting = jobsRef.current.filter((j) => j.materialId && j.files.some((f) => f.preview?.status === "pending"));
+      for (const job of waiting) {
+        const result = await fetchPreviewStates(job.materialId!, controller.signal);
+        if (!result) continue;
+        for (const f of job.files) {
+          const state = f.rowId ? result.files[f.rowId] : undefined;
+          if (f.preview?.status !== "pending" || !state || state.status === "pending") continue;
+          finishPreview(job.id, f.id, state);
+        }
+      }
+    }, PREVIEW_POLL_MS);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+    // finishPreview only reads refs and calls stable setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewsPending]);
 
   // ---- One file: upload → extract text (→ OCR) ----
 
@@ -406,7 +502,8 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
     commit(jobsRef.current.filter((j) => !isFinishedJob(j)));
   }
 
-  const busy = jobs.some((j) => !isFinishedJob(j));
+  // Converting runs on the server, so leaving the page doesn't stop it: no warning for that.
+  const busy = jobs.some((j) => !isFinishedJob(j) && j.phase !== "converting");
 
   // Leaving the page would stop uploads that are still running.
   useEffect(() => {
@@ -421,7 +518,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
 
   // Function identities change every render; the context consumers only call them.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const value = useMemo<UploadManagerValue>(() => ({ jobs, announcement, busy, start, cancelFile, retryFile, retryPublish, retryAllFailed, publishWithoutFailed, dismissFinished }), [jobs, announcement, busy, userId]);
+  const value = useMemo<UploadManagerValue>(() => ({ jobs, announcement, busy, start, cancelFile, retryFile, retryPublish, retryAllFailed, publishWithoutFailed, dismissFinished, retryPreview }), [jobs, announcement, busy, userId]);
 
   return (
     <UploadManagerContext.Provider value={value}>
