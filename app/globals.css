@@ -311,3 +311,118 @@ dialog.drawer[open]::backdrop {
 .mm-root .react-flow__attribution {
   background: transparent;
 }
+
+/* Upload finished: toast, quick-look panel and the "new" highlight on My uploads */
+.toast-in {
+  animation: fade-in 0.2s ease-out;
+}
+@keyframes quicklook-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* A soft ring and tint that fade out after a few seconds. */
+.new-highlight {
+  animation: new-highlight 6s ease-out forwards;
+}
+@keyframes new-highlight {
+  0%,
+  45% {
+    box-shadow: 0 0 0 3px var(--success-border);
+    background-color: var(--success-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: fade-in 0.15s linear;
+  }
+  /* No movement involved, so keep the highlight; it just fades without sliding. */
+}
+
+/* The upload panel appearing */
+.panel-in {
+  animation: quicklook-up 0.2s ease-out;
+}
+@media (min-width: 40rem) {
+  .panel-in {
+    animation: panel-rise 0.2s ease-out;
+  }
+}
+@keyframes panel-rise {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-in {
+    animation: fade-in 0.15s linear;
+  }
+}
+
+/* ---- Main sidebar: open / closed (data-sidebar on <html>, see lib/layout-prefs.ts) ---- */
+@media (min-width: 48rem) {
+  .app-sidebar {
+    /* Visibility flips at the end of the slide, so a closed sidebar can't be tabbed into. */
+    transition:
+      margin-left 200ms ease,
+      visibility 0s linear 0s;
+  }
+  html[data-sidebar="closed"] .app-sidebar {
+    margin-left: -16rem;
+    visibility: hidden;
+    transition:
+      margin-left 200ms ease,
+      visibility 0s linear 200ms;
+  }
+  .app-topbar {
+    transition: padding-left 200ms ease;
+  }
+  /* The fixed toggle sits at the far left of the top bar: leave room for it, and show the wordmark. */
+  html[data-sidebar="closed"] .app-topbar {
+    padding-left: 4rem;
+  }
+  html[data-sidebar="closed"] .app-topbar-brand {
+    display: block;
+  }
+  html[data-sidebar="closed"] .sidebar-peek {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  html[data-sidebar="closed"] .app-sidebar,
+  .app-topbar {
+    transition: none;
+  }
+}
+
+/* ---- Material page: the file pane collapsed to a slim strip (data-file-pane on <html>) ---- */
+@media (min-width: 80rem) {
+  .file-pane {
+    transition: width 200ms ease;
+  }
+  .split-dragging .file-pane {
+    transition: none;
+  }
+  html[data-file-pane="collapsed"] .file-pane {
+    width: 3rem;
+    /* Let the strip's tooltip show over the study pane. */
+    overflow: visible;
+  }
+  html[data-file-pane="collapsed"] .file-pane-content,
+  html[data-file-pane="collapsed"] .pane-divider {
+    display: none;
+  }
+  html[data-file-pane="collapsed"] .file-pane-strip {
+    display: flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-pane {
+    transition: none;
+  }
+}

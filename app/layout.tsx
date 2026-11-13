@@ -5,6 +5,8 @@ import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import UploadManagerProvider from "@/components/UploadManager";
 import ThemeProvider from "@/components/ThemeProvider";
+import SidebarToggle from "@/components/SidebarToggle";
+import { layoutScript } from "@/lib/layout-prefs";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -33,11 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The remembered sidebar / file pane layout, applied before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: layoutScript }} />
       </head>
       <body className="min-h-full font-sans">
         <ThemeProvider>
           <AuthProvider>
             <UploadManagerProvider>
+              <SidebarToggle />
               <div className="flex min-h-screen">
                 <Sidebar />
                 <div className="flex min-w-0 flex-1 flex-col">

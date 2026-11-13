@@ -9,15 +9,28 @@ export default function MaterialCard({
   material,
   actions,
   showVisibility = false,
+  isNew = false,
+  from,
 }: {
   material: Material;
   actions?: ReactNode;
   /** Show the Public / Private badge (on the uploader's own list). */
   showVisibility?: boolean;
+  /** Just uploaded: a "New" badge and a highlight that fades out. */
+  isNew?: boolean;
+  /** The list it's shown in ("mine": My uploads), so the material page's back arrow returns there. */
+  from?: "mine";
 }) {
   return (
-    <article className="panel group relative flex h-full flex-col p-4 transition hover:border-field-border focus-within:ring-2 focus-within:ring-foreground">
+    <article
+      className={`panel group relative flex h-full flex-col p-4 transition hover:border-field-border focus-within:ring-2 focus-within:ring-foreground ${isNew ? "new-highlight" : ""}`}
+    >
       <div className="flex flex-wrap gap-1.5">
+        {isNew && (
+          <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success ring-1 ring-success-border">
+            New
+          </span>
+        )}
         <MaterialTypeBadge type={material.materialType} />
         <SectorBadge sector={material.sector} />
         <RoleBadge role={material.role} />
@@ -26,7 +39,7 @@ export default function MaterialCard({
       <h3 className="mt-3 text-base font-semibold leading-snug">
         {/* Stretched link: the whole card is clickable, but only the title is announced */}
         <Link
-          href={`/materials/${material.id}`}
+          href={`/materials/${material.id}${from ? `?from=${from}` : ""}`}
           className="outline-none after:absolute after:inset-0 after:content-['']"
         >
           {material.title}

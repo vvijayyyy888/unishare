@@ -26,11 +26,14 @@ export default function FileViewer({
   initialIndex = 0,
   materialId,
   isOwner = false,
+  headerStart,
 }: {
   files: MaterialFile[];
   initialIndex?: number;
   materialId: string;
   isOwner?: boolean;
+  /** Shown at the start of the file's header row (the material page puts the "Hide file" toggle there). */
+  headerStart?: ReactNode;
 }) {
   const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), files.length - 1));
   const tabsId = useId();
@@ -73,6 +76,7 @@ export default function FileViewer({
       )}
 
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
+        {headerStart}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold" title={file.name}>
             {file.name}

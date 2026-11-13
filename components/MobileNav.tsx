@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef } from "react";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
+import { MENU_TOGGLE_EVENT } from "./SidebarToggle";
 
 /**
  * Phone-only hamburger that opens the sidebar as a drawer. Uses a modal
@@ -21,6 +22,18 @@ export default function MobileNav() {
     return () => desktop.removeEventListener("change", onChange);
   }, []);
 
+  // Ctrl+B / ⌘B on narrow screens opens or closes the drawer.
+  useEffect(() => {
+    const toggle = () => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      if (dialog.open) dialog.close();
+      else dialog.showModal();
+    };
+    window.addEventListener(MENU_TOGGLE_EVENT, toggle);
+    return () => window.removeEventListener(MENU_TOGGLE_EVENT, toggle);
+  }, []);
+
   return (
     <>
       <button
@@ -28,7 +41,8 @@ export default function MobileNav() {
         onClick={() => dialogRef.current?.showModal()}
         aria-label="Open menu"
         aria-haspopup="dialog"
-        className="-ml-1.5 grid h-9 w-9 place-items-center rounded-full hover:bg-subtle md:hidden"
+        aria-keyshortcuts="Control+B Meta+B"
+        className="-ml-1.5 grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-foreground md:hidden"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />

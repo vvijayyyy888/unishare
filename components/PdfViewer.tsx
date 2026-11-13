@@ -48,17 +48,33 @@ export default function PdfViewer({ url, name, thumbnails = false }: { url: stri
     })();
     return () => {
       cancelled = true;
+      // The document is closed below: drawing must not use it any more.
+      setDoc(null);
       void destroy?.();
     };
   }, [url]);
 
-  // Follow the pane's width, so "fit width" stays fitted while the divider moves.
+  // Follow the pane's width, so "fit width" stays fitted when the divider moves or a sidebar
+  // opens or closes. The first size is used at once; later changes wait until resizing stops,
+  // so the page isn't redrawn on every frame of a slide or drag (the document stays loaded).
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let first = true;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.floor(entry.contentRect.width);
+      clearTimeout(timer);
+      if (first) {
+        first = false;
+        setWidth(next);
+      } else timer = setTimeout(() => setWidth(next), 150);
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, []);
 
   // Draw the current page and its text layer.
@@ -70,7 +86,15 @@ export default function PdfViewer({ url, name, thumbnails = false }: { url: stri
     setRendering(true);
     (async () => {
       const pdfjs = await loadPdfjs();
-      const pdfPage = await doc.getPage(page);
+      if (cancelled) return;
+      let pdfPage;
+      try {
+        pdfPage = await doc.getPage(page);
+      } catch {
+        // The viewer closed (another file, "Show text", leaving the page) and its document was
+        // destroyed while this page was being fetched: nothing left to draw.
+        return;
+      }
       if (cancelled) return;
       const base = pdfPage.getViewport({ scale: 1 });
       const scale = ((width - 2) / base.width) * zoom;
@@ -96,7 +120,10 @@ export default function PdfViewer({ url, name, thumbnails = false }: { url: stri
         // A newer render replaced this one.
       }
       if (!cancelled) setRendering(false);
-    })();
+    })().catch((err) => {
+      // Only expected once the viewer has closed; otherwise worth knowing about.
+      if (!cancelled) console.error("[pdf] couldn't draw the page", err);
+    });
     return () => {
       cancelled = true;
       task?.cancel();

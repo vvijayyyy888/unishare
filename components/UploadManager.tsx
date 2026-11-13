@@ -3,26 +3,35 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { extractText } from "@/lib/extract-text";
-import { fetchPreviewStates, hasPreview, requestPreview, type PreviewState } from "@/lib/file-preview";
+import { hasPreview, requestPreview } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
 import { notifyMaterialsChanged } from "@/lib/material-events";
+import { showNewUploads } from "@/lib/new-uploads";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
 import { UploadError, uploadToStorage } from "@/lib/storage-upload";
 import { createClient } from "@/lib/supabase/client";
 import type { MaterialType, Sector, Visibility } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import UploadPanel from "./UploadPanel";
+import UploadToast, { type UploadToastState } from "./UploadToast";
 
 // Uploads run here, outside any page, so they keep going while the student
 // moves around the app. Each upload becomes one material with one or more
-// files: every file is uploaded to Storage (with real progress), its text is
-// extracted (OCR for images and scanned PDFs), and once all files are done the
-// material is saved.
+// files. Files are uploaded to Storage one at a time; as each one lands, its
+// text is extracted in the background (OCR for images and scanned PDFs)
+// without holding up the next upload. Once all of a material's files are
+// ready, it is saved, and PowerPoint/Word previews are started on the server
+// (the material page shows their progress, not the upload panel).
 
-/** "converting": published, and a PowerPoint or Word file is being turned into its slide/page preview. */
-export type FileStatus = "queued" | "uploading" | "extracting" | "converting" | "done" | "failed" | "cancelled";
-/** "converting": the material is saved, and the upload finishes once its previews are ready. */
-export type JobPhase = "running" | "waiting" | "saving" | "converting" | "done" | "failed" | "cancelled";
+/**
+ * queued     waiting its turn to upload
+ * uploading  being uploaded (one file at a time)
+ * uploaded   in Storage, waiting for text extraction
+ * extracting reading its text in the background
+ * done       uploaded and its text read
+ */
+export type FileStatus = "queued" | "uploading" | "uploaded" | "extracting" | "done" | "failed" | "cancelled";
+export type JobPhase = "running" | "waiting" | "saving" | "done" | "failed" | "cancelled";
 
 export interface UploadFileItem {
   id: string;
@@ -33,19 +42,10 @@ export interface UploadFileItem {
   blob: Blob;
   storagePath: string;
   status: FileStatus;
-  /** 0–1, or null while the step's length is unknown. */
-  progress: number | null;
-  /** What's happening now, e.g. "Reading text with AI…". */
-  step?: string;
+  /** Why it failed, kept short. */
   error?: string;
-  /** Shown after Done, e.g. when OCR found no text. */
-  note?: string;
   uploaded: boolean;
   text: string;
-  /** The material_files row, once published. */
-  rowId?: string;
-  /** PowerPoint and Word files: the server-made PDF preview, after publishing. */
-  preview?: PreviewState;
 }
 
 export interface MaterialDetails {
@@ -59,6 +59,8 @@ export interface MaterialDetails {
 
 export interface UploadJob {
   id: string;
+  /** Materials started together (one Upload click) share a batch. */
+  batchId: string;
   details: MaterialDetails;
   /** Set when the files came from a ZIP: the material is named after it. */
   zipName?: string;
@@ -66,6 +68,8 @@ export interface UploadJob {
   phase: JobPhase;
   materialId?: string;
   error?: string;
+  /** All its files are uploaded and the panel has gone away for it. */
+  panelDone: boolean;
 }
 
 export interface NewUpload {
@@ -76,21 +80,14 @@ export interface NewUpload {
 
 interface UploadManagerValue {
   jobs: UploadJob[];
-  /** Status changes, for screen readers. */
-  announcement: string;
-  busy: boolean;
   /** One upload, or a batch: each NewUpload becomes one material. */
   start(uploads: NewUpload | NewUpload[]): void;
-  cancelFile(jobId: string, fileId: string): void;
-  retryFile(jobId: string, fileId: string): void;
-  retryPublish(jobId: string): void;
-  /** Retry every failed file and every material that failed to publish. */
-  retryAllFailed(): void;
-  /** Remove a material's failed files and publish the rest. */
-  publishWithoutFailed(jobId: string): void;
-  dismissFinished(): void;
-  /** Start the PDF preview of a file again after it failed. */
-  retryPreview(jobId: string, fileId: string): void;
+  /** Retry a failed file, or saving a material that failed to save. */
+  retry(jobId: string, fileId: string): void;
+  /** Drop a failed file (the rest of its material is still saved), or a material that failed to save. */
+  dismiss(jobId: string, fileId: string): void;
+  /** The panel finished showing "Uploaded" for these materials. */
+  panelFinished(jobIds: string[]): void;
 }
 
 const UploadManagerContext = createContext<UploadManagerValue | null>(null);
@@ -101,30 +98,43 @@ export function useUploadManager(): UploadManagerValue {
   return value;
 }
 
-/** Files uploaded at the same time; the rest wait in the queue. */
-const CONCURRENCY = 3;
-/** How often the panel checks on previews being prepared on the server. */
-const PREVIEW_POLL_MS = 4000;
-const ACTIVE: FileStatus[] = ["queued", "uploading", "extracting"];
-export const isActiveFile = (f: UploadFileItem) => ACTIVE.includes(f.status);
-export const isFinishedJob = (j: UploadJob) => j.phase === "done" || j.phase === "cancelled" || j.phase === "failed";
+/** Uploads run one after another; the next starts the moment the previous one ends. */
+const UPLOAD_CONCURRENCY = 1;
+/** Text extraction runs in the background, a couple of files at a time. */
+const EXTRACT_CONCURRENCY = 2;
+
+/** A file, or the material it belongs to, needs the student (Retry or Dismiss). */
+export const needsAttention = (job: UploadJob, file: UploadFileItem) => file.status === "failed" || job.phase === "failed";
 
 // ".preview.pdf" is reserved for the server-made previews of Office files.
 const safeName = (name: string) =>
   (name.split("/").pop() ?? name).replace(/[^\w.-]+/g, "_").replace(/\.preview\.pdf$/i, "-preview.pdf").slice(-80) || "file";
 
+/** Failure messages stay short in the panel. */
+const shortError = (err: unknown) => {
+  const message = err instanceof FileProblem || err instanceof UploadError || err instanceof Error ? err.message : "";
+  if (/session has ended|log in/i.test(message)) return "Log in again, then retry.";
+  if (/upload limit/i.test(message)) return "Daily upload limit reached.";
+  if (/connection|interrupted|reach/i.test(message)) return "Connection lost.";
+  if (/renamed or damaged|password|old Office|isn't a supported|empty/i.test(message)) return "File can't be read.";
+  return "Upload failed.";
+};
+
 export default function UploadManagerProvider({ children }: { children: ReactNode }) {
   const { auth } = useAuth();
   const router = useRouter();
   const [jobs, setJobs] = useState<UploadJob[]>([]);
-  const [announcement, setAnnouncement] = useState("");
   const jobsRef = useRef<UploadJob[]>([]);
   const controllers = useRef(new Map<string, AbortController>());
+  const handledBatches = useRef(new Set<string>());
+  const onCommit = useRef<(next: UploadJob[]) => void>(() => {});
+  const [toast, setToast] = useState<UploadToastState | null>(null);
   const userId = auth.status === "signedIn" ? auth.user.id : null;
 
   const commit = useCallback((next: UploadJob[]) => {
     jobsRef.current = next;
     setJobs(next);
+    onCommit.current(next);
   }, []);
   const getJob = (jobId: string) => jobsRef.current.find((j) => j.id === jobId);
   const getFile = (jobId: string, fileId: string) => getJob(jobId)?.files.find((f) => f.id === fileId);
@@ -146,14 +156,13 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
     if (paths.length) void createClient().storage.from(BUCKET).remove(paths);
   };
 
-  // ---- Publishing: once every file is done (or removed), save the material ----
+  // ---- Saving: once every file is done (or dropped), save the material ----
 
   async function publish(jobId: string) {
     const job = getJob(jobId);
     if (!job || !userId) return;
     const done = job.files.filter((f) => f.status === "done");
     patchJob(jobId, { phase: "saving", error: undefined });
-    setAnnouncement(`Publishing ${job.details.title}`);
 
     const multi = !!job.zipName || done.length > 1;
     const combined = multi
@@ -180,17 +189,20 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
         .single();
       if (error) throw dbError(error, "Saving the material failed");
 
-      const { data: rows, error: filesError } = await supabase.from("material_files").insert(
-        done.map((f, i) => ({
-          material_id: data.id,
-          file_name: f.name.slice(-255),
-          file_type: f.type,
-          file_path: f.storagePath,
-          size_bytes: f.size,
-          extracted_text: f.text.slice(0, MAX_TEXT_CHARS),
-          sort_order: i,
-        })),
-      ).select("id, sort_order");
+      const { data: rows, error: filesError } = await supabase
+        .from("material_files")
+        .insert(
+          done.map((f, i) => ({
+            material_id: data.id,
+            file_name: f.name.slice(-255),
+            file_type: f.type,
+            file_path: f.storagePath,
+            size_bytes: f.size,
+            extracted_text: f.text.slice(0, MAX_TEXT_CHARS),
+            sort_order: i,
+          })),
+        )
+        .select("id, sort_order");
       if (filesError) {
         const tableMissing = filesError.code === "PGRST205" || /material_files.*(schema cache|does not exist)|find the table/i.test(filesError.message);
         // A single file doesn't need the file table: the material row already points at it.
@@ -203,214 +215,162 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
             : dbError(filesError, "Saving the files failed");
         }
       }
-      // Remember each file's row, so its preview can be followed.
+      patchJob(jobId, { phase: "done", materialId: data.id });
+      // New material: lists reload (they read in the browser) and server-rendered pages refetch.
+      notifyMaterialsChanged();
+      router.refresh();
+      // PowerPoint and Word previews are made on the server in the background; the material
+      // page shows their progress. No AI work here: study tools only run on Generate.
       for (const row of rows ?? []) {
         const f = done[row.sort_order];
-        if (f) patchFile(jobId, f.id, { rowId: row.id });
+        if (f && hasPreview(f.type)) void requestPreview(data.id, row.id);
       }
-      // PowerPoint and Word files: the upload finishes once their slides/pages are ready to show.
-      const converting = (rows ?? []).some((row) => done[row.sort_order] && hasPreview(done[row.sort_order].type));
-      patchJob(jobId, { phase: converting ? "converting" : "done", materialId: data.id });
-      setAnnouncement(converting ? `${job.details.title}: preparing the slides` : `Upload complete: ${job.details.title}`);
-      notifyMaterialsChanged();
-      // No AI work here: study tools only generate when the student clicks Generate.
-      router.refresh();
-      if (converting) void startPreviews(jobId);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Saving the material failed.";
-      patchJob(jobId, { phase: "failed", error: message });
-      setAnnouncement(`Couldn't publish ${job.details.title}: ${message}`);
+      console.error("[upload] saving failed", err);
+      patchJob(jobId, { phase: "failed", error: "Couldn't save." });
     }
   }
 
-  /** After a file finishes: publish, wait for the student, or give up. */
+  /** After a file's text is read (or it fails, or is dropped): save, wait for the student, or give up. */
   function settle(jobId: string) {
     const job = getJob(jobId);
     if (!job || (job.phase !== "running" && job.phase !== "waiting")) return;
-    if (job.files.some(isActiveFile)) return;
+    if (job.files.some((f) => f.status !== "done" && f.status !== "failed" && f.status !== "cancelled")) return;
     if (job.files.some((f) => f.status === "failed")) {
       patchJob(jobId, { phase: "waiting" });
       return;
     }
     if (!job.files.some((f) => f.status === "done")) {
       patchJob(jobId, { phase: "cancelled" });
-      setAnnouncement(`Upload cancelled: ${job.details.title}`);
       return;
     }
     void publish(jobId);
   }
 
-  // ---- Previews: PowerPoint and Word files are converted to PDF on the server ----
+  // ---- One file: upload (one at a time), then read its text in the background ----
 
-  /**
-   * Ask the server for each Office file's preview. The server answers at once and converts in
-   * the background; the files show "Converting" until the poller below sees them finish.
-   */
-  async function startPreviews(jobId: string, onlyFileId?: string) {
-    const job = getJob(jobId);
-    if (!job?.materialId) return;
-    const files = job.files.filter((f) => f.status === "done" && f.rowId && hasPreview(f.type) && (!onlyFileId || f.id === onlyFileId));
-    if (!files.length) return finishConverting(jobId);
-    patchJob(jobId, { phase: "converting" });
-    for (const f of files) {
-      patchFile(jobId, f.id, { status: "converting", step: f.type === "pptx" ? "Converting slides" : "Converting pages", progress: null, preview: { status: "pending" } });
-    }
-    for (const f of files) {
-      const state = await requestPreview(job.materialId, f.rowId!);
-      if (state.status === "pending") continue;
-      finishPreview(jobId, f.id, state);
-      if (state.status === "none") {
-        // Not set up on this server: the rest would say the same.
-        for (const other of files) if (getFile(jobId, other.id)?.status === "converting") finishPreview(jobId, other.id, state);
-        break;
-      }
-    }
-  }
-
-  /** A file's preview is ready, failed or unavailable: the file is done either way. */
-  function finishPreview(jobId: string, fileId: string, state: PreviewState) {
-    const file = getFile(jobId, fileId);
-    if (!file || file.status !== "converting") return;
-    patchFile(jobId, fileId, { status: "done", step: undefined, progress: 1, preview: state });
-    if (state.status === "ready") setAnnouncement(`${file.name}: slides ready`);
-    if (state.status === "failed") setAnnouncement(`${file.name}: the preview failed. ${state.error ?? ""}`);
-    finishConverting(jobId);
-  }
-
-  /** Once no file is converting any more, the upload is complete. */
-  function finishConverting(jobId: string) {
-    const job = getJob(jobId);
-    if (!job || job.phase !== "converting" || job.files.some((f) => f.status === "converting")) return;
-    patchJob(jobId, { phase: "done" });
-    setAnnouncement(`Upload complete: ${job.details.title}`);
-    router.refresh();
-  }
-
-  function retryPreview(jobId: string, fileId: string) {
-    if (getFile(jobId, fileId)?.preview?.status === "failed") void startPreviews(jobId, fileId);
-  }
-
-  // While any preview is being prepared, check on it every few seconds.
-  const previewsPending = jobs.some((j) => j.files.some((f) => f.preview?.status === "pending"));
-  useEffect(() => {
-    if (!previewsPending) return;
-    const controller = new AbortController();
-    const timer = setInterval(async () => {
-      const waiting = jobsRef.current.filter((j) => j.materialId && j.files.some((f) => f.preview?.status === "pending"));
-      for (const job of waiting) {
-        const result = await fetchPreviewStates(job.materialId!, controller.signal);
-        if (!result) continue;
-        for (const f of job.files) {
-          const state = f.rowId ? result.files[f.rowId] : undefined;
-          if (f.preview?.status !== "pending" || !state || state.status === "pending") continue;
-          finishPreview(job.id, f.id, state);
-        }
-      }
-    }, PREVIEW_POLL_MS);
-    return () => {
-      clearInterval(timer);
-      controller.abort();
-    };
-    // finishPreview only reads refs and calls stable setters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewsPending]);
-
-  // ---- One file: upload → extract text (→ OCR) ----
-
-  async function runFile(jobId: string, fileId: string) {
+  async function uploadFile(jobId: string, fileId: string) {
     const controller = new AbortController();
     controllers.current.set(fileId, controller);
-    const { signal } = controller;
     const file = getFile(jobId, fileId)!;
-    let lastProgress = -1;
-    const progress = (status: FileStatus, step: string) => (fraction: number) => {
-      // Re-render at most once per percent.
-      const pct = Math.floor(fraction * 100);
-      if (pct === lastProgress) return;
-      lastProgress = pct;
-      patchFile(jobId, fileId, { status, step, progress: fraction });
-    };
-
     try {
-      if (!file.uploaded) {
-        patchFile(jobId, fileId, { status: "uploading", step: "Uploading", progress: 0, error: undefined });
-        setAnnouncement(`${file.name}: uploading`);
-        await uploadToStorage({
-          path: file.storagePath,
-          file: file.blob,
-          contentType: FILE_TYPE_INFO[file.type].mime,
-          onProgress: progress("uploading", "Uploading"),
-          signal,
-        });
-        patchFile(jobId, fileId, { uploaded: true });
-      }
-
-      lastProgress = -1;
-      patchFile(jobId, fileId, { status: "extracting", step: "Extracting text", progress: 0, error: undefined });
-      setAnnouncement(`${file.name}: extracting text`);
-      const extracted = await extractText(file.blob, file.name, file.type, { signal, onProgress: progress("extracting", "Extracting text") });
-      let text = extracted.text;
-      let note: string | undefined;
-      if (extracted.needsOcr) {
-        patchFile(jobId, fileId, { step: "Reading text with AI (OCR)", progress: null });
-        setAnnouncement(`${file.name}: reading text with AI`);
-        try {
-          text = await recogniseText(file.storagePath, signal);
-          if (!text) note = "No text was found in this file. It's still shared.";
-        } catch (err) {
-          if (signal.aborted) throw err;
-          // The file itself is fine; only its text is missing, so it's still published.
-          note = `${err instanceof Error ? err.message : "Text couldn't be read."} The file is still shared, without text for the AI tools.`;
-        }
-      }
-      patchFile(jobId, fileId, { status: "done", progress: 1, step: undefined, text, note });
-      setAnnouncement(`${file.name}: done`);
+      await uploadToStorage({ path: file.storagePath, file: file.blob, contentType: FILE_TYPE_INFO[file.type].mime, signal: controller.signal });
+      patchFile(jobId, fileId, { status: "uploaded", uploaded: true });
     } catch (err) {
-      if (signal.aborted) {
-        const current = getFile(jobId, fileId);
-        if (current?.uploaded) removeStored([current.storagePath]);
-        patchFile(jobId, fileId, { status: "cancelled", progress: null, step: undefined, uploaded: false });
-        setAnnouncement(`${file.name}: cancelled`);
-      } else {
-        const message =
-          err instanceof FileProblem || err instanceof UploadError || err instanceof Error ? err.message : "Something went wrong.";
-        patchFile(jobId, fileId, { status: "failed", progress: null, step: undefined, error: message });
-        setAnnouncement(`${file.name}: failed. ${message}`);
-      }
+      console.warn("[upload] upload failed", file.name, err);
+      patchFile(jobId, fileId, { status: "failed", error: shortError(err) });
+      settle(jobId);
     } finally {
       controllers.current.delete(fileId);
+      pump();
+    }
+  }
+
+  async function extractFile(jobId: string, fileId: string) {
+    const file = getFile(jobId, fileId)!;
+    const signal = new AbortController().signal;
+    try {
+      const extracted = await extractText(file.blob, file.name, file.type, { signal });
+      let text = extracted.text;
+      if (extracted.needsOcr) {
+        try {
+          text = await recogniseText(file.storagePath, signal);
+        } catch (err) {
+          // The file itself is fine; only its text is missing, so it's still published.
+          console.warn("[upload] text recognition failed", file.name, err);
+        }
+      }
+      patchFile(jobId, fileId, { status: "done", text });
+    } catch (err) {
+      console.warn("[upload] text extraction failed", file.name, err);
+      patchFile(jobId, fileId, { status: "failed", error: shortError(err) });
+    } finally {
       pump();
       settle(jobId);
     }
   }
 
-  /** Start queued files, a few at a time. */
+  /** Start the next upload (one at a time) and the next text extractions (a couple at a time). */
   function pump() {
     const all = jobsRef.current.flatMap((j) => j.files.map((f) => ({ job: j, file: f })));
-    let running = all.filter(({ file }) => file.status === "uploading" || file.status === "extracting").length;
+    let uploading = all.filter(({ file }) => file.status === "uploading").length;
+    let extracting = all.filter(({ file }) => file.status === "extracting").length;
     for (const { job, file } of all) {
-      if (running >= CONCURRENCY) break;
-      if (file.status !== "queued" || controllers.current.has(file.id)) continue;
-      running++;
-      // Mark it started before the async work, so the next pump doesn't start it twice.
-      patchFile(job.id, file.id, { status: "uploading", progress: 0, step: "Starting" });
-      void runFile(job.id, file.id);
+      if (file.status === "queued" && uploading < UPLOAD_CONCURRENCY) {
+        uploading++;
+        // Marked before the async work, so the next pump doesn't start it twice.
+        patchFile(job.id, file.id, { status: "uploading", error: undefined });
+        void uploadFile(job.id, file.id);
+      } else if (file.status === "uploaded" && extracting < EXTRACT_CONCURRENCY) {
+        extracting++;
+        patchFile(job.id, file.id, { status: "extracting" });
+        void extractFile(job.id, file.id);
+      }
     }
   }
 
-  // ---- Public actions ----
+  // ---- After the panel has gone: open the new material(s), or tell the student where they are ----
+
+  /**
+   * A batch is finished when the panel has gone for it (every file uploaded)
+   * and every material in it is saved (or was dropped). Students still on the
+   * Upload page are taken to the material, or to My uploads when the batch made
+   * several materials; anyone who moved on gets a toast instead.
+   */
+  function checkBatches(next: UploadJob[]) {
+    const batches = new Map<string, UploadJob[]>();
+    for (const job of next) batches.set(job.batchId, [...(batches.get(job.batchId) ?? []), job]);
+    for (const [batchId, batch] of batches) {
+      if (handledBatches.current.has(batchId)) continue;
+      const saved = batch.filter((j) => j.materialId && j.phase === "done" && j.panelDone);
+      const settled = batch.every((j) => j.phase === "cancelled" || saved.includes(j));
+      if (!settled || !saved.length) continue;
+      handledBatches.current.add(batchId);
+      const ids = saved.map((j) => j.materialId!);
+      // Read where the student is right now (the provider wraps every page, so it doesn't
+      // subscribe to the pathname: that would make every route dynamic).
+      if (window.location.pathname === "/upload") {
+        openNewUploads(ids);
+      } else {
+        setToast({
+          id: batchId,
+          materialIds: ids,
+          message: ids.length === 1 ? `“${saved[0].details.title}” is uploaded.` : `${ids.length} materials are uploaded.`,
+        });
+      }
+    }
+  }
+
+  useEffect(() => {
+    onCommit.current = checkBatches;
+  });
+
+  /** One new material: its page. Several: My uploads, with the new ones highlighted. */
+  function openNewUploads(materialIds: string[]) {
+    if (materialIds.length === 1) {
+      router.push(`/materials/${materialIds[0]}?from=mine`);
+      return;
+    }
+    showNewUploads(materialIds);
+    if (window.location.pathname !== "/my-uploads") router.push("/my-uploads");
+  }
+
+  // ---- Actions ----
 
   function start(input: NewUpload | NewUpload[]) {
     if (!userId) throw new Error("Please log in to upload.");
     const uploads = Array.isArray(input) ? input : [input];
-    const jobs: UploadJob[] = uploads.map((upload) => {
+    const batchId = crypto.randomUUID();
+    const added: UploadJob[] = uploads.map((upload) => {
       const jobId = crypto.randomUUID();
       const folder = `${userId}/${jobId}`;
       return {
         id: jobId,
+        batchId,
         details: upload.details,
         zipName: upload.zipName,
         phase: "running",
+        panelDone: false,
         files: upload.files.map((f, i) => ({
           id: crypto.randomUUID(),
           name: f.name,
@@ -419,82 +379,54 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
           blob: f.blob,
           storagePath: `${folder}/${i + 1}-${safeName(f.name)}`,
           status: "queued",
-          progress: 0,
           uploaded: false,
           text: "",
         })),
       };
     });
-    commit([...jobsRef.current, ...jobs]);
-    const fileCount = jobs.reduce((n, j) => n + j.files.length, 0);
-    setAnnouncement(
-      jobs.length === 1
-        ? `Started uploading ${fileCount} ${fileCount === 1 ? "file" : "files"} for ${jobs[0].details.title}`
-        : `Started uploading ${fileCount} files as ${jobs.length} materials`,
-    );
+    // Finished uploads make room for the new ones; anything still working or failed stays.
+    commit([...jobsRef.current.filter((j) => j.phase !== "done" && j.phase !== "cancelled"), ...added]);
     pump();
   }
 
-  function cancelFile(jobId: string, fileId: string) {
+  function retry(jobId: string, fileId: string) {
+    const job = getJob(jobId);
     const file = getFile(jobId, fileId);
-    if (!file) return;
-    if (file.status === "uploading" || file.status === "extracting") {
-      controllers.current.get(fileId)?.abort(new DOMException("Cancelled", "AbortError"));
+    if (!job || !file) return;
+    if (job.phase === "failed") {
+      void publish(jobId);
       return;
     }
-    if (file.status === "queued" || file.status === "failed") {
-      if (file.uploaded) removeStored([file.storagePath]);
-      patchFile(jobId, fileId, { status: "cancelled", progress: null, uploaded: false });
-      setAnnouncement(`${file.name}: ${file.status === "failed" ? "removed" : "cancelled"}`);
-      settle(jobId);
-    }
-  }
-
-  function retryFile(jobId: string, fileId: string) {
-    const file = getFile(jobId, fileId);
-    if (!file || file.status !== "failed") return;
-    patchFile(jobId, fileId, { status: "queued", error: undefined, progress: 0 });
-    patchJob(jobId, { phase: "running" });
+    if (file.status !== "failed") return;
+    // Already in Storage: only its text needs reading again.
+    patchFile(jobId, fileId, { status: file.uploaded ? "uploaded" : "queued", error: undefined });
+    // Back in the panel, so the retried file shows its spinner and check again.
+    patchJob(jobId, { phase: "running", panelDone: false });
     pump();
   }
 
-  function retryPublish(jobId: string) {
-    if (getJob(jobId)?.phase === "failed") void publish(jobId);
-  }
-
-  function retryAllFailed() {
-    for (const job of jobsRef.current) {
-      if (job.phase === "failed") {
-        void publish(job.id);
-        continue;
-      }
-      const failed = job.files.filter((f) => f.status === "failed");
-      if (!failed.length) continue;
-      commit(
-        jobsRef.current.map((j) =>
-          j.id === job.id
-            ? { ...j, phase: "running", files: j.files.map((f) => (f.status === "failed" ? { ...f, status: "queued", error: undefined, progress: 0 } : f)) }
-            : j,
-        ),
-      );
-    }
-    pump();
-  }
-
-  function publishWithoutFailed(jobId: string) {
+  function dismiss(jobId: string, fileId: string) {
     const job = getJob(jobId);
-    if (!job || job.phase !== "waiting") return;
-    for (const f of job.files) if (f.status === "failed") cancelFile(jobId, f.id);
+    const file = getFile(jobId, fileId);
+    if (!job || !file) return;
+    if (job.phase === "failed") {
+      // The material couldn't be saved: drop it, and its stored files.
+      removeStored(job.files.filter((f) => f.uploaded).map((f) => f.storagePath));
+      commit(jobsRef.current.map((j) => (j.id === jobId ? { ...j, phase: "cancelled" as const } : j)));
+      return;
+    }
+    if (file.status !== "failed") return;
+    if (file.uploaded) removeStored([file.storagePath]);
+    patchFile(jobId, fileId, { status: "cancelled", uploaded: false });
+    settle(jobId);
   }
 
-  function dismissFinished() {
-    commit(jobsRef.current.filter((j) => !isFinishedJob(j)));
+  function panelFinished(jobIds: string[]) {
+    commit(jobsRef.current.map((j) => (jobIds.includes(j.id) ? { ...j, panelDone: true } : j)));
   }
 
-  // Converting runs on the server, so leaving the page doesn't stop it: no warning for that.
-  const busy = jobs.some((j) => !isFinishedJob(j) && j.phase !== "converting");
-
-  // Leaving the page would stop uploads that are still running.
+  // Leaving the page would stop uploads (and text reading) still in progress.
+  const busy = jobs.some((j) => j.phase === "running" || j.phase === "saving");
   useEffect(() => {
     if (!busy) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -507,12 +439,23 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
 
   // Function identities change every render; the context consumers only call them.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const value = useMemo<UploadManagerValue>(() => ({ jobs, announcement, busy, start, cancelFile, retryFile, retryPublish, retryAllFailed, publishWithoutFailed, dismissFinished, retryPreview }), [jobs, announcement, busy, userId]);
+  const value = useMemo<UploadManagerValue>(() => ({ jobs, start, retry, dismiss, panelFinished }), [jobs, userId]);
 
   return (
     <UploadManagerContext.Provider value={value}>
       {children}
       <UploadPanel />
+      {toast && (
+        <UploadToast
+          key={toast.id}
+          toast={toast}
+          onView={() => {
+            setToast(null);
+            openNewUploads(toast.materialIds);
+          }}
+          onClose={() => setToast(null)}
+        />
+      )}
     </UploadManagerContext.Provider>
   );
 }

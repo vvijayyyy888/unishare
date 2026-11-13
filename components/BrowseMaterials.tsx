@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMaterialsVersion } from "@/lib/material-events";
 import { searchMaterials, type MaterialScope } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
@@ -37,6 +37,8 @@ interface Props {
   scope?: "everyone" | "exceptMine" | "mine";
   /** Extra buttons on each card, e.g. Delete on My uploads. */
   renderActions?: (material: Material) => ReactNode;
+  /** Just-uploaded materials: marked "New", and the first is scrolled into view. */
+  newIds?: string[];
 }
 
 const DEFAULT_EMPTY = {
@@ -64,6 +66,7 @@ export default function BrowseMaterials({
   empty = DEFAULT_EMPTY,
   scope = "everyone",
   renderActions,
+  newIds = [],
 }: Props) {
   const [filters, setFilters] = useState(() => defaultFilters(lockedType));
   const [loaded, setResults] = useState<Results | null>(null);
@@ -125,6 +128,17 @@ export default function BrowseMaterials({
     }
   }
 
+  // Bring the first new material into view once it's listed (once per set of new materials).
+  const scrolledFor = useRef<string | null>(null);
+  const firstNew = newIds[0];
+  const firstNewListed = !!firstNew && !!results?.materials.some((m) => m.id === firstNew);
+  useEffect(() => {
+    if (!firstNewListed || scrolledFor.current === firstNew) return;
+    scrolledFor.current = firstNew;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`material-${firstNew}`)?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [firstNewListed, firstNew]);
+
   const filtersActive = JSON.stringify(filters) !== JSON.stringify(defaultFilters(lockedType));
   const noun = lockedType === "Book" ? "books" : scope === "mine" ? "uploads" : "materials";
 
@@ -183,8 +197,8 @@ export default function BrowseMaterials({
         <>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {results.materials.map((m) => (
-              <li key={m.id}>
-                <MaterialCard material={m} actions={renderActions?.(m)} showVisibility={scope === "mine"} />
+              <li key={m.id} id={`material-${m.id}`} className="scroll-mt-24">
+                <MaterialCard material={m} actions={renderActions?.(m)} showVisibility={scope === "mine"} isNew={newIds.includes(m.id)} from={scope === "mine" ? "mine" : undefined} />
               </li>
             ))}
           </ul>

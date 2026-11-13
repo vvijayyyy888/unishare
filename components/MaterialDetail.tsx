@@ -11,7 +11,8 @@ import { MaterialTypeBadge, RoleBadge, SectorBadge } from "./Badges";
 import FileViewer from "./FileViewer";
 import GeneratedToolPanel from "./GeneratedToolPanel";
 import QuizPanel from "./QuizPanel";
-import SplitPanes, { type PaneTab } from "./SplitPanes";
+import { enterMaterialPage } from "@/lib/layout-prefs";
+import SplitPanes, { FilePaneToggle, type PaneTab } from "./SplitPanes";
 import StudyBar, { STUDY_TOOLS, ToolIcon } from "./StudyBar";
 import SummaryPanel from "./SummaryPanel";
 import TutorChat from "./TutorChat";
@@ -33,12 +34,13 @@ export default function MaterialDetail({
   const router = useRouter();
   const { auth } = useAuth();
   const isOwner = auth.status === "signedIn" && auth.user.id === material.uploaderId;
+  const back = params.get("from") === "mine" ? { href: "/my-uploads", label: "Back to My uploads" } : { href: "/", label: "Back to Browse" };
   const [visibility, setVisibility] = useState(material.visibility);
   // ?tool=summary (used after an upload) opens that tool; ?file=2 opens that file.
   const requestedTool = params.get("tool");
   // Opening a tool only shows it, ready to generate: no tool calls the AI until Generate is clicked.
   const [activeTool, setActiveTool] = useState<StudyTool | null>(() =>
-    STUDY_TOOLS.some((t) => t.id === requestedTool) ? (requestedTool as StudyTool) : null,
+    STUDY_TOOLS.some((t) => t.id === requestedTool) ? (requestedTool as StudyTool) : "summary",
   );
   const [tab, setTab] = useState<PaneTab>(requestedTool ? "study" : "file");
 
@@ -57,6 +59,9 @@ export default function MaterialDetail({
         },
       ];
 
+  // Until the student chooses, material pages open with the main sidebar closed (more room to read).
+  useEffect(() => enterMaterialPage(), []);
+
   function select(tool: StudyTool) {
     setActiveTool(tool);
   }
@@ -74,8 +79,16 @@ export default function MaterialDetail({
   return (
     <div data-wide className="space-y-5">
       <header className="space-y-3">
-        <Link href="/" className="btn-ghost -ml-3.5 text-muted hover:text-foreground">
-          ← Back to Browse
+        {/* Back to the list the material was opened from (?from=mine: My uploads), as an arrow only. */}
+        <Link
+          href={back.href}
+          aria-label={back.label}
+          title={back.label}
+          className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-subtle hover:text-foreground"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5m6-6-6 6 6 6" />
+          </svg>
         </Link>
         <div className="flex flex-wrap items-center gap-1.5">
           <MaterialTypeBadge type={material.materialType} />
@@ -124,9 +137,16 @@ export default function MaterialDetail({
       <SplitPanes
         tab={tab}
         onTabChange={setTab}
+        leftLabel={viewerFiles.length > 1 ? `${material.fileName} · ${viewerFiles.length} files` : material.fileName}
         left={
           <QuotableArea onAsk={askTutor}>
-            <FileViewer files={viewerFiles} initialIndex={Number(params.get("file")) || 0} materialId={material.id} isOwner={isOwner} />
+            <FileViewer
+              files={viewerFiles}
+              initialIndex={Number(params.get("file")) || 0}
+              materialId={material.id}
+              isOwner={isOwner}
+              headerStart={<FilePaneToggle />}
+            />
           </QuotableArea>
         }
         right={

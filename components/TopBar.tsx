@@ -4,12 +4,16 @@ import AuthMenu from "./AuthMenu";
 import MobileNav from "./MobileNav";
 import ThemeToggle from "./ThemeToggle";
 
-/** Slim top bar: menu + wordmark on phones; theme switch and account on the right. */
+/**
+ * Slim top bar: menu + wordmark on phones (and on wide screens while the
+ * sidebar is closed, next to the fixed sidebar toggle); theme switch and
+ * account on the right.
+ */
 export default function TopBar() {
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+    <header className="app-topbar sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
       <MobileNav />
-      <Link href="/" className="rounded-full text-lg font-bold tracking-tight md:hidden">
+      <Link href="/" className="app-topbar-brand rounded-full text-lg font-bold tracking-tight md:hidden">
         UniShare
       </Link>
       <div className="ml-auto flex items-center gap-2">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { notifyMaterialsChanged, useMaterialsVersion } from "@/lib/material-events";
+import { clearNewUploads, peekNewUploads, subscribeNewUploads } from "@/lib/new-uploads";
 import { countMaterialsByUploader, deleteMaterial } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
 import type { Material } from "@/lib/types";
@@ -11,9 +12,24 @@ import BrowseMaterials from "./BrowseMaterials";
 import ConfirmDialog from "./ConfirmDialog";
 import { VisibilityToggle } from "./Visibility";
 
-/** The signed-in user's own materials (public and private), with the same search and filters as Browse. */
+/**
+ * The signed-in user's own materials (public and private), with the same
+ * search and filters as Browse. Right after an upload that made several
+ * materials, the new ones are marked "New" and the first is scrolled into view
+ * (only then: a reload or a later visit shows the plain list).
+ */
 export default function MyUploadsView() {
   const { auth } = useAuth();
+  // Materials handed over by the upload that just finished (read once, on arrival).
+  const [newIds, setNewIds] = useState<string[]>(() => peekNewUploads() ?? []);
+  useEffect(() => {
+    clearNewUploads();
+    // An upload finishing while this page is already open (View on the toast).
+    return subscribeNewUploads((ids) => {
+      clearNewUploads();
+      setNewIds(ids);
+    });
+  }, []);
   const version = useMaterialsVersion();
   const [count, setCount] = useState<{ userId: string; total: number } | null>(null);
   const [deleting, setDeleting] = useState<Material | null>(null);
@@ -57,9 +73,10 @@ export default function MyUploadsView() {
           actionHref: "/upload",
           actionLabel: "Upload a material",
         }}
+        newIds={newIds}
         renderActions={(m) => (
           <>
-            <Link href={`/materials/${m.id}`} className="btn-secondary px-4 py-1.5 text-sm">
+            <Link href={`/materials/${m.id}?from=mine`} className="btn-secondary px-4 py-1.5 text-sm">
               Open
             </Link>
             <VisibilityToggle material={m} />

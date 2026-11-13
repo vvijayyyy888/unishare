@@ -2,11 +2,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 
-/** Desktop sidebar. On phones the same nav lives in MobileNav's drawer. */
+/**
+ * Desktop sidebar. On phones the same nav lives in MobileNav's drawer. Its
+ * toggle (SidebarToggle) is fixed at the top-left, over this header; closing
+ * slides the sidebar off-screen (see .app-sidebar in globals.css).
+ */
 export default function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-      <div className="flex h-14 items-center px-6">
+    <aside
+      id="app-sidebar"
+      aria-label="Sidebar"
+      className="app-sidebar sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
+    >
+      {/* Room on the left for the fixed sidebar toggle. */}
+      <div className="flex h-14 items-center pl-14 pr-6">
         <Link href="/" className="rounded-full text-xl font-bold tracking-tight">
           UniShare
         </Link>

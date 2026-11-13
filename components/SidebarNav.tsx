@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 type NavId = "browse" | "books" | "my-uploads" | "upload" | "convert";
 
@@ -53,8 +53,10 @@ const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[]
   },
 ];
 
-function activeFor(pathname: string): NavId | undefined {
-  if (pathname === "/" || pathname.startsWith("/materials/")) return "browse";
+function activeFor(pathname: string, from: string | null): NavId | undefined {
+  // A material opened from My uploads (or right after uploading) belongs to My uploads.
+  if (pathname.startsWith("/materials/")) return from === "mine" ? "my-uploads" : "browse";
+  if (pathname === "/") return "browse";
   if (pathname.startsWith("/books")) return "books";
   if (pathname.startsWith("/my-uploads")) return "my-uploads";
   if (pathname.startsWith("/upload")) return "upload";
@@ -101,7 +103,8 @@ function Items({ active, onNavigate }: { active?: NavId; onNavigate?: () => void
 }
 
 export default function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
-  return <Items active={activeFor(usePathname())} onNavigate={onNavigate} />;
+  const from = useSearchParams().get("from");
+  return <Items active={activeFor(usePathname(), from)} onNavigate={onNavigate} />;
 }
 
 /** Fallback without active highlighting, rendered while the pathname resolves. */
