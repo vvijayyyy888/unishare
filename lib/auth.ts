@@ -57,10 +57,20 @@ export function authErrorDetails(error: unknown): AuthErrorDetails {
  * Log an auth failure to the browser console and, in development, to the
  * `next dev` terminal via /api/dev/auth-log. Returns the extracted details.
  * Never pass passwords or tokens in `context`.
+ *
+ * `level: "warn"` is for expected setup states (e.g. a sign-in provider that
+ * isn't enabled yet): in development, Next.js shows every console.error as an
+ * error overlay, which would make a configuration notice look like a crash.
  */
-export function reportAuthError(action: string, error: unknown, context?: Record<string, string>): AuthErrorDetails {
+export function reportAuthError(
+  action: string,
+  error: unknown,
+  context?: Record<string, string>,
+  { level = "error" }: { level?: "error" | "warn" } = {},
+): AuthErrorDetails {
   const details = authErrorDetails(error);
-  console.error(`[auth] ${action} failed`, details, error);
+  if (level === "warn") console.warn(`[auth] ${action}: not available`, details);
+  else console.error(`[auth] ${action} failed`, details, error);
   if (process.env.NODE_ENV === "development") {
     fetch("/api/dev/auth-log", {
       method: "POST",

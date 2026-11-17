@@ -14,7 +14,7 @@ import {
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
-import { Alert, AuthCard, DevErrorDetails, Divider, Field, fieldProps } from "./AuthUI";
+import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
 
 type Errors = Partial<Record<"fullName" | "email" | "password" | "university", string>>;
@@ -137,8 +137,8 @@ export default function SignupForm() {
         </>
       }
     >
-      <GoogleButton next={next} label="Sign up with Google" />
-      <Divider label="or with email" />
+      {/* Shown only when Google sign-in is enabled in Supabase. */}
+      <GoogleButton next={next} label="Sign up with Google" divider="or with email" dividerPosition="after" />
 
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <Field id="signup-fullName" label="Full name" error={errors.fullName}>

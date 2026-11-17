@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authErrorMessage, emailProblem, reportAuthError, safeNext, type AuthErrorDetails } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
-import { Alert, AuthCard, DevErrorDetails, Divider, Field, fieldProps } from "./AuthUI";
+import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
 
 // Messages the auth callback can send back here via ?error= / ?message=.
@@ -162,8 +162,8 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <Divider label="or" />
-      <GoogleButton next={next} />
+      {/* Shown only when Google sign-in is enabled in Supabase. */}
+      <GoogleButton next={next} divider="or" dividerPosition="before" />
     </AuthCard>
   );
 }
