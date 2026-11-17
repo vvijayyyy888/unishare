@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDate, formatSize } from "@/lib/format";
 import type { Material } from "@/lib/types";
-import { MaterialTypeBadge, RoleBadge, SectorBadge } from "./Badges";
+import { MaterialTypeBadge, ModerationBadge, RoleBadge, SectorBadge } from "./Badges";
+import CardMenu from "./CardMenu";
 import { VisibilityBadge } from "./Visibility";
 
 export default function MaterialCard({
@@ -25,7 +26,9 @@ export default function MaterialCard({
     <article
       className={`panel group relative flex h-full flex-col p-4 transition hover:border-field-border focus-within:ring-2 focus-within:ring-foreground ${isNew ? "new-highlight" : ""}`}
     >
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-start gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        {showVisibility && <ModerationBadge status={material.moderationStatus} />}
         {isNew && (
           <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success ring-1 ring-success-border">
             New
@@ -35,6 +38,8 @@ export default function MaterialCard({
         <SectorBadge sector={material.sector} />
         <RoleBadge role={material.role} />
         {showVisibility && <VisibilityBadge visibility={material.visibility} />}
+      </div>
+      <CardMenu material={material} />
       </div>
       <h3 className="mt-3 text-base font-semibold leading-snug">
         {/* Stretched link: the whole card is clickable, but only the title is announced */}

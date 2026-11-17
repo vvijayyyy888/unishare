@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { useAccountStatus } from "@/lib/account-status";
 import { initials } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { displayName, useAuth } from "./AuthProvider";
@@ -19,7 +20,12 @@ export default function AuthMenu() {
     return <div className="h-9 w-9 animate-pulse rounded-full bg-subtle" aria-hidden="true" />;
   }
   if (auth.status === "signedOut") return <SignedOutLinks />;
-  return <AvatarMenu name={displayName(auth)} email={auth.user.email ?? ""} />;
+  return <Signed auth={auth} />;
+}
+
+function Signed({ auth }: { auth: Extract<ReturnType<typeof useAuth>["auth"], { status: "signedIn" }> }) {
+  const account = useAccountStatus(auth.user.id);
+  return <AvatarMenu name={displayName(auth)} email={auth.user.email ?? ""} isAdmin={!!account?.isAdmin} />;
 }
 
 function SignedOutLinks() {
@@ -45,7 +51,7 @@ function SignedOutLinks() {
   );
 }
 
-function AvatarMenu({ name, email }: { name: string; email: string }) {
+function AvatarMenu({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -136,7 +142,7 @@ function AvatarMenu({ name, email }: { name: string; email: string }) {
             <p className="truncate text-xs text-muted">{email}</p>
           </div>
           <div className="pt-1" role="none">
-            {MENU_ITEMS.map((item) => (
+            {[...MENU_ITEMS, ...(isAdmin ? [{ href: "/admin/reports", label: "Moderation" } as const] : [])].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

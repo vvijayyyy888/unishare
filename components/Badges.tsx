@@ -1,4 +1,5 @@
 import { roleLabel } from "@/lib/format";
+import { MODERATION_NOTICE, type ModerationStatus } from "@/lib/moderation";
 import type { MaterialType, Sector, UploaderRole } from "@/lib/types";
 
 // Monochrome: sectors are told apart by their label, not by colour.
@@ -15,6 +16,12 @@ export function MaterialTypeBadge({ type }: { type: MaterialType }) {
       {type}
     </span>
   );
+}
+
+/** "Hidden" or "Removed" (moderation). Nothing for active materials unless `showActive`. */
+export function ModerationBadge({ status, showActive = false }: { status: ModerationStatus; showActive?: boolean }) {
+  if (status === "active") return showActive ? <span className={`${base} border border-success-border text-success`}>Active</span> : null;
+  return <span className={`${base} bg-danger-soft text-danger ring-1 ring-danger-border`}>{MODERATION_NOTICE[status].badge}</span>;
 }
 
 export function RoleBadge({ role }: { role: UploaderRole }) {

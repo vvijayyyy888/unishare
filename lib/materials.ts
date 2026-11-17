@@ -24,9 +24,14 @@ export const PAGE_SIZE = 24;
 /** Cap stored text so one huge PDF can't bloat the table. */
 const MAX_TEXT_CHARS = 500_000;
 
-const CARD_COLUMNS =
+const BASE_CARD_COLUMNS =
   "id, title, course, sector, material_type, description, file_path, file_name, file_size, uploader_id, created_at, visibility, uploader:profiles!inner(full_name, role)";
+const CARD_COLUMNS = `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`;
 const DETAIL_COLUMNS = `${CARD_COLUMNS}, extracted_text`;
+
+/** The moderation columns don't exist until add_moderation.sql is run. */
+const missingModeration = (error: { code?: string; message: string } | null) =>
+  !!error && (error.code === "42703" || error.code === "PGRST204") && /moderation_/.test(error.message);
 
 interface MaterialRow {
   id: string;
@@ -37,6 +42,8 @@ interface MaterialRow {
   description: string;
   file_path: string;
   visibility?: string;
+  moderation_status?: string;
+  moderation_reason?: string | null;
   file_name: string;
   file_size: number;
   uploader_id: string;
@@ -65,6 +72,8 @@ function toMaterial(row: MaterialRow): Material {
     fileType: fileTypeOf(row.file_name) ?? "txt",
     filePath: row.file_path,
     visibility: row.visibility === "private" ? "private" : "public",
+    moderationStatus: row.moderation_status === "hidden" || row.moderation_status === "removed" ? row.moderation_status : "active",
+    moderationReason: row.moderation_reason ?? undefined,
     content: row.extracted_text ?? "",
   };
 }
@@ -99,30 +108,36 @@ export async function searchMaterials(
   offset = 0,
   scope: MaterialScope = { kind: "everyone" },
 ): Promise<{ materials: Material[]; total: number }> {
-  let query = supabase.from("materials").select(CARD_COLUMNS, { count: "exact" });
-  // Shared lists only ever show public materials (the database also hides other people's
-  // private ones; this keeps your own private ones out of Browse and Books too).
-  if (scope.kind !== "uploader") query = query.eq("visibility", "public");
-  if (scope.kind === "exceptUploader") query = query.neq("uploader_id", scope.uploaderId);
-  if (scope.kind === "uploader") {
-    query = query.eq("uploader_id", scope.uploaderId);
-    if (filters.visibility !== "all") query = query.eq("visibility", filters.visibility);
-  }
+  const run = async (columns: string, moderation: boolean) => {
+    let query = supabase.from("materials").select(columns, { count: "exact" });
+    // Shared lists only ever show public, active materials (the database also hides other
+    // people's private, hidden and removed ones; this keeps your own out of Browse and Books too).
+    if (scope.kind !== "uploader") {
+      query = query.eq("visibility", "public");
+      if (moderation) query = query.eq("moderation_status", "active");
+    }
+    if (scope.kind === "exceptUploader") query = query.neq("uploader_id", scope.uploaderId);
+    if (scope.kind === "uploader") {
+      query = query.eq("uploader_id", scope.uploaderId);
+      if (filters.visibility !== "all") query = query.eq("visibility", filters.visibility);
+    }
 
-  const tsquery = toPrefixQuery(filters.query);
-  if (tsquery) query = query.textSearch("search", tsquery, { config: "english" });
-  if (filters.sector !== "all") query = query.eq("sector", filters.sector);
-  if (filters.materialType !== "all") query = query.eq("material_type", filters.materialType);
-  if (filters.role !== "all") query = query.eq("uploader.role", filters.role);
-  const window = DATE_WINDOW_MS[filters.date];
-  if (window) query = query.gte("created_at", new Date(Date.now() - window).toISOString());
+    const tsquery = toPrefixQuery(filters.query);
+    if (tsquery) query = query.textSearch("search", tsquery, { config: "english" });
+    if (filters.sector !== "all") query = query.eq("sector", filters.sector);
+    if (filters.materialType !== "all") query = query.eq("material_type", filters.materialType);
+    if (filters.role !== "all") query = query.eq("uploader.role", filters.role);
+    const window = DATE_WINDOW_MS[filters.date];
+    if (window) query = query.gte("created_at", new Date(Date.now() - window).toISOString());
 
-  const { data, error, count } = await query
-    .order("created_at", { ascending: filters.sort === "oldest" })
-    .range(offset, offset + PAGE_SIZE - 1);
+    return query.order("created_at", { ascending: filters.sort === "oldest" }).range(offset, offset + PAGE_SIZE - 1);
+  };
 
+  let result = await run(CARD_COLUMNS, true);
+  if (missingModeration(result.error)) result = await run(BASE_CARD_COLUMNS, false);
+  const { data, error, count } = result;
   if (error) throw dbError(error);
-  return { materials: (data as MaterialRow[]).map(toMaterial), total: count ?? 0 };
+  return { materials: (data as unknown as MaterialRow[]).map(toMaterial), total: count ?? 0 };
 }
 
 /** Turn setup problems into instructions; pass other errors through with context. */
@@ -158,9 +173,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function getMaterial(supabase: Client, id: string): Promise<Material | null> {
   if (!UUID.test(id)) return null;
-  const { data, error } = await supabase.from("materials").select(DETAIL_COLUMNS).eq("id", id).maybeSingle();
+  let result = await supabase.from("materials").select(DETAIL_COLUMNS).eq("id", id).maybeSingle();
+  if (missingModeration(result.error)) {
+    result = (await supabase.from("materials").select(`${BASE_CARD_COLUMNS}, extracted_text`).eq("id", id).maybeSingle()) as typeof result;
+  }
+  const { data, error } = result;
   if (error) throw dbError(error);
-  return data ? toMaterial(data as MaterialRow) : null;
+  return data ? toMaterial(data as unknown as MaterialRow) : null;
 }
 
 /** How many materials a user has uploaded in total. */
@@ -254,7 +273,8 @@ export async function deleteMaterial(supabase: Client, material: Pick<Material, 
 // ---- Profiles ----
 
 export async function getProfile(supabase: Client, id: string): Promise<Profile | null> {
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+  // Only the public profile columns: the moderation flags aren't readable by clients.
+  const { data, error } = await supabase.from("profiles").select("id, full_name, role, university, created_at").eq("id", id).maybeSingle();
   if (error) throw dbError(error);
   return data
     ? {

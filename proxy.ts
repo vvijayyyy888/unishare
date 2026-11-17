@@ -5,6 +5,8 @@ import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env";
 // Pages that need a signed-in user, and auth pages signed-in users should skip.
 const PROTECTED = ["/upload", "/profile", "/my-uploads"];
 const AUTH_ONLY = ["/login", "/signup"];
+/** Admin-only pages: outsiders get a 404, never a login prompt (the pages' existence isn't revealed). */
+const ADMIN = ["/admin"];
 
 const matches = (pathname: string, paths: string[]) =>
   paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -44,6 +46,16 @@ export async function proxy(request: NextRequest) {
 
   if (!signedIn && matches(pathname, PROTECTED)) {
     return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
+  }
+  // Admin pages: everyone else gets a real 404 (status code included), decided here before
+  // the page shell is sent. is_admin() reads the caller's own profile in the database.
+  if (matches(pathname, ADMIN)) {
+    const { data: isAdmin } = signedIn ? await supabase.rpc("is_admin") : { data: false };
+    if (isAdmin !== true) {
+      const target = NextResponse.rewrite(new URL("/not-found/admin", request.url));
+      response.cookies.getAll().forEach((c) => target.cookies.set(c));
+      return target;
+    }
   }
   if (signedIn && matches(pathname, AUTH_ONLY)) {
     const next = request.nextUrl.searchParams.get("next");

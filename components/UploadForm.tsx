@@ -10,13 +10,14 @@ import { uploadsLeftToday } from "@/lib/storage-upload";
 import { SECTORS, type MaterialType, type Sector, type Visibility } from "@/lib/types";
 import { addToBatch, BATCH_LIMITS, batchSummary, filesFromDrop, titleFromFileName, type BatchItem, type IncomingFile } from "@/lib/upload-batch";
 import { displayName, useAuth } from "./AuthProvider";
+import { useAccountStatus } from "@/lib/account-status";
 import { useUploadManager, type NewUpload } from "./UploadManager";
 import { VISIBILITY_INFO, VisibilityIcon } from "./Visibility";
 
 const labelClass = "mb-1.5 block text-sm font-semibold";
 const hintClass = "mt-1 text-xs text-muted";
 
-type Errors = Partial<Record<"title" | "materialType" | "course" | "description" | "file", string>>;
+type Errors = Partial<Record<"title" | "materialType" | "course" | "description" | "file" | "consent", string>>;
 type Mode = "one" | "separate";
 /** Per-file settings in "each file as its own material" mode; unset fields follow the batch. */
 type Override = { sector?: Sector; materialType?: MaterialType; visibility?: Visibility };
@@ -38,6 +39,10 @@ export default function UploadForm() {
   const [description, setDescription] = useState("");
   // Sharing is the point of the app, so new materials are public unless the uploader chooses otherwise.
   const [visibility, setVisibility] = useState<Visibility>("public");
+  // "I have the right to share these files and I agree to the rules": required, saved as consent_at.
+  const [consent, setConsent] = useState(false);
+  const account = useAccountStatus(auth.status === "signedIn" ? auth.user.id : null);
+  const blocked = !!account?.uploadsBlocked;
   const [reading, setReading] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -104,6 +109,7 @@ export default function UploadForm() {
     if (course.trim().length > 120) e.course = "Keep the course under 120 characters.";
     if (!description.trim()) e.description = "Please add a short description.";
     else if (description.trim().length > 2000) e.description = "Keep the description under 2000 characters.";
+    if (!consent) e.consent = "Please confirm you have the right to share these files and agree to the rules.";
     return e;
   }
 
@@ -119,6 +125,10 @@ export default function UploadForm() {
     }
     if (auth.status !== "signedIn") {
       router.push("/login?next=/upload");
+      return;
+    }
+    if (blocked) {
+      setSubmitError("Uploads are blocked on your account. See the rules, or appeal from My uploads.");
       return;
     }
 
@@ -531,6 +541,45 @@ export default function UploadForm() {
         </div>
       </fieldset>
 
+      <div>
+        <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${errors.consent ? "border-danger-border" : "border-border"}`}>
+          <input
+            id="upload-consent"
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => {
+              setConsent(e.target.checked);
+              if (e.target.checked) setErrors((er) => ({ ...er, consent: undefined }));
+            }}
+            aria-invalid={!!errors.consent}
+            aria-describedby={errors.consent ? "upload-consent-error" : undefined}
+            className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]"
+          />
+          <span>
+            I have the right to share these files and I agree to the{" "}
+            <Link href="/rules" target="_blank" className="link">
+              community rules
+            </Link>
+            .
+          </span>
+        </label>
+        <FieldError id="upload-consent-error" message={errors.consent} />
+      </div>
+
+      {blocked && (
+        <p role="alert" className="rounded-xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-sm">
+          Uploads are blocked on your account after repeated rule violations. Read the{" "}
+          <Link href="/rules" className="link">
+            rules
+          </Link>
+          , or appeal a decision from{" "}
+          <Link href="/my-uploads" className="link">
+            My uploads
+          </Link>
+          .
+        </p>
+      )}
+
       {submitError && (
         <p role="alert" className="rounded-xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-sm">
           {submitError}
@@ -541,7 +590,7 @@ export default function UploadForm() {
         <button type="button" onClick={() => router.push("/")} className="btn-secondary">
           Cancel
         </button>
-        <button type="submit" disabled={auth.status === "loading" || !!reading || submitting} className="btn-primary px-5 py-2.5">
+        <button type="submit" disabled={auth.status === "loading" || !!reading || submitting || blocked} className="btn-primary px-5 py-2.5">
           {submitLabel(effectiveMode, valid.length, visibility)}
         </button>
       </div>

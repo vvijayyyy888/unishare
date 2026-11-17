@@ -117,6 +117,7 @@ const shortError = (err: unknown) => {
   if (/upload limit/i.test(message)) return "Daily upload limit reached.";
   if (/connection|interrupted|reach/i.test(message)) return "Connection lost.";
   if (/renamed or damaged|password|old Office|isn't a supported|empty/i.test(message)) return "File can't be read.";
+  if (/permission|row-level|policy|blocked/i.test(message)) return "Uploads aren't allowed on this account.";
   return "Upload failed.";
 };
 
@@ -170,9 +171,9 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       : done[0].text;
     const supabase = createClient();
     try {
-      const { data, error } = await supabase
-        .from("materials")
-        .insert({
+      // The uploader ticked "I have the right to share these files and I agree to the rules"
+      // (the form can't be sent without it); the database records the time it was saved.
+      const row = {
           title: job.details.title,
           course: job.details.course || null,
           sector: job.details.sector,
@@ -184,9 +185,14 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
           file_name: job.zipName ?? done[0].name,
           file_size: done.reduce((sum, f) => sum + f.size, 0),
           uploader_id: userId,
-        })
-        .select("id")
-        .single();
+      };
+      let inserted = await supabase.from("materials").insert({ ...row, consent_at: new Date().toISOString() }).select("id").single();
+      // Before add_moderation.sql there's no consent_at column: save without it.
+      if (inserted.error && (inserted.error.code === "PGRST204" || /consent_at/.test(inserted.error.message))) {
+        console.warn("[upload] consent_at is missing; run supabase/migrations/add_moderation.sql.");
+        inserted = await supabase.from("materials").insert(row).select("id").single();
+      }
+      const { data, error } = inserted;
       if (error) throw dbError(error, "Saving the material failed");
 
       const { data: rows, error: filesError } = await supabase

@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
+import { MODERATION_NOTICE } from "@/lib/moderation";
 import { setQuote } from "@/lib/tutor-session";
 import type { GeneratedTool, Material, MaterialFile, StudyTool } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
-import { MaterialTypeBadge, RoleBadge, SectorBadge } from "./Badges";
+import AppealDialog from "./AppealDialog";
+import { MaterialTypeBadge, ModerationBadge, RoleBadge, SectorBadge } from "./Badges";
+import { ReportButton } from "./ReportDialog";
 import FileViewer from "./FileViewer";
 import GeneratedToolPanel from "./GeneratedToolPanel";
 import QuizPanel from "./QuizPanel";
@@ -36,6 +39,9 @@ export default function MaterialDetail({
   const isOwner = auth.status === "signedIn" && auth.user.id === material.uploaderId;
   const back = params.get("from") === "mine" ? { href: "/my-uploads", label: "Back to My uploads" } : { href: "/", label: "Back to Browse" };
   const [visibility, setVisibility] = useState(material.visibility);
+  const [appealing, setAppealing] = useState(false);
+  const notice = material.moderationStatus === "active" ? null : MODERATION_NOTICE[material.moderationStatus];
+  const moderated = notice !== null;
   // ?tool=summary (used after an upload) opens that tool; ?file=2 opens that file.
   const requestedTool = params.get("tool");
   // Opening a tool only shows it, ready to generate: no tool calls the AI until Generate is clicked.
@@ -95,7 +101,32 @@ export default function MaterialDetail({
           <SectorBadge sector={material.sector} />
           <RoleBadge role={material.role} />
           {(isOwner || visibility === "private") && <VisibilityBadge visibility={visibility} />}
+          {moderated && <ModerationBadge status={material.moderationStatus} />}
+          <span className="ml-auto">
+            <ReportButton material={material} uploaderId={material.uploaderId} className="btn-ghost -mr-2 text-muted hover:text-foreground" />
+          </span>
         </div>
+        {notice && isOwner && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-sm">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{notice.title}</p>
+              <p className="mt-0.5">{notice.text}</p>
+              {material.moderationReason && <p className="mt-0.5 text-muted">Reason: {material.moderationReason}</p>}
+            </div>
+            <button type="button" onClick={() => setAppealing(true)} className="btn-primary px-4 py-1.5">
+              Appeal
+            </button>
+          </div>
+        )}
+        {moderated && !isOwner && (
+          <p role="status" className="rounded-2xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-sm">
+            This material is {material.moderationStatus}. You can see it because you&apos;re a moderator; others can&apos;t.{" "}
+            <Link href="/admin/reports" className="link font-medium">
+              Open the moderation queue
+            </Link>
+          </p>
+        )}
+        {appealing && auth.status === "signedIn" && <AppealDialog material={material} userId={auth.user.id} onClose={() => setAppealing(false)} />}
         <h1 className="max-w-5xl text-2xl font-semibold leading-tight tracking-tight sm:text-4xl">{material.title}</h1>
         <p className="flex flex-wrap gap-x-2 text-sm text-muted">
           {material.course && (

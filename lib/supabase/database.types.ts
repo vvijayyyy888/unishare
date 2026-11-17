@@ -3,6 +3,24 @@
 
 export type UserRole = "student" | "professor";
 
+export type ModerationStatus = "active" | "hidden" | "removed";
+export type ReportReason = "copyright" | "wrong" | "inappropriate" | "spam" | "other";
+export type ReportStatus = "open" | "reviewing" | "actioned" | "dismissed";
+export type AppealStatus = "open" | "approved" | "rejected";
+export type ModerationAction =
+  | "dismiss"
+  | "hide"
+  | "remove"
+  | "restore"
+  | "auto_hide"
+  | "strike"
+  | "block_uploads"
+  | "unblock_uploads"
+  | "mark_abusive"
+  | "unmark_abusive"
+  | "approve_appeal"
+  | "reject_appeal";
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -15,6 +33,12 @@ export type Database = {
           role: UserRole;
           university: string | null;
           created_at: string;
+          /** Moderation flags: readable and writable by the service role only (add_moderation.sql). */
+          is_admin: boolean;
+          upload_strikes: number;
+          uploads_blocked: boolean;
+          needs_review: boolean;
+          reports_ignored: boolean;
         };
         Insert: {
           id: string;
@@ -27,6 +51,12 @@ export type Database = {
           full_name?: string;
           role?: UserRole;
           university?: string | null;
+          /** Service role only. */
+          is_admin?: boolean;
+          upload_strikes?: number;
+          uploads_blocked?: boolean;
+          needs_review?: boolean;
+          reports_ignored?: boolean;
         };
         Relationships: [];
       };
@@ -129,6 +159,79 @@ export type Database = {
         };
         Relationships: [];
       };
+      reports: {
+        Row: {
+          id: string;
+          material_id: string;
+          reporter_id: string | null;
+          reporter_ip_hash: string | null;
+          reason: ReportReason;
+          details: string;
+          rights_holder_name: string | null;
+          contact_email: string | null;
+          original_work: string | null;
+          status: ReportStatus;
+          created_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          resolution_note: string | null;
+        };
+        Insert: {
+          material_id: string;
+          reporter_id?: string | null;
+          reporter_ip_hash?: string | null;
+          reason: ReportReason;
+          details?: string;
+          rights_holder_name?: string | null;
+          contact_email?: string | null;
+          original_work?: string | null;
+          status?: ReportStatus;
+        };
+        Update: { status?: ReportStatus; resolved_at?: string | null; resolved_by?: string | null; resolution_note?: string | null };
+        Relationships: [
+          { foreignKeyName: "reports_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
+      moderation_actions: {
+        Row: {
+          id: string;
+          material_id: string | null;
+          report_id: string | null;
+          target_user: string | null;
+          admin_id: string | null;
+          action: ModerationAction;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          material_id?: string | null;
+          report_id?: string | null;
+          target_user?: string | null;
+          admin_id?: string | null;
+          action: ModerationAction;
+          note?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      appeals: {
+        Row: {
+          id: string;
+          material_id: string;
+          uploader_id: string;
+          message: string;
+          status: AppealStatus;
+          created_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          resolution_note: string | null;
+        };
+        Insert: { material_id: string; uploader_id: string; message: string };
+        Update: { status?: AppealStatus; resolved_at?: string | null; resolved_by?: string | null; resolution_note?: string | null };
+        Relationships: [
+          { foreignKeyName: "appeals_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
       materials: {
         Row: {
           id: string;
@@ -145,6 +248,10 @@ export type Database = {
           created_at: string;
           search: unknown;
           visibility: "public" | "private";
+          moderation_status: ModerationStatus;
+          moderation_reason: string | null;
+          moderated_at: string | null;
+          consent_at: string | null;
         };
         Insert: {
           id?: string;
@@ -160,6 +267,8 @@ export type Database = {
           uploader_id: string;
           visibility?: "public" | "private";
           created_at?: string;
+          /** Set to the server's time by a trigger; required (not null) to upload. */
+          consent_at?: string | null;
         };
         Update: {
           title?: string;
@@ -169,6 +278,10 @@ export type Database = {
           description?: string;
           visibility?: "public" | "private";
           extracted_text?: string;
+          /** Service role only. */
+          moderation_status?: ModerationStatus;
+          moderation_reason?: string | null;
+          moderated_at?: string | null;
         };
         Relationships: [
           {
@@ -186,6 +299,12 @@ export type Database = {
       claim_conversion: { Args: { daily_limit?: number }; Returns: string | null };
       refund_conversion: { Args: { conversion_id: string }; Returns: undefined };
       claim_preview_conversion: { Args: Record<string, never>; Returns: string | null };
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+      can_upload: { Args: Record<string, never>; Returns: boolean };
+      my_account_status: {
+        Args: Record<string, never>;
+        Returns: { is_admin: boolean; uploads_blocked: boolean; upload_strikes: number }[];
+      };
       claim_ai_call: { Args: { p_tool: string }; Returns: string | null };
       uploads_left_today: { Args: Record<string, never>; Returns: number };
       purge_old_ai_calls: { Args: Record<string, never>; Returns: number };

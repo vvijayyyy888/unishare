@@ -17,6 +17,7 @@ export type { MaterialType };
 export type UploaderRole = "student" | "professor";
 
 import type { PreviewState } from "./file-preview";
+import type { ModerationStatus } from "./supabase/database.types";
 import type { ContentFileType, FileType } from "./file-types";
 
 export type { ContentFileType, FileType };
@@ -56,6 +57,10 @@ export interface Material {
   filePath: string;
   /** "private": only the uploader can see it, its files and its AI results. */
   visibility: Visibility;
+  /** "hidden" (pending review) or "removed": only the uploader and admins can see it. */
+  moderationStatus: ModerationStatus;
+  /** Why it was hidden or removed, in generic words for the uploader. */
+  moderationReason?: string;
   /** Text extracted from the document, used for preview and AI tools. Empty in list views. */
   content: string;
 }

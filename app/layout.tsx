@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import AuthProvider from "@/components/AuthProvider";
 import Sidebar from "@/components/Sidebar";
@@ -51,6 +52,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12 has-[[data-wide]]:max-w-[110rem] has-[[data-wide]]:py-6 sm:has-[[data-wide]]:py-8">
                     {children}
                   </main>
+                  <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-6 text-xs text-muted sm:px-8">
+                    <span>UniShare</span>
+                    <Link href="/rules" className="hover:text-foreground hover:underline">
+                      Community rules
+                    </Link>
+                    <Link href="/copyright" className="hover:text-foreground hover:underline">
+                      Copyright &amp; takedowns
+                    </Link>
+                  </footer>
                 </div>
               </div>
             </UploadManagerProvider>

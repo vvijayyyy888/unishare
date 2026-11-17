@@ -11,10 +11,10 @@ export default function MaterialNotFound() {
           <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
         </svg>
       </span>
-      <h1 className="mt-4 text-xl font-semibold">This material isn&apos;t available</h1>
+      <h1 className="mt-4 text-xl font-semibold">This material is no longer available</h1>
       <p className="mt-2 text-sm text-muted">
-        It may be private, it may have been deleted, or the link may be wrong. If it&apos;s yours, log in with the account that
-        uploaded it.
+        It may be private, it may have been removed or deleted, or the link may be wrong. If it&apos;s yours, log in with the
+        account that uploaded it.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <Link href="/" className="btn-primary">

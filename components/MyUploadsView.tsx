@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { notifyMaterialsChanged, useMaterialsVersion } from "@/lib/material-events";
 import { clearNewUploads, peekNewUploads, subscribeNewUploads } from "@/lib/new-uploads";
 import { countMaterialsByUploader, deleteMaterial } from "@/lib/materials";
+import { MODERATION_NOTICE } from "@/lib/moderation";
 import { createClient } from "@/lib/supabase/client";
 import type { Material } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import BrowseMaterials from "./BrowseMaterials";
+import AppealDialog from "./AppealDialog";
 import ConfirmDialog from "./ConfirmDialog";
 import { VisibilityToggle } from "./Visibility";
 
@@ -33,6 +35,7 @@ export default function MyUploadsView() {
   const version = useMaterialsVersion();
   const [count, setCount] = useState<{ userId: string; total: number } | null>(null);
   const [deleting, setDeleting] = useState<Material | null>(null);
+  const [appealing, setAppealing] = useState<Material | null>(null);
   const userId = auth.status === "signedIn" ? auth.user.id : null;
 
   useEffect(() => {
@@ -76,10 +79,23 @@ export default function MyUploadsView() {
         newIds={newIds}
         renderActions={(m) => (
           <>
+            {m.moderationStatus !== "active" && (
+              <div role="status" className="basis-full rounded-xl border-l-4 border-danger-border bg-danger-soft px-3 py-2 text-xs">
+                <p className="font-semibold">{MODERATION_NOTICE[m.moderationStatus].title}</p>
+                <p className="mt-0.5">{MODERATION_NOTICE[m.moderationStatus].text}</p>
+                {m.moderationReason && <p className="mt-0.5 text-muted">Reason: {m.moderationReason}</p>}
+              </div>
+            )}
             <Link href={`/materials/${m.id}?from=mine`} className="btn-secondary px-4 py-1.5 text-sm">
               Open
             </Link>
-            <VisibilityToggle material={m} />
+            {m.moderationStatus === "active" ? (
+              <VisibilityToggle material={m} />
+            ) : (
+              <button type="button" onClick={() => setAppealing(m)} className="btn-primary px-4 py-1.5 text-sm">
+                Appeal
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDeleting(m)}
@@ -91,6 +107,8 @@ export default function MyUploadsView() {
           </>
         )}
       />
+
+      {appealing && userId && <AppealDialog material={appealing} userId={userId} onClose={() => setAppealing(null)} />}
 
       {deleting && (
         <ConfirmDialog
