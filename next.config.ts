@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // `next dev` / `next build` remind about Next.js releases that fix security advisories.
+    agentUpgrade: "security",
   },
   cacheComponents: true,
   partialPrefetching: true,
