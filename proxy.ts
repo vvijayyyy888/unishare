@@ -68,8 +68,14 @@ export async function proxy(request: NextRequest) {
   // hidden or removed by moderation, or a wrong link) gets a real 404 with the "no longer
   // available" page. Decided here, before anything about the material is sent; the database's
   // own rules decide what this visitor may see. A failed lookup lets the page handle it.
+  // Only for page loads (Sec-Fetch-Dest "document"), where the status code matters. A link
+  // inside the app fetches the page with JavaScript ("empty"); the page then makes the same
+  // check itself and shows the same message (app/materials/[id]/not-found.tsx), so the extra
+  // lookup is skipped. Clients that don't send the header (crawlers, link checkers) count as
+  // page loads.
   const materialId = pathname.match(MATERIAL_PAGE)?.[1];
-  if (materialId !== undefined) {
+  const fetchDest = request.headers.get("sec-fetch-dest");
+  if (materialId !== undefined && (!fetchDest || fetchDest === "document")) {
     const { data: visible, error } = UUID.test(materialId)
       ? await supabase.from("materials").select("id").eq("id", materialId).maybeSingle()
       : { data: null, error: null };

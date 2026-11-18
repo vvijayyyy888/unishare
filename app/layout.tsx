@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import AuthProvider from "@/components/AuthProvider";
+import InlineScript from "@/components/InlineScript";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import UploadManagerProvider from "@/components/UploadManager";
@@ -35,9 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <InlineScript html={themeScript} />
         {/* The remembered sidebar / file pane layout, applied before first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: layoutScript }} />
+        <InlineScript html={layoutScript} />
       </head>
       <body className="min-h-full font-sans">
         <ThemeProvider>

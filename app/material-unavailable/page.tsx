@@ -8,3 +8,7 @@ import { notFound } from "next/navigation";
 export default function MaterialUnavailablePage() {
   notFound();
 }
+
+// No link leads here and the page never renders (it's always the 404), so there's
+// no navigation for the development-only "instant" check to validate.
+export const instant = false;
