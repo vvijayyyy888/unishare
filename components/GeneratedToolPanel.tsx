@@ -89,7 +89,7 @@ export default function GeneratedToolPanel<T extends GeneratedTool>({
           {tool === "mindmap" ? (
             <MindMapView root={result as ToolResultMap["mindmap"]} materialId={materialId} title={title} onAskTutor={onAskTutor} />
           ) : (
-            <ConceptsView concepts={result as ToolResultMap["concepts"]} />
+            <ConceptsView concepts={result as ToolResultMap["concepts"]} onAskTutor={onAskTutor} />
           )}
         </div>
       )}
