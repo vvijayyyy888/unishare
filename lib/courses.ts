@@ -75,7 +75,7 @@ export function textKey(value: string): string {
 
 /**
  * The words of a search as keys, as the database matches them: "Data-Str 자료"
- * → ["datastr", "자료"]. One-letter words are dropped when there are longer ones.
+ * → ["data", "str", "자료"]. One-letter words are dropped when there are longer ones.
  */
 export function searchWords(value: string): string[] {
   const words = value
