@@ -2,6 +2,8 @@
 
 import { MATERIAL_TYPES } from "@/lib/constants";
 import { SECTORS, type MaterialFilters } from "@/lib/types";
+import { useUniversities } from "@/lib/universities";
+import { useAuth } from "./AuthProvider";
 
 const labelClass = "mb-1 block text-xs font-semibold uppercase tracking-wide text-muted";
 
@@ -12,8 +14,13 @@ interface Props {
   showRoleFilter?: boolean;
   /** All / Public / Private (My uploads only). */
   showVisibilityFilter?: boolean;
+  /** Which materials the University list counts: public ones, or the user's own (My uploads). */
+  universityScope?: "public" | "mine";
   label?: string;
 }
+
+/** Tailwind needs whole class names, so the column count is looked up rather than built. */
+const XL_COLUMNS: Record<number, string> = { 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6", 7: "xl:grid-cols-7" };
 
 export default function FilterBar({
   filters,
@@ -21,10 +28,20 @@ export default function FilterBar({
   showTypeFilter = true,
   showRoleFilter = true,
   showVisibilityFilter = false,
+  universityScope = "public",
   label = "Filter materials",
 }: Props) {
   const set = <K extends keyof MaterialFilters>(key: K, value: MaterialFilters[K]) =>
     onChange({ ...filters, [key]: value });
+  const { auth } = useAuth();
+  // Universities that have materials here, A to Z (names differing only in case are merged).
+  const universities = useUniversities(universityScope).filter((u) => u.materials > 0);
+  const mine = auth.status === "signedIn" ? auth.profile?.university?.trim() || null : null;
+  const myListed = mine ? universities.find((u) => u.name.toLowerCase() === mine.toLowerCase()) : undefined;
+  // A chosen university stays selectable even if the list doesn't include it (yet).
+  const chosenMissing =
+    filters.university !== "all" && !universities.some((u) => u.name.toLowerCase() === filters.university.toLowerCase());
+  const columns = 4 + (showTypeFilter ? 1 : 0) + (showRoleFilter ? 1 : 0) + (showVisibilityFilter ? 1 : 0);
 
   return (
     <div role="search" aria-label={label} className="panel p-5 sm:p-6">
@@ -41,9 +58,7 @@ export default function FilterBar({
       />
 
       <div
-        className={`mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 ${
-          showTypeFilter && showRoleFilter ? "xl:grid-cols-5" : showTypeFilter || showRoleFilter ? "xl:grid-cols-4" : ""
-        }`}
+        className={`mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 ${XL_COLUMNS[columns] ?? ""}`}
       >
         <div className="col-span-2 md:col-span-1">
           <label htmlFor="filter-sector" className={labelClass}>
@@ -117,6 +132,33 @@ export default function FilterBar({
             </select>
           </div>
         )}
+        <div className="col-span-2 md:col-span-1">
+          <label htmlFor="filter-university" className={labelClass}>
+            University
+          </label>
+          <select
+            id="filter-university"
+            value={filters.university}
+            onChange={(e) => set("university", e.target.value)}
+            className="field rounded-full px-4"
+          >
+            <option value="all">All universities</option>
+            {myListed && (
+              <option value={myListed.name}>
+                My university: {myListed.name} ({myListed.materials})
+              </option>
+            )}
+            {chosenMissing && <option value={filters.university}>{filters.university}</option>}
+            {/* My university is listed once, above. */}
+            {universities
+              .filter((u) => u !== myListed)
+              .map((u) => (
+                <option key={u.name} value={u.name}>
+                  {u.name} ({u.materials})
+                </option>
+              ))}
+          </select>
+        </div>
         <div>
           <label htmlFor="filter-date" className={labelClass}>
             Upload date

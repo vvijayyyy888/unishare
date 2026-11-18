@@ -7,7 +7,9 @@ import { searchMaterials, type MaterialScope } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Material, MaterialFilters, MaterialType } from "@/lib/types";
+import { VIEW_LAYOUT, type ViewMode } from "@/lib/view-mode";
 import { useAuth } from "./AuthProvider";
+import type { CardMenuItem } from "./CardMenu";
 import FilterBar from "./FilterBar";
 import MaterialCard from "./MaterialCard";
 
@@ -19,6 +21,7 @@ const defaultFilters = (lockedType?: MaterialType): MaterialFilters => ({
   date: "any",
   sort: "newest",
   visibility: "all",
+  university: "all",
 });
 
 interface Props {
@@ -39,6 +42,16 @@ interface Props {
   renderActions?: (material: Material) => ReactNode;
   /** Just-uploaded materials: marked "New", and the first is scrolled into view. */
   newIds?: string[];
+  /** Card size: full cards (default), compact cards or a list. */
+  view?: ViewMode;
+  /** Selection mode: cards tick a checkbox instead of opening. */
+  selection?: { selectedIds: ReadonlySet<string>; onToggle: (material: Material) => void };
+  /** Told which materials are listed now (for "Select all"). */
+  onResultsChange?: (materials: Material[]) => void;
+  /** The bookmark (Save) on each card (default on). */
+  showSave?: boolean;
+  /** Options for each card's "⋯" menu. */
+  menuItems?: (material: Material) => CardMenuItem[];
 }
 
 const DEFAULT_EMPTY = {
@@ -67,6 +80,11 @@ export default function BrowseMaterials({
   scope = "everyone",
   renderActions,
   newIds = [],
+  view = "grid",
+  selection,
+  onResultsChange,
+  showSave = true,
+  menuItems,
 }: Props) {
   const [filters, setFilters] = useState(() => defaultFilters(lockedType));
   const [loaded, setResults] = useState<Results | null>(null);
@@ -92,6 +110,14 @@ export default function BrowseMaterials({
             : null;
   const scopeKey = JSON.stringify(dbScope);
   const results = loaded?.scopeKey === scopeKey ? loaded : null;
+
+  // Tell the page which materials are listed (for "Select all").
+  const listed = results?.materials;
+  useEffect(() => {
+    onResultsChange?.(listed ?? []);
+    // onResultsChange is a callback from the page; only a new list should trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listed]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !dbScope) return;
@@ -150,6 +176,7 @@ export default function BrowseMaterials({
         showTypeFilter={!lockedType}
         showRoleFilter={showRoleFilter}
         showVisibilityFilter={scope === "mine"}
+        universityScope={scope === "mine" ? "mine" : "public"}
         label={`Filter ${noun}`}
       />
 
@@ -195,10 +222,20 @@ export default function BrowseMaterials({
         </Message>
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={VIEW_LAYOUT[view]}>
             {results.materials.map((m) => (
               <li key={m.id} id={`material-${m.id}`} className="scroll-mt-24">
-                <MaterialCard material={m} actions={renderActions?.(m)} showVisibility={scope === "mine"} isNew={newIds.includes(m.id)} from={scope === "mine" ? "mine" : undefined} />
+                <MaterialCard
+                  material={m}
+                  actions={renderActions?.(m)}
+                  showVisibility={scope === "mine"}
+                  isNew={newIds.includes(m.id)}
+                  from={scope === "mine" ? "mine" : undefined}
+                  view={view}
+                  showSave={showSave}
+                  menuItems={menuItems?.(m)}
+                  selection={selection ? { selected: selection.selectedIds.has(m.id), onToggle: () => selection.onToggle(m) } : undefined}
+                />
               </li>
             ))}
           </ul>

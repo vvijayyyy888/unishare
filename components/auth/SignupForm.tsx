@@ -14,6 +14,7 @@ import {
 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
+import { UniversityOptions } from "@/lib/universities";
 import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
 
@@ -197,9 +198,11 @@ export default function SignupForm() {
           </div>
         </fieldset>
 
+        <UniversityOptions id="signup-university-options" />
         <Field id="signup-university" label="University" error={errors.university}>
           <input
             {...fieldProps("signup-university", errors.university)}
+            list="signup-university-options"
             autoComplete="organization"
             placeholder="e.g. University of Amsterdam"
             value={university}

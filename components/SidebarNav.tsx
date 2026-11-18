@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-type NavId = "browse" | "books" | "my-uploads" | "upload" | "convert";
+type NavId = "browse" | "books" | "library" | "my-uploads" | "upload" | "convert";
 
 const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[] = [
   {
@@ -25,6 +25,13 @@ const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[]
     label: "Books",
     // Open book
     icon: <path d="M12 6.5C10.4 5.1 8 4.5 3.5 4.5v13c4.5 0 6.9.6 8.5 2 1.6-1.4 4-2 8.5-2v-13c-4.5 0-6.9.6-8.5 2zm0 0v13" />,
+  },
+  {
+    id: "library",
+    href: "/library",
+    label: "Library",
+    // Bookmark: what you saved
+    icon: <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z" />,
   },
   {
     id: "my-uploads",
@@ -54,11 +61,12 @@ const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[]
 ];
 
 function activeFor(pathname: string, from: string | null): NavId | undefined {
-  // A material opened from My uploads (or right after uploading) belongs to My uploads.
-  if (pathname.startsWith("/materials/")) return from === "mine" ? "my-uploads" : "browse";
+  // A material opened from My uploads (or right after uploading) or from the Library belongs there.
+  if (pathname.startsWith("/materials/")) return from === "mine" ? "my-uploads" : from === "library" ? "library" : "browse";
   if (pathname === "/") return "browse";
   if (pathname.startsWith("/books")) return "books";
   if (pathname.startsWith("/my-uploads")) return "my-uploads";
+  if (pathname.startsWith("/library")) return "library";
   if (pathname.startsWith("/upload")) return "upload";
   if (pathname.startsWith("/convert")) return "convert";
   return undefined;

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env";
 
 // Pages that need a signed-in user, and auth pages signed-in users should skip.
-const PROTECTED = ["/upload", "/profile", "/my-uploads"];
+const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library"];
 const AUTH_ONLY = ["/login", "/signup"];
 /** Admin-only pages: outsiders get a 404, never a login prompt (the pages' existence isn't revealed). */
 const ADMIN = ["/admin"];

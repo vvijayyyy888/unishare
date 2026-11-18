@@ -26,12 +26,34 @@ const MAX_TEXT_CHARS = 500_000;
 
 const BASE_CARD_COLUMNS =
   "id, title, course, sector, material_type, description, file_path, file_name, file_size, uploader_id, created_at, visibility, uploader:profiles!inner(full_name, role)";
-const CARD_COLUMNS = `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`;
-const DETAIL_COLUMNS = `${CARD_COLUMNS}, extracted_text`;
+/**
+ * The columns a card needs, newest first. Columns added by later migrations
+ * (add_material_university.sql, add_moderation.sql) are dropped one step at a
+ * time when the database doesn't have them yet, so the app keeps working, and
+ * keeps hiding moderated materials, before every migration is run.
+ */
+const COLUMN_LEVELS = [
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university`, moderation: true, university: true },
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`, moderation: true, university: false },
+  { columns: BASE_CARD_COLUMNS, moderation: false, university: false },
+] as const;
+type ColumnLevel = (typeof COLUMN_LEVELS)[number];
 
-/** The moderation columns don't exist until add_moderation.sql is run. */
-const missingModeration = (error: { code?: string; message: string } | null) =>
-  !!error && (error.code === "42703" || error.code === "PGRST204") && /moderation_/.test(error.message);
+const missingColumn = (error: { code?: string; message: string } | null) =>
+  !!error && (error.code === "42703" || error.code === "PGRST204") && /moderation_|university/.test(error.message);
+
+/** Run a query at each column level until the database has all its columns. */
+async function withColumns<R extends { error: { code?: string; message: string } | null }>(run: (level: ColumnLevel) => PromiseLike<R>): Promise<R> {
+  let result = await run(COLUMN_LEVELS[0]);
+  for (const level of COLUMN_LEVELS.slice(1)) {
+    if (!missingColumn(result.error)) break;
+    result = await run(level);
+  }
+  return result;
+}
+
+/** A value for an exact, case-insensitive `ilike` match: % and _ must not act as wildcards. */
+const exactIlike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 interface MaterialRow {
   id: string;
@@ -44,6 +66,7 @@ interface MaterialRow {
   visibility?: string;
   moderation_status?: string;
   moderation_reason?: string | null;
+  university?: string | null;
   file_name: string;
   file_size: number;
   uploader_id: string;
@@ -60,6 +83,7 @@ function toMaterial(row: MaterialRow): Material {
     id: row.id,
     title: row.title,
     course: row.course ?? undefined,
+    university: row.university ?? undefined,
     sector: (SECTORS as readonly string[]).includes(row.sector) ? (row.sector as Sector) : "Humanities",
     materialType: isMaterialType(row.material_type) ? row.material_type : "Other",
     role: row.uploader?.role ?? "student",
@@ -108,8 +132,9 @@ export async function searchMaterials(
   offset = 0,
   scope: MaterialScope = { kind: "everyone" },
 ): Promise<{ materials: Material[]; total: number }> {
-  const run = async (columns: string, moderation: boolean) => {
-    let query = supabase.from("materials").select(columns, { count: "exact" });
+  const run = (level: ColumnLevel) => {
+    const { moderation, university } = level;
+    let query = supabase.from("materials").select(level.columns, { count: "exact" });
     // Shared lists only ever show public, active materials (the database also hides other
     // people's private, hidden and removed ones; this keeps your own out of Browse and Books too).
     if (scope.kind !== "uploader") {
@@ -126,6 +151,7 @@ export async function searchMaterials(
     if (tsquery) query = query.textSearch("search", tsquery, { config: "english" });
     if (filters.sector !== "all") query = query.eq("sector", filters.sector);
     if (filters.materialType !== "all") query = query.eq("material_type", filters.materialType);
+    if (university && filters.university !== "all") query = query.ilike("university", exactIlike(filters.university));
     if (filters.role !== "all") query = query.eq("uploader.role", filters.role);
     const window = DATE_WINDOW_MS[filters.date];
     if (window) query = query.gte("created_at", new Date(Date.now() - window).toISOString());
@@ -133,9 +159,7 @@ export async function searchMaterials(
     return query.order("created_at", { ascending: filters.sort === "oldest" }).range(offset, offset + PAGE_SIZE - 1);
   };
 
-  let result = await run(CARD_COLUMNS, true);
-  if (missingModeration(result.error)) result = await run(BASE_CARD_COLUMNS, false);
-  const { data, error, count } = result;
+  const { data, error, count } = await withColumns(run);
   if (error) throw dbError(error);
   return { materials: (data as unknown as MaterialRow[]).map(toMaterial), total: count ?? 0 };
 }
@@ -173,13 +197,64 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function getMaterial(supabase: Client, id: string): Promise<Material | null> {
   if (!UUID.test(id)) return null;
-  let result = await supabase.from("materials").select(DETAIL_COLUMNS).eq("id", id).maybeSingle();
-  if (missingModeration(result.error)) {
-    result = (await supabase.from("materials").select(`${BASE_CARD_COLUMNS}, extracted_text`).eq("id", id).maybeSingle()) as typeof result;
-  }
-  const { data, error } = result;
+  const { data, error } = await withColumns((level) =>
+    supabase.from("materials").select(`${level.columns}, extracted_text`).eq("id", id).maybeSingle(),
+  );
   if (error) throw dbError(error);
   return data ? toMaterial(data as unknown as MaterialRow) : null;
+}
+
+/**
+ * The materials in the signed-in user's Library, by material id. A material
+ * the user can no longer see (made private, hidden or removed) maps to null,
+ * so the Library can show it as "no longer available" without its content.
+ */
+export async function getLibraryMaterials(supabase: Client): Promise<Map<string, Material | null>> {
+  const { data, error } = await withColumns((level) =>
+    supabase.from("library_items").select(`material_id, material:materials(${level.columns})`).limit(2000),
+  );
+  if (error) throw dbError(error);
+  const rows = (data ?? []) as unknown as { material_id: string; material: MaterialRow | null }[];
+  return new Map(rows.map((r) => [r.material_id, r.material ? toMaterial(r.material) : null]));
+}
+
+/** Make several materials public or private at once. Only their uploader can (Row Level Security). */
+export async function setMaterialsVisibility(supabase: Client, ids: string[], visibility: Visibility) {
+  if (!ids.length) return;
+  const { data, error } = await supabase.from("materials").update({ visibility }).in("id", ids).select("id");
+  if (error) throw dbError(error);
+  if ((data?.length ?? 0) < ids.length) throw new Error("Some materials couldn't be changed. You can only change your own.");
+}
+
+export interface MaterialDetailsChanges {
+  title: string;
+  course: string;
+  university: string;
+  sector: Sector;
+  materialType: string;
+  description: string;
+}
+
+/** Edit a material's details after uploading. Only its uploader can (Row Level Security). */
+export async function updateMaterialDetails(supabase: Client, id: string, changes: MaterialDetailsChanges) {
+  const row = {
+    title: changes.title.trim(),
+    course: changes.course.trim() || null,
+    sector: changes.sector,
+    material_type: changes.materialType,
+    description: changes.description.trim(),
+  };
+  let { data, error } = await supabase
+    .from("materials")
+    .update({ ...row, university: changes.university.replace(/\s+/g, " ").trim() || null })
+    .eq("id", id)
+    .select("id");
+  // Before add_material_university.sql there's no university column: save the rest.
+  if (error && (error.code === "42703" || error.code === "PGRST204") && /university/.test(error.message)) {
+    ({ data, error } = await supabase.from("materials").update(row).eq("id", id).select("id"));
+  }
+  if (error) throw dbError(error);
+  if (!data?.length) throw new Error("You can only edit your own materials.");
 }
 
 /** How many materials a user has uploaded in total. */

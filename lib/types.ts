@@ -41,6 +41,8 @@ export interface Material {
   id: string;
   title: string;
   course?: string;
+  /** The university the material comes from (its uploader's unless they chose another). */
+  university?: string;
   sector: Sector;
   materialType: MaterialType;
   /** The uploader's current role (from their profile). */
@@ -91,6 +93,8 @@ export interface MaterialFilters {
   sort: SortOrder;
   /** Only used on My uploads (everywhere else lists public materials only). */
   visibility: VisibilityFilter;
+  /** A university name (matched ignoring case), or "all". */
+  university: string;
 }
 
 // ---- Study tools ----

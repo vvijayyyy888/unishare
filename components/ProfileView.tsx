@@ -7,6 +7,7 @@ import { useMaterialsVersion } from "@/lib/material-events";
 import { countMaterialsByUploader, updateProfile } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
+import { refreshUniversities, UniversityOptions } from "@/lib/universities";
 import { displayName, useAuth } from "./AuthProvider";
 import { Alert, Field, fieldProps } from "./auth/AuthUI";
 
@@ -74,6 +75,7 @@ function ProfileForm() {
         university: university.trim(),
       });
       await refreshProfile();
+      refreshUniversities();
       setResult({ tone: "success", text: "Profile saved." });
     } catch (err) {
       setResult({ tone: "error", text: err instanceof Error ? err.message : "Could not save your profile." });
@@ -120,9 +122,11 @@ function ProfileForm() {
             onChange={(e) => setFullName(e.target.value)}
           />
         </Field>
+        <UniversityOptions id="profile-university-options" />
         <Field id="profile-university" label="University" error={errors.university}>
           <input
             {...fieldProps("profile-university", errors.university)}
+            list="profile-university-options"
             autoComplete="organization"
             value={university}
             onChange={(e) => setUniversity(e.target.value)}

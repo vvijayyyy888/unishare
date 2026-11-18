@@ -11,13 +11,14 @@ import { SECTORS, type MaterialType, type Sector, type Visibility } from "@/lib/
 import { addToBatch, BATCH_LIMITS, batchSummary, filesFromDrop, titleFromFileName, type BatchItem, type IncomingFile } from "@/lib/upload-batch";
 import { displayName, useAuth } from "./AuthProvider";
 import { useAccountStatus } from "@/lib/account-status";
+import { normaliseUniversity, UniversityOptions } from "@/lib/universities";
 import { useUploadManager, type NewUpload } from "./UploadManager";
 import { VISIBILITY_INFO, VisibilityIcon } from "./Visibility";
 
 const labelClass = "mb-1.5 block text-sm font-semibold";
 const hintClass = "mt-1 text-xs text-muted";
 
-type Errors = Partial<Record<"title" | "materialType" | "course" | "description" | "file" | "consent", string>>;
+type Errors = Partial<Record<"title" | "materialType" | "course" | "university" | "description" | "file" | "consent", string>>;
 type Mode = "one" | "separate";
 /** Per-file settings in "each file as its own material" mode; unset fields follow the batch. */
 type Override = { sector?: Sector; materialType?: MaterialType; visibility?: Visibility };
@@ -32,6 +33,10 @@ export default function UploadForm() {
   const [modeChosen, setModeChosen] = useState(false);
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
+  // The material's university: the uploader's own unless they change it (e.g. a guest lecture).
+  const [universityEdited, setUniversityEdited] = useState<string | null>(null);
+  const profileUniversity = auth.status === "signedIn" ? auth.profile?.university ?? "" : "";
+  const university = universityEdited ?? profileUniversity;
   const [sector, setSector] = useState<Sector>(SECTORS[0]);
   // No default: the uploader must choose one, unless a link preselects it (/upload?type=Book).
   const preselected = useSearchParams().get("type");
@@ -107,6 +112,7 @@ export default function UploadForm() {
     }
     if (!materialType) e.materialType = "Please choose a material type.";
     if (course.trim().length > 120) e.course = "Keep the course under 120 characters.";
+    if (normaliseUniversity(university).length > 160) e.university = "Keep the university under 160 characters.";
     if (!description.trim()) e.description = "Please add a short description.";
     else if (description.trim().length > 2000) e.description = "Keep the description under 2000 characters.";
     if (!consent) e.consent = "Please confirm you have the right to share these files and agree to the rules.";
@@ -144,7 +150,7 @@ export default function UploadForm() {
       return;
     }
 
-    const shared = { course: course.trim() || undefined, description: description.trim() };
+    const shared = { course: course.trim() || undefined, university: normaliseUniversity(university) || undefined, description: description.trim() };
     const file = (i: BatchItem) => ({ name: i.name, type: i.type!, blob: i.blob! });
     const batch: NewUpload[] =
       effectiveMode === "one"
@@ -184,6 +190,7 @@ export default function UploadForm() {
     setModeChosen(false);
     setTitle("");
     setCourse("");
+    setUniversityEdited(null);
     setDescription("");
     setErrors({});
     if (fileInput.current) fileInput.current.value = "";
@@ -489,6 +496,24 @@ export default function UploadForm() {
             {...errorProps("course")}
           />
           <FieldError id="upload-course-error" message={errors.course} />
+        </div>
+        <div>
+          <label htmlFor="upload-university" className={labelClass}>
+            University <span className="font-normal text-muted">(from your profile; change it if needed)</span>
+          </label>
+          <input
+            id="upload-university"
+            list="upload-university-options"
+            maxLength={160}
+            autoComplete="off"
+            value={university}
+            onChange={(e) => setUniversityEdited(e.target.value)}
+            placeholder="e.g. Kyungsung University"
+            className={fieldClass("university")}
+            {...errorProps("university")}
+          />
+          <UniversityOptions id="upload-university-options" />
+          <FieldError id="upload-university-error" message={errors.university} />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="upload-sector" className={labelClass}>

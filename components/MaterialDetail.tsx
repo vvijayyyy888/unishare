@@ -11,6 +11,7 @@ import { useAuth } from "./AuthProvider";
 import AppealDialog from "./AppealDialog";
 import { MaterialTypeBadge, ModerationBadge, RoleBadge, SectorBadge } from "./Badges";
 import { ReportButton } from "./ReportDialog";
+import { SaveButton } from "./SaveToLibrary";
 import FileViewer from "./FileViewer";
 import GeneratedToolPanel from "./GeneratedToolPanel";
 import QuizPanel from "./QuizPanel";
@@ -37,7 +38,13 @@ export default function MaterialDetail({
   const router = useRouter();
   const { auth } = useAuth();
   const isOwner = auth.status === "signedIn" && auth.user.id === material.uploaderId;
-  const back = params.get("from") === "mine" ? { href: "/my-uploads", label: "Back to My uploads" } : { href: "/", label: "Back to Browse" };
+  const from = params.get("from");
+  const back =
+    from === "mine"
+      ? { href: "/my-uploads", label: "Back to My uploads" }
+      : from === "library"
+        ? { href: "/library", label: "Back to Library" }
+        : { href: "/", label: "Back to Browse" };
   const [visibility, setVisibility] = useState(material.visibility);
   const [appealing, setAppealing] = useState(false);
   const notice = material.moderationStatus === "active" ? null : MODERATION_NOTICE[material.moderationStatus];
@@ -102,7 +109,8 @@ export default function MaterialDetail({
           <RoleBadge role={material.role} />
           {(isOwner || visibility === "private") && <VisibilityBadge visibility={visibility} />}
           {moderated && <ModerationBadge status={material.moderationStatus} />}
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-2">
+            <SaveButton material={material} variant="label" ownUpload={isOwner} />
             <ReportButton material={material} uploaderId={material.uploaderId} className="btn-ghost -mr-2 text-muted hover:text-foreground" />
           </span>
         </div>
@@ -132,6 +140,12 @@ export default function MaterialDetail({
           {material.course && (
             <>
               <span className="font-medium text-foreground">{material.course}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {material.university && (
+            <>
+              <span>{material.university}</span>
               <span aria-hidden="true">·</span>
             </>
           )}

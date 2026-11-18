@@ -7,6 +7,7 @@ import { hasPreview, requestPreview } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
 import { notifyMaterialsChanged } from "@/lib/material-events";
 import { showNewUploads } from "@/lib/new-uploads";
+import { refreshUniversities } from "@/lib/universities";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
 import { UploadError, uploadToStorage } from "@/lib/storage-upload";
 import { createClient } from "@/lib/supabase/client";
@@ -51,6 +52,8 @@ export interface UploadFileItem {
 export interface MaterialDetails {
   title: string;
   course?: string;
+  /** Empty: the database uses the uploader's profile university. */
+  university?: string;
   sector: Sector;
   materialType: MaterialType;
   description: string;
@@ -176,6 +179,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       const row = {
           title: job.details.title,
           course: job.details.course || null,
+          university: job.details.university || null,
           sector: job.details.sector,
           material_type: job.details.materialType,
           description: job.details.description,
@@ -224,6 +228,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       patchJob(jobId, { phase: "done", materialId: data.id });
       // New material: lists reload (they read in the browser) and server-rendered pages refetch.
       notifyMaterialsChanged();
+      refreshUniversities();
       router.refresh();
       // PowerPoint and Word previews are made on the server in the background; the material
       // page shows their progress. No AI work here: study tools only run on Generate.

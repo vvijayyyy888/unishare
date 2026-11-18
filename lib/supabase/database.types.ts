@@ -159,6 +159,21 @@ export type Database = {
         };
         Relationships: [];
       };
+      library_folders: {
+        Row: { id: string; owner_id: string; parent_id: string | null; name: string; created_at: string };
+        /** owner_id is always the signed-in user (database default). */
+        Insert: { name: string; parent_id?: string | null };
+        Update: { name?: string; parent_id?: string | null };
+        Relationships: [];
+      };
+      library_items: {
+        Row: { id: string; owner_id: string; material_id: string; folder_id: string | null; created_at: string };
+        Insert: { material_id: string; folder_id?: string | null };
+        Update: { folder_id?: string | null };
+        Relationships: [
+          { foreignKeyName: "library_items_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
       reports: {
         Row: {
           id: string;
@@ -252,6 +267,8 @@ export type Database = {
           moderation_reason: string | null;
           moderated_at: string | null;
           consent_at: string | null;
+          /** The material's university (filled from the uploader's profile when left empty). */
+          university: string | null;
         };
         Insert: {
           id?: string;
@@ -269,6 +286,7 @@ export type Database = {
           created_at?: string;
           /** Set to the server's time by a trigger; required (not null) to upload. */
           consent_at?: string | null;
+          university?: string | null;
         };
         Update: {
           title?: string;
@@ -278,6 +296,7 @@ export type Database = {
           description?: string;
           visibility?: "public" | "private";
           extracted_text?: string;
+          university?: string | null;
           /** Service role only. */
           moderation_status?: ModerationStatus;
           moderation_reason?: string | null;
@@ -300,6 +319,7 @@ export type Database = {
       refund_conversion: { Args: { conversion_id: string }; Returns: undefined };
       claim_preview_conversion: { Args: Record<string, never>; Returns: string | null };
       is_admin: { Args: Record<string, never>; Returns: boolean };
+      known_universities: { Args: { scope?: "public" | "mine" }; Returns: { name: string; materials: number }[] };
       can_upload: { Args: Record<string, never>; Returns: boolean };
       my_account_status: {
         Args: Record<string, never>;
