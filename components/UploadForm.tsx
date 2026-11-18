@@ -11,14 +11,15 @@ import { SECTORS, type MaterialType, type Sector, type Visibility } from "@/lib/
 import { addToBatch, BATCH_LIMITS, batchSummary, filesFromDrop, titleFromFileName, type BatchItem, type IncomingFile } from "@/lib/upload-batch";
 import { displayName, useAuth } from "./AuthProvider";
 import { useAccountStatus } from "@/lib/account-status";
-import { normaliseUniversity, UniversityOptions } from "@/lib/universities";
+import { courseChoiceLabel } from "@/lib/courses";
+import CourseFields, { courseFieldsDefaults, courseFieldsErrors, type CourseFieldsValue } from "./CourseFields";
 import { useUploadManager, type NewUpload } from "./UploadManager";
 import { VISIBILITY_INFO, VisibilityIcon } from "./Visibility";
 
 const labelClass = "mb-1.5 block text-sm font-semibold";
 const hintClass = "mt-1 text-xs text-muted";
 
-type Errors = Partial<Record<"title" | "materialType" | "course" | "university" | "description" | "file" | "consent", string>>;
+type Errors = Partial<Record<"title" | "materialType" | "course" | "university" | "professor" | "description" | "file" | "consent", string>>;
 type Mode = "one" | "separate";
 /** Per-file settings in "each file as its own material" mode; unset fields follow the batch. */
 type Override = { sector?: Sector; materialType?: MaterialType; visibility?: Visibility };
@@ -32,11 +33,10 @@ export default function UploadForm() {
   const [mode, setMode] = useState<Mode>("one");
   const [modeChosen, setModeChosen] = useState(false);
   const [title, setTitle] = useState("");
-  const [course, setCourse] = useState("");
-  // The material's university: the uploader's own unless they change it (e.g. a guest lecture).
-  const [universityEdited, setUniversityEdited] = useState<string | null>(null);
-  const profileUniversity = auth.status === "signedIn" ? auth.profile?.university ?? "" : "";
-  const university = universityEdited ?? profileUniversity;
+  // University, course, professor, year, term, language. Until the uploader changes one, they
+  // follow the profile (which may load after the form): their university, this year and term.
+  const [courseEdited, setCourseEdited] = useState<CourseFieldsValue | null>(null);
+  const courseDetails = courseEdited ?? courseFieldsDefaults(auth.status === "signedIn" ? auth.profile : null);
   const [sector, setSector] = useState<Sector>(SECTORS[0]);
   // No default: the uploader must choose one, unless a link preselects it (/upload?type=Book).
   const preselected = useSearchParams().get("type");
@@ -111,8 +111,7 @@ export default function UploadForm() {
       e.file = "Every file needs a title.";
     }
     if (!materialType) e.materialType = "Please choose a material type.";
-    if (course.trim().length > 120) e.course = "Keep the course under 120 characters.";
-    if (normaliseUniversity(university).length > 160) e.university = "Keep the university under 160 characters.";
+    Object.assign(e, courseFieldsErrors(courseDetails));
     if (!description.trim()) e.description = "Please add a short description.";
     else if (description.trim().length > 2000) e.description = "Keep the description under 2000 characters.";
     if (!consent) e.consent = "Please confirm you have the right to share these files and agree to the rules.";
@@ -150,7 +149,18 @@ export default function UploadForm() {
       return;
     }
 
-    const shared = { course: course.trim() || undefined, university: normaliseUniversity(university) || undefined, description: description.trim() };
+    const { university, course, professor, year, term, language } = courseDetails;
+    const shared = {
+      universityId: university?.id ?? undefined,
+      university: university?.name || undefined,
+      courseId: course?.kind === "course" ? course.course.id : undefined,
+      course: course?.kind === "course" ? courseChoiceLabel(course) : undefined,
+      professorName: professor.trim() || undefined,
+      academicYear: year ?? undefined,
+      term: term ?? undefined,
+      language: language ?? undefined,
+      description: description.trim(),
+    };
     const file = (i: BatchItem) => ({ name: i.name, type: i.type!, blob: i.blob! });
     const batch: NewUpload[] =
       effectiveMode === "one"
@@ -189,8 +199,7 @@ export default function UploadForm() {
     setNotices([]);
     setModeChosen(false);
     setTitle("");
-    setCourse("");
-    setUniversityEdited(null);
+    setCourseEdited(null);
     setDescription("");
     setErrors({});
     if (fileInput.current) fileInput.current.value = "";
@@ -483,39 +492,6 @@ export default function UploadForm() {
           <FieldError id="upload-materialType-error" message={errors.materialType} />
         </div>
         <div>
-          <label htmlFor="upload-course" className={labelClass}>
-            Course <span className="font-normal text-muted">(optional)</span>
-          </label>
-          <input
-            id="upload-course"
-            maxLength={120}
-            value={course}
-            onChange={(e) => setCourse(e.target.value)}
-            placeholder="e.g. CS 201 · Data Structures"
-            className={fieldClass("course")}
-            {...errorProps("course")}
-          />
-          <FieldError id="upload-course-error" message={errors.course} />
-        </div>
-        <div>
-          <label htmlFor="upload-university" className={labelClass}>
-            University <span className="font-normal text-muted">(from your profile; change it if needed)</span>
-          </label>
-          <input
-            id="upload-university"
-            list="upload-university-options"
-            maxLength={160}
-            autoComplete="off"
-            value={university}
-            onChange={(e) => setUniversityEdited(e.target.value)}
-            placeholder="e.g. Kyungsung University"
-            className={fieldClass("university")}
-            {...errorProps("university")}
-          />
-          <UniversityOptions id="upload-university-options" />
-          <FieldError id="upload-university-error" message={errors.university} />
-        </div>
-        <div className="sm:col-span-2">
           <label htmlFor="upload-sector" className={labelClass}>
             Sector
           </label>
@@ -527,7 +503,18 @@ export default function UploadForm() {
             ))}
           </select>
         </div>
+        <CourseFields
+          idPrefix="upload"
+          value={courseDetails}
+          onChange={(next) => {
+            setCourseEdited(next);
+            if (next.course) setErrors((prev) => ({ ...prev, course: undefined }));
+          }}
+          errors={{ university: errors.university, course: errors.course, professor: errors.professor }}
+          labelClass={labelClass}
+        />
       </div>
+      {effectiveMode === "separate" && <p className={`${hintClass} -mt-3`}>University, course, professor, year, term and language apply to every material in this batch.</p>}
 
       <div>
         <label htmlFor="upload-description" className={labelClass}>

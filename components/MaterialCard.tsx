@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { termYearLabel } from "@/lib/courses";
 import { formatDate, formatSize } from "@/lib/format";
 import type { Material } from "@/lib/types";
 import type { ViewMode } from "@/lib/view-mode";
@@ -73,13 +74,22 @@ export default function MaterialCard({
     </div>
   );
 
-  const place = (material.course || material.university || note) && (
+  // Course · University · Spring 2026 · note (only the parts that are set).
+  const when = termYearLabel(material.term, material.academicYear);
+  const parts = [
+    material.course && <span className="font-medium text-foreground">{material.course}</span>,
+    material.university && <span>{material.university}</span>,
+    when && <span>{when}</span>,
+    note && <span className="italic">{note}</span>,
+  ].filter(Boolean);
+  const place = parts.length > 0 && (
     <>
-      {material.course && <span className="font-medium text-foreground">{material.course}</span>}
-      {material.course && material.university && <span aria-hidden="true"> · </span>}
-      {material.university && <span>{material.university}</span>}
-      {note && (material.course || material.university) && <span aria-hidden="true"> · </span>}
-      {note && <span className="italic">{note}</span>}
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          {part}
+        </span>
+      ))}
     </>
   );
 

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMaterialType } from "./constants";
+import { isMaterialLanguage, isTerm } from "./courses";
 import { hasPreview, previewPathFor, previewStateOf } from "./file-preview";
 import { fileTypeOf } from "./file-types";
 import type { Database } from "./supabase/database.types";
@@ -9,9 +10,11 @@ import {
   type Material,
   type MaterialFile,
   type MaterialFilters,
+  type MaterialLanguage,
   type Visibility,
   type Profile,
   type Sector,
+  type Term,
   type UploaderRole,
 } from "./types";
 
@@ -26,21 +29,26 @@ const MAX_TEXT_CHARS = 500_000;
 
 const BASE_CARD_COLUMNS =
   "id, title, course, sector, material_type, description, file_path, file_name, file_size, uploader_id, created_at, visibility, uploader:profiles!inner(full_name, role)";
+/** Columns from add_courses.sql. */
+const COURSE_COLUMNS = "university_id, course_id, professor_name, academic_year, term, language";
 /**
  * The columns a card needs, newest first. Columns added by later migrations
- * (add_material_university.sql, add_moderation.sql) are dropped one step at a
- * time when the database doesn't have them yet, so the app keeps working, and
- * keeps hiding moderated materials, before every migration is run.
+ * (add_courses.sql, add_material_university.sql, add_moderation.sql) are
+ * dropped one step at a time when the database doesn't have them yet, so the
+ * app keeps working, and keeps hiding moderated materials, before every
+ * migration is run.
  */
 const COLUMN_LEVELS = [
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university, ${COURSE_COLUMNS}`, moderation: true, university: true },
   { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university`, moderation: true, university: true },
   { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`, moderation: true, university: false },
   { columns: BASE_CARD_COLUMNS, moderation: false, university: false },
 ] as const;
 type ColumnLevel = (typeof COLUMN_LEVELS)[number];
 
+const LATER_COLUMNS = /moderation_|university|course_id|professor_name|academic_year|term|language/;
 const missingColumn = (error: { code?: string; message: string } | null) =>
-  !!error && (error.code === "42703" || error.code === "PGRST204") && /moderation_|university/.test(error.message);
+  !!error && (error.code === "42703" || error.code === "PGRST204") && LATER_COLUMNS.test(error.message);
 
 /** Run a query at each column level until the database has all its columns. */
 async function withColumns<R extends { error: { code?: string; message: string } | null }>(run: (level: ColumnLevel) => PromiseLike<R>): Promise<R> {
@@ -67,6 +75,12 @@ interface MaterialRow {
   moderation_status?: string;
   moderation_reason?: string | null;
   university?: string | null;
+  university_id?: string | null;
+  course_id?: string | null;
+  professor_name?: string | null;
+  academic_year?: number | null;
+  term?: string | null;
+  language?: string | null;
   file_name: string;
   file_size: number;
   uploader_id: string;
@@ -83,7 +97,13 @@ function toMaterial(row: MaterialRow): Material {
     id: row.id,
     title: row.title,
     course: row.course ?? undefined,
+    courseId: row.course_id ?? undefined,
     university: row.university ?? undefined,
+    universityId: row.university_id ?? undefined,
+    professorName: row.professor_name ?? undefined,
+    academicYear: row.academic_year ?? undefined,
+    term: isTerm(row.term) ? row.term : undefined,
+    language: isMaterialLanguage(row.language) ? row.language : undefined,
     sector: (SECTORS as readonly string[]).includes(row.sector) ? (row.sector as Sector) : "Humanities",
     materialType: isMaterialType(row.material_type) ? row.material_type : "Other",
     role: row.uploader?.role ?? "student",
@@ -228,30 +248,54 @@ export async function setMaterialsVisibility(supabase: Client, ids: string[], vi
 
 export interface MaterialDetailsChanges {
   title: string;
-  course: string;
-  university: string;
   sector: Sector;
   materialType: string;
   description: string;
+  /** A university from the list; null for none. */
+  universityId: string | null;
+  /** Its name, saved as text when the database has no university links yet. */
+  university: string;
+  /**
+   * A course from the list, null for "Not for a specific course", or undefined to
+   * leave the course as it is (free text typed before courses existed).
+   */
+  courseId: string | null | undefined;
+  /** The course as shown, saved as text when the database has no course links yet. */
+  course: string;
+  professorName: string;
+  academicYear: number | null;
+  term: Term | null;
+  /** Null: detect from the text. */
+  language: MaterialLanguage | null;
 }
 
 /** Edit a material's details after uploading. Only its uploader can (Row Level Security). */
 export async function updateMaterialDetails(supabase: Client, id: string, changes: MaterialDetailsChanges) {
-  const row = {
+  const base = {
     title: changes.title.trim(),
-    course: changes.course.trim() || null,
     sector: changes.sector,
     material_type: changes.materialType,
     description: changes.description.trim(),
   };
-  let { data, error } = await supabase
-    .from("materials")
-    .update({ ...row, university: changes.university.replace(/\s+/g, " ").trim() || null })
-    .eq("id", id)
-    .select("id");
-  // Before add_material_university.sql there's no university column: save the rest.
-  if (error && (error.code === "42703" || error.code === "PGRST204") && /university/.test(error.message)) {
-    ({ data, error } = await supabase.from("materials").update(row).eq("id", id).select("id"));
+  const university = changes.university.replace(/\s+/g, " ").trim() || null;
+  const linked = {
+    ...base,
+    university_id: changes.universityId,
+    // Without a link the name is kept as text (the database links it when it can).
+    ...(changes.universityId ? {} : { university }),
+    ...(changes.courseId === undefined ? {} : { course_id: changes.courseId, ...(changes.courseId ? {} : { course: null }) }),
+    professor_name: changes.professorName.trim() || null,
+    academic_year: changes.academicYear,
+    term: changes.term,
+    language: changes.language,
+  };
+  let { data, error } = await supabase.from("materials").update(linked).eq("id", id).select("id");
+  // Before add_courses.sql: the course and university as text, without the new fields.
+  if (missingColumn(error) && !/moderation_/.test(error!.message)) {
+    const course = changes.courseId === undefined ? {} : { course: changes.course.trim() || null };
+    ({ data, error } = await supabase.from("materials").update({ ...base, ...course, university }).eq("id", id).select("id"));
+    // Before add_material_university.sql there's no university column either.
+    if (missingColumn(error)) ({ data, error } = await supabase.from("materials").update({ ...base, ...course }).eq("id", id).select("id"));
   }
   if (error) throw dbError(error);
   if (!data?.length) throw new Error("You can only edit your own materials.");
@@ -349,15 +393,28 @@ export async function deleteMaterial(supabase: Client, material: Pick<Material, 
 
 export async function getProfile(supabase: Client, id: string): Promise<Profile | null> {
   // Only the public profile columns: the moderation flags aren't readable by clients.
-  const { data, error } = await supabase.from("profiles").select("id, full_name, role, university, created_at").eq("id", id).maybeSingle();
+  const linked = await supabase
+    .from("profiles")
+    .select("id, full_name, role, university, university_id, created_at, linked_university:universities(name_ko)")
+    .eq("id", id)
+    .maybeSingle();
+  let row: { id: string; full_name: string; role: UploaderRole; university: string | null; created_at: string; university_id?: string | null; linked_university?: { name_ko: string | null } | null } | null =
+    linked.data as typeof row;
+  let error = linked.error;
+  // Before add_courses.sql: no university link.
+  if (error && (error.code === "42703" || error.code === "PGRST200" || /university_id|universities/.test(error.message))) {
+    ({ data: row, error } = await supabase.from("profiles").select("id, full_name, role, university, created_at").eq("id", id).maybeSingle());
+  }
   if (error) throw dbError(error);
-  return data
+  return row
     ? {
-        id: data.id,
-        fullName: data.full_name,
-        role: data.role,
-        university: data.university ?? "",
-        createdAt: data.created_at,
+        id: row.id,
+        fullName: row.full_name,
+        role: row.role,
+        university: row.university ?? "",
+        universityId: row.university_id ?? null,
+        universityNameKo: row.linked_university?.name_ko ?? null,
+        createdAt: row.created_at,
       }
     : null;
 }
@@ -365,11 +422,17 @@ export async function getProfile(supabase: Client, id: string): Promise<Profile 
 export async function updateProfile(
   supabase: Client,
   id: string,
-  changes: { fullName: string; role: UploaderRole; university: string },
+  changes: { fullName: string; role: UploaderRole; universityId: string | null; university: string },
 ) {
-  const { error } = await supabase
+  const base = { full_name: changes.fullName, role: changes.role };
+  const university = changes.university.trim() || null;
+  let { error } = await supabase
     .from("profiles")
-    .update({ full_name: changes.fullName, role: changes.role, university: changes.university || null })
+    .update({ ...base, university_id: changes.universityId, ...(changes.universityId ? {} : { university }) })
     .eq("id", id);
+  // Before add_courses.sql: the university as text.
+  if (error && (error.code === "42703" || error.code === "PGRST204") && /university_id/.test(error.message)) {
+    ({ error } = await supabase.from("profiles").update({ ...base, university }).eq("id", id));
+  }
   if (error) throw dbError(error);
 }

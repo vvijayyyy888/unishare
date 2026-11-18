@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { languageLabel, termYearLabel } from "@/lib/courses";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
 import { MODERATION_NOTICE } from "@/lib/moderation";
 import { setQuote } from "@/lib/tutor-session";
@@ -146,6 +147,24 @@ export default function MaterialDetail({
           {material.university && (
             <>
               <span>{material.university}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {material.professorName && (
+            <>
+              <span>Prof. {material.professorName}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {termYearLabel(material.term, material.academicYear) && (
+            <>
+              <span>{termYearLabel(material.term, material.academicYear)}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {material.language && (
+            <>
+              <span>{languageLabel(material.language)}</span>
               <span aria-hidden="true">·</span>
             </>
           )}

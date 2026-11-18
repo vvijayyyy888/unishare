@@ -12,9 +12,10 @@ import {
   safeNext,
   type AuthErrorDetails,
 } from "@/lib/auth";
+import type { UniversityChoice } from "@/lib/courses";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
-import { UniversityOptions } from "@/lib/universities";
+import UniversityPicker from "../UniversityPicker";
 import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
 
@@ -28,7 +29,7 @@ export default function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UploaderRole>("student");
-  const [university, setUniversity] = useState("");
+  const [university, setUniversity] = useState<UniversityChoice | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [devError, setDevError] = useState<AuthErrorDetails | null>(null);
@@ -43,8 +44,8 @@ export default function SignupForm() {
     if (emailErr) e.email = emailErr;
     const pwErr = passwordProblem(password);
     if (pwErr) e.password = pwErr;
-    if (!university.trim()) e.university = "Please enter your university.";
-    else if (university.trim().length > 160) e.university = "That's too long (160 characters max).";
+    if (!university) e.university = "Please choose your university from the list (or add it if it's missing).";
+    else if (university.name.trim().length > 160) e.university = "That's too long (160 characters max).";
     return e;
   }
 
@@ -68,8 +69,14 @@ export default function SignupForm() {
         email: email.trim(),
         password,
         options: {
-          // Read by the handle_new_user trigger to create the profile row.
-          data: { full_name: fullName.trim(), role, university: university.trim() },
+          // Read by the handle_new_user trigger to create the profile row. A university that isn't
+          // listed yet (no id) is added, unverified, from its name.
+          data: {
+            full_name: fullName.trim(),
+            role,
+            university: university?.name.trim(),
+            ...(university?.id ? { university_id: university.id } : {}),
+          },
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
@@ -198,15 +205,17 @@ export default function SignupForm() {
           </div>
         </fieldset>
 
-        <UniversityOptions id="signup-university-options" />
         <Field id="signup-university" label="University" error={errors.university}>
-          <input
-            {...fieldProps("signup-university", errors.university)}
-            list="signup-university-options"
-            autoComplete="organization"
-            placeholder="e.g. University of Amsterdam"
+          <UniversityPicker
+            id="signup-university"
             value={university}
-            onChange={(e) => setUniversity(e.target.value)}
+            onChange={(u) => {
+              setUniversity(u);
+              if (u) setErrors((prev) => ({ ...prev, university: undefined }));
+            }}
+            addMode="later"
+            invalid={!!errors.university}
+            describedBy={errors.university ? "signup-university-error" : undefined}
           />
         </Field>
 

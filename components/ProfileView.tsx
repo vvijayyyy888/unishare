@@ -6,10 +6,14 @@ import { formatDate, initials, roleLabel } from "@/lib/format";
 import { useMaterialsVersion } from "@/lib/material-events";
 import { countMaterialsByUploader, updateProfile } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
+import type { UniversityChoice } from "@/lib/courses";
 import type { UploaderRole } from "@/lib/types";
-import { refreshUniversities, UniversityOptions } from "@/lib/universities";
+import { refreshUniversities } from "@/lib/universities";
 import { displayName, useAuth } from "./AuthProvider";
 import { Alert, Field, fieldProps } from "./auth/AuthUI";
+import { profileUniversity } from "./CourseFields";
+import MyCoursesPanel from "./MyCoursesPanel";
+import UniversityPicker from "./UniversityPicker";
 
 export default function ProfileView() {
   const { auth } = useAuth();
@@ -32,6 +36,7 @@ export default function ProfileView() {
   return (
     <div className="space-y-8">
       <ProfileForm key={auth.user.id} />
+      <MyCoursesPanel userId={auth.user.id} university={profileUniversity(auth.profile)} />
       <MyUploads userId={auth.user.id} />
     </div>
   );
@@ -43,9 +48,9 @@ function ProfileForm() {
   const name = displayName(auth);
 
   const [fullName, setFullName] = useState(profile?.fullName ?? name);
-  const [university, setUniversity] = useState(profile?.university ?? "");
+  const [university, setUniversity] = useState<UniversityChoice | null>(() => profileUniversity(profile));
   const [role, setRole] = useState<UploaderRole>(profile?.role ?? "student");
-  const [errors, setErrors] = useState<{ fullName?: string; university?: string }>({});
+  const [errors, setErrors] = useState<{ fullName?: string }>({});
   const [result, setResult] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -61,18 +66,18 @@ function ProfileForm() {
           : fullName.trim().length > 120
             ? "Keep it under 120 characters."
             : undefined,
-      university: university.trim().length > 160 ? "Keep it under 160 characters." : undefined,
     };
     setErrors(found);
     setResult(null);
-    if (found.fullName || found.university) return;
+    if (found.fullName) return;
 
     setSaving(true);
     try {
       await updateProfile(createClient(), userId, {
         fullName: fullName.trim(),
         role,
-        university: university.trim(),
+        universityId: university?.id ?? null,
+        university: university?.name ?? "",
       });
       await refreshProfile();
       refreshUniversities();
@@ -122,15 +127,8 @@ function ProfileForm() {
             onChange={(e) => setFullName(e.target.value)}
           />
         </Field>
-        <UniversityOptions id="profile-university-options" />
-        <Field id="profile-university" label="University" error={errors.university}>
-          <input
-            {...fieldProps("profile-university", errors.university)}
-            list="profile-university-options"
-            autoComplete="organization"
-            value={university}
-            onChange={(e) => setUniversity(e.target.value)}
-          />
+        <Field id="profile-university" label="University">
+          <UniversityPicker id="profile-university" value={university} onChange={setUniversity} />
         </Field>
         <Field id="profile-role" label="Role" hint="Shown as a badge on everything you upload.">
           <select

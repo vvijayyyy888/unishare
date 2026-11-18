@@ -11,7 +11,7 @@ import { refreshUniversities } from "@/lib/universities";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
 import { UploadError, uploadToStorage } from "@/lib/storage-upload";
 import { createClient } from "@/lib/supabase/client";
-import type { MaterialType, Sector, Visibility } from "@/lib/types";
+import type { MaterialLanguage, MaterialType, Sector, Term, Visibility } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import UploadPanel from "./UploadPanel";
 import UploadToast, { type UploadToastState } from "./UploadToast";
@@ -51,9 +51,19 @@ export interface UploadFileItem {
 
 export interface MaterialDetails {
   title: string;
+  /** A course from the list. Empty: "Not for a specific course". */
+  courseId?: string;
+  /** The course as shown; saved as text only when the database has no course links yet. */
   course?: string;
-  /** Empty: the database uses the uploader's profile university. */
+  /** A university from the list. Empty (with no name either): the database uses the uploader's. */
+  universityId?: string;
+  /** The university's name: saved as text when it has no id (the database links it if it can). */
   university?: string;
+  professorName?: string;
+  academicYear?: number;
+  term?: Term;
+  /** Empty: detected from the text. */
+  language?: MaterialLanguage;
   sector: Sector;
   materialType: MaterialType;
   description: string;
@@ -176,25 +186,43 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
     try {
       // The uploader ticked "I have the right to share these files and I agree to the rules"
       // (the form can't be sent without it); the database records the time it was saved.
-      const row = {
-          title: job.details.title,
-          course: job.details.course || null,
-          university: job.details.university || null,
-          sector: job.details.sector,
-          material_type: job.details.materialType,
-          description: job.details.description,
-          visibility: job.details.visibility,
+      const d = job.details;
+      const base = {
+          title: d.title,
+          course: d.course || null,
+          sector: d.sector,
+          material_type: d.materialType,
+          description: d.description,
+          visibility: d.visibility,
           extracted_text: combined.slice(0, MAX_TEXT_CHARS),
           file_path: done[0].storagePath,
           file_name: job.zipName ?? done[0].name,
           file_size: done.reduce((sum, f) => sum + f.size, 0),
           uploader_id: userId,
       };
-      let inserted = await supabase.from("materials").insert({ ...row, consent_at: new Date().toISOString() }).select("id").single();
-      // Before add_moderation.sql there's no consent_at column: save without it.
+      const row = { ...base, consent_at: new Date().toISOString() };
+      // Course, university and the rest (add_courses.sql). The database fills in the course
+      // and university names, and the language when it's left to be detected.
+      const linked = {
+        ...row,
+        university_id: d.universityId ?? null,
+        ...(d.universityId ? {} : { university: d.university || null }),
+        course_id: d.courseId ?? null,
+        professor_name: d.professorName || null,
+        academic_year: d.academicYear ?? null,
+        term: d.term ?? null,
+        language: d.language ?? null,
+      };
+      let inserted = await supabase.from("materials").insert(linked).select("id").single();
+      // Older databases: before add_courses.sql the course and university are saved as text;
+      // before add_moderation.sql there's no consent_at column either.
+      if (inserted.error?.code === "PGRST204" && /university_id|course_id|professor_name|academic_year|term|language/.test(inserted.error.message)) {
+        console.warn("[upload] course columns are missing; run supabase/migrations/add_courses.sql.");
+        inserted = await supabase.from("materials").insert({ ...row, university: d.university || null }).select("id").single();
+      }
       if (inserted.error && (inserted.error.code === "PGRST204" || /consent_at/.test(inserted.error.message))) {
         console.warn("[upload] consent_at is missing; run supabase/migrations/add_moderation.sql.");
-        inserted = await supabase.from("materials").insert(row).select("id").single();
+        inserted = await supabase.from("materials").insert(base).select("id").single();
       }
       const { data, error } = inserted;
       if (error) throw dbError(error, "Saving the material failed");

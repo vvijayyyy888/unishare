@@ -17,10 +17,10 @@ export type { MaterialType };
 export type UploaderRole = "student" | "professor";
 
 import type { PreviewState } from "./file-preview";
-import type { ModerationStatus } from "./supabase/database.types";
+import type { MaterialLanguage, ModerationStatus, Term } from "./supabase/database.types";
 import type { ContentFileType, FileType } from "./file-types";
 
-export type { ContentFileType, FileType };
+export type { ContentFileType, FileType, MaterialLanguage, Term };
 
 /** One file of a material: a single upload has one, a ZIP upload has one per chosen file. */
 export interface MaterialFile {
@@ -40,9 +40,18 @@ export interface MaterialFile {
 export interface Material {
   id: string;
   title: string;
+  /** The course as shown ("CS201 · Data Structures"), or free text from before courses existed. */
   course?: string;
-  /** The university the material comes from (its uploader's unless they chose another). */
+  /** Set when the material is linked to a course from the list. */
+  courseId?: string;
+  /** The university the material comes from (its uploader's unless they chose another), in English. */
   university?: string;
+  universityId?: string;
+  professorName?: string;
+  academicYear?: number;
+  term?: Term;
+  /** Detected from the text unless the uploader chose one. */
+  language?: MaterialLanguage;
   sector: Sector;
   materialType: MaterialType;
   /** The uploader's current role (from their profile). */
@@ -71,7 +80,11 @@ export interface Profile {
   id: string;
   fullName: string;
   role: UploaderRole;
+  /** The university's English name ("" when none). */
   university: string;
+  /** Null when none is set, or before add_courses.sql. */
+  universityId: string | null;
+  universityNameKo: string | null;
   createdAt: string;
 }
 

@@ -21,6 +21,12 @@ export type ModerationAction =
   | "approve_appeal"
   | "reject_appeal";
 
+/** Academic term, on the Korean calendar (add_courses.sql). */
+export type Term = "spring" | "summer" | "fall" | "winter";
+/** A material's language: detected from its text unless the uploader chose one. */
+export type MaterialLanguage = "ko" | "en" | "mixed" | "other";
+export type UniversityKind = "national" | "public" | "private" | "special";
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -31,7 +37,9 @@ export type Database = {
           id: string;
           full_name: string;
           role: UserRole;
+          /** The linked university's English name (kept in step by a trigger), or a name typed before add_courses.sql. */
           university: string | null;
+          university_id: string | null;
           created_at: string;
           /** Moderation flags: readable and writable by the service role only (add_moderation.sql). */
           is_admin: boolean;
@@ -45,12 +53,14 @@ export type Database = {
           full_name?: string;
           role?: UserRole;
           university?: string | null;
+          university_id?: string | null;
           created_at?: string;
         };
         Update: {
           full_name?: string;
           role?: UserRole;
           university?: string | null;
+          university_id?: string | null;
           /** Service role only. */
           is_admin?: boolean;
           upload_strikes?: number;
@@ -58,7 +68,63 @@ export type Database = {
           needs_review?: boolean;
           reports_ignored?: boolean;
         };
+        Relationships: [
+          { foreignKeyName: "profiles_university_id_fkey"; columns: ["university_id"]; isOneToOne: false; referencedRelation: "universities"; referencedColumns: ["id"] },
+        ];
+      };
+      universities: {
+        Row: {
+          id: string;
+          /** English name (or the name as a user entered it). */
+          name: string;
+          name_ko: string | null;
+          /** Short and former names, for search only. */
+          aliases: string[];
+          region: string | null;
+          kind: UniversityKind | null;
+          /** From the official list or checked by an admin; false when a user added it. */
+          verified: boolean;
+          created_by: string | null;
+          created_at: string;
+          name_key: string | null;
+          name_ko_key: string | null;
+          search_keys: string;
+        };
+        /** Clients may set only the names; it starts unverified. */
+        Insert: { name: string; name_ko?: string | null };
+        /** Admins only (Row Level Security). */
+        Update: { name?: string; name_ko?: string | null; aliases?: string[]; region?: string | null; kind?: UniversityKind | null; verified?: boolean };
         Relationships: [];
+      };
+      courses: {
+        Row: {
+          id: string;
+          university_id: string;
+          code: string | null;
+          name: string;
+          name_ko: string | null;
+          created_by: string | null;
+          created_at: string;
+          code_key: string | null;
+          name_key: string | null;
+          name_ko_key: string | null;
+        };
+        Insert: { university_id: string; code?: string | null; name: string; name_ko?: string | null };
+        /** Admins only (Row Level Security). */
+        Update: { university_id?: string; code?: string | null; name?: string; name_ko?: string | null };
+        Relationships: [
+          { foreignKeyName: "courses_university_id_fkey"; columns: ["university_id"]; isOneToOne: false; referencedRelation: "universities"; referencedColumns: ["id"] },
+        ];
+      };
+      /** Each user's saved "My courses" (their own rows only). */
+      profile_courses: {
+        Row: { user_id: string; course_id: string; created_at: string };
+        /** user_id is always the signed-in user (database default). */
+        Insert: { course_id: string };
+        Update: never;
+        Relationships: [
+          { foreignKeyName: "profile_courses_course_id_fkey"; columns: ["course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["id"] },
+        ];
       };
       conversions: {
         Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
@@ -267,8 +333,17 @@ export type Database = {
           moderation_reason: string | null;
           moderated_at: string | null;
           consent_at: string | null;
-          /** The material's university (filled from the uploader's profile when left empty). */
+          /** The linked university's English name (kept in step by a trigger), or a name typed earlier. */
           university: string | null;
+          university_id: string | null;
+          /** Set: "course" shows the course ("CS201 · Data Structures"). Null: "course" is free text from before add_courses.sql, or empty. */
+          course_id: string | null;
+          professor_name: string | null;
+          /** For matching spellings of the same professor (generated). */
+          professor_key: string | null;
+          academic_year: number | null;
+          term: Term | null;
+          language: MaterialLanguage | null;
         };
         Insert: {
           id?: string;
@@ -287,6 +362,13 @@ export type Database = {
           /** Set to the server's time by a trigger; required (not null) to upload. */
           consent_at?: string | null;
           university?: string | null;
+          university_id?: string | null;
+          course_id?: string | null;
+          professor_name?: string | null;
+          academic_year?: number | null;
+          term?: Term | null;
+          /** Null: detected from the text. */
+          language?: MaterialLanguage | null;
         };
         Update: {
           title?: string;
@@ -297,6 +379,12 @@ export type Database = {
           visibility?: "public" | "private";
           extracted_text?: string;
           university?: string | null;
+          university_id?: string | null;
+          course_id?: string | null;
+          professor_name?: string | null;
+          academic_year?: number | null;
+          term?: Term | null;
+          language?: MaterialLanguage | null;
           /** Service role only. */
           moderation_status?: ModerationStatus;
           moderation_reason?: string | null;
@@ -310,6 +398,8 @@ export type Database = {
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
+          { foreignKeyName: "materials_course_id_fkey"; columns: ["course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["id"] },
+          { foreignKeyName: "materials_university_id_fkey"; columns: ["university_id"]; isOneToOne: false; referencedRelation: "universities"; referencedColumns: ["id"] },
         ];
       };
     };
@@ -320,6 +410,15 @@ export type Database = {
       claim_preview_conversion: { Args: Record<string, never>; Returns: string | null };
       is_admin: { Args: Record<string, never>; Returns: boolean };
       known_universities: { Args: { scope?: "public" | "mine" }; Returns: { name: string; materials: number }[] };
+      search_universities: {
+        Args: { p_query?: string; p_limit?: number };
+        Returns: { id: string; name: string; name_ko: string | null; verified: boolean; materials: number }[];
+      };
+      search_courses: {
+        Args: { p_university: string; p_query?: string; p_limit?: number };
+        Returns: { id: string; university_id: string; code: string | null; name: string; name_ko: string | null; materials: number }[];
+      };
+      course_professors: { Args: { p_course: string }; Returns: { name: string; materials: number }[] };
       can_upload: { Args: Record<string, never>; Returns: boolean };
       my_account_status: {
         Args: Record<string, never>;

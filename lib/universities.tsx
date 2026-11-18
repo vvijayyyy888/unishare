@@ -3,10 +3,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "./supabase/client";
 
-// University names for the University filter and for the suggestions shown
-// while typing a university (sign-up, profile, upload). Read once per page
-// session from known_universities() (add_material_university.sql), which merges
-// names that differ only in case and counts materials with the caller's rights.
+// University names for the University filter (Browse, Books, My uploads). Read
+// once per page session from known_universities() (add_material_university.sql),
+// which merges names that differ only in case and counts materials with the
+// caller's rights. Choosing a university (sign-up, profile, upload) searches the
+// university list instead: see UniversityPicker and lib/courses.ts.
 
 export interface KnownUniversity {
   name: string;
@@ -50,21 +51,3 @@ export function useUniversities(scope: Scope = "public"): KnownUniversity[] {
   );
 }
 const EMPTY: KnownUniversity[] = [];
-
-/** Collapse spaces and trim, as the database does on save. */
-export const normaliseUniversity = (name: string) => name.replace(/\s+/g, " ").trim();
-
-/**
- * A <datalist> of known university names for an input (`list={id}`), so people
- * pick an existing spelling instead of inventing a new one.
- */
-export function UniversityOptions({ id }: { id: string }) {
-  const names = useUniversities("public");
-  return (
-    <datalist id={id}>
-      {names.map((u) => (
-        <option key={u.name} value={u.name} />
-      ))}
-    </datalist>
-  );
-}
