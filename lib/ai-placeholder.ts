@@ -664,7 +664,7 @@ export function tutorOpeningTurn(p: Parsed, title: string): TutorTurn {
   return {
     text:
       `Hi! I'm your study tutor for **${plain(title)}**. I've read through it, and I'm here to help you really understand it, not just memorise it.\n\n` +
-      `Ask me anything about the material, or pick one of the questions below to get started.`,
+      `Type your own question in the box below, or pick one of these to get started.`,
     suggestions,
   };
 }

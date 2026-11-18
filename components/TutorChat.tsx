@@ -45,6 +45,12 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
     if (quote) inputRef.current?.focus();
   }, [quote]);
 
+  // Opening the tutor on a computer: the cursor goes straight into the question box, ready to type.
+  // (Not on touch screens, where it would pop the keyboard up.)
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true });
+  }, []);
+
   // Follow the conversation unless the student has scrolled up to read.
   useLayoutEffect(() => {
     const el = logRef.current;
@@ -89,7 +95,8 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        className="flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-background p-3 sm:p-5"
+        // On wide screens the study panel has a fixed height: size the conversation so the question box fits under it.
+        className="flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-background p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))]"
       >
         {messages.map((m, i) => (
           <Bubble key={i} message={m} streaming={busy && i === messages.length - 1 && m.role === "assistant"} />
@@ -111,6 +118,9 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
         )}
       </div>
 
+      {/* Pinned to the bottom of the screen (phones) or of the study panel (wide screens), so the
+          question box is always in view, like a chat app. */}
+      <div className="sticky bottom-0 z-10 -mx-1 bg-background px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] xl:bg-card">
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick actions">
         {QUICK_ACTIONS.map((action) => (
           <button
@@ -193,9 +203,10 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
         </p>
       ) : (
         <p id={`tutor-hint-${materialId}`} className="mt-2 hidden text-xs text-muted sm:block">
-          Enter to send · Shift+Enter for a new line
+          Type any question about this material · Enter to send · Shift+Enter for a new line
         </p>
       )}
+      </div>
     </div>
   );
 }
