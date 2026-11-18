@@ -1,6 +1,9 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { ApiError as GeminiApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
+import Groq from "groq-sdk";
+import { apiKeyFor, PROVIDER_SETTINGS, SUMMARY_SETTINGS, type ModelTier, type ProviderId } from "./config";
+import { AiError } from "./errors";
 
 const GEMINI_THINKING = {
   minimal: ThinkingLevel.MINIMAL,
@@ -8,9 +11,6 @@ const GEMINI_THINKING = {
   medium: ThinkingLevel.MEDIUM,
   high: ThinkingLevel.HIGH,
 } as const;
-import Groq from "groq-sdk";
-import { apiKeyFor, PROVIDER_SETTINGS, SUMMARY_SETTINGS, type ModelTier, type ProviderId } from "./config";
-import { AiError } from "./errors";
 
 export interface AiMessage {
   role: "user" | "assistant";
@@ -36,8 +36,13 @@ export interface GenerateOptions {
   provider: ProviderId;
   maxOutputTokens?: number;
   signal?: AbortSignal;
-  /** Give up on one model after this long and try the next (default 40 s; reading large files needs more). */
+  /** The most one model may take for its whole answer (default 40 s; long summaries need more). */
   timeoutMs?: number;
+  /**
+   * How long to wait for a model's first words before trying the next one.
+   * Default: 10 s, 25 s for large inputs, 45 s when files are attached.
+   */
+  firstTextTimeoutMs?: number;
   /** "fast" uses the provider's quicker, cheaper models (bulk steps); default "quality". */
   tier?: ModelTier;
   /** Called before waiting out a short rate limit, so the UI can say so. */
@@ -46,10 +51,62 @@ export interface GenerateOptions {
 
 const DEFAULT_TIMEOUT_MS = 40_000;
 
+// ---- Speed: don't wait on models that are stuck or overloaded ----
+//
+// Providers' top models are often overloaded (especially on free tiers): they
+// either answer "503 overloaded" or say nothing until the timeout. Two rules
+// keep students from waiting on them:
+//   1. A model that hasn't started answering within the first-text timeout is
+//      given up on, and the next model is tried. Once text flows, only the
+//      overall timeout applies, so long answers are never cut short.
+//   2. A model that timed out, was overloaded or used up its quota is skipped
+//      for a while, so only the first request pays the wait. If every model is
+//      being skipped, they're all tried anyway (soonest to recover first).
+
+/** No text within this long: the model is stuck or overloaded, try the next one. Healthy models start within ~2 s. */
+const FIRST_TEXT_TIMEOUT_MS = 10_000;
+/** How long a struggling model is skipped. */
+const COOLDOWN_MS = { overloaded: 5 * 60_000, quota: 60 * 60_000 } as const;
+
 /**
- * One call to the configured AI provider. Errors are thrown as AiError:
- * "busy" for rate limits and overload (429/503/529), "not_configured" when the
- * provider's key is missing, "failed" otherwise.
+ * `${provider}:${model}` → skip it until this time (ms). In memory, per server
+ * process. Kept on globalThis because Next.js bundles each route separately:
+ * a module-level Map would give every API route its own list, so a model found
+ * overloaded by the quiz would still be tried first by the summary.
+ */
+const cooling: Map<string, number> = ((globalThis as { __unishareAiCooling?: Map<string, number> }).__unishareAiCooling ??= new Map());
+
+function firstTextTimeout(options: GenerateOptions, timeoutMs: number): number {
+  if (options.firstTextTimeoutMs) return Math.min(options.firstTextTimeoutMs, timeoutMs);
+  // Bigger inputs take longer before the first word: the model reads everything first.
+  const files = options.messages.some((m) => m.files?.length);
+  const chars = options.system.length + options.messages.reduce((n, m) => n + m.content.length, 0);
+  return Math.min(files ? 45_000 : chars > 30_000 ? 25_000 : FIRST_TEXT_TIMEOUT_MS, timeoutMs);
+}
+
+/** The tier's models, healthy ones first (in their configured order), then the ones being skipped. */
+function modelsInOrder(provider: ProviderId, models: readonly string[]): string[] {
+  const now = Date.now();
+  const until = (m: string) => cooling.get(`${provider}:${m}`) ?? 0;
+  return [...models.filter((m) => until(m) <= now), ...models.filter((m) => until(m) > now).sort((a, b) => until(a) - until(b))];
+}
+
+function coolDown(provider: ProviderId, model: string, ms: number, why: string) {
+  cooling.set(`${provider}:${model}`, Date.now() + ms);
+  const minutes = ms / 60_000;
+  console.warn(`[ai] ${model}: ${why}; skipping it for ${minutes >= 1 ? `${Math.round(minutes)} min` : `${Math.round(ms / 1000)} s`}.`);
+}
+
+/** Thrown when a model hasn't started answering within the first-text timeout. */
+class NoTextYet extends Error {
+  override name = "NoTextYet";
+}
+
+/**
+ * One call to the configured AI provider, trying its models in order (see the
+ * speed rules above). Errors are thrown as AiError: "busy" when every model is
+ * rate-limited, overloaded or too slow, "not_configured" when the provider's key
+ * is missing or rejected, "failed" otherwise.
  */
 export function generate(options: GenerateOptions & { stream: true }): Promise<AsyncIterable<string>>;
 export function generate(options: GenerateOptions & { stream?: false }): Promise<string>;
@@ -65,41 +122,163 @@ export async function generate(options: GenerateOptions): Promise<string | Async
   }
   const impl = IMPLEMENTATIONS[options.provider];
   const tier = options.tier ?? "quality";
-  const models = settings.models[tier];
-  for (const [i, model] of models.entries()) {
-    const request = {
-      ...options,
-      model,
-      apiKey,
-      thinking: settings.thinking[tier],
-      maxOutputTokens: options.maxOutputTokens ?? settings.maxOutputTokens,
-      timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    };
-    for (let attempt = 0; ; attempt++) {
-      try {
-        if (!options.stream) return await impl.complete(request);
-        return guardStream(await impl.stream(request), options.provider);
-      } catch (err) {
-        // An abort the caller didn't ask for is our own timeout: the model is too slow right now.
-        const timedOut = !options.signal?.aborted && err instanceof Error && err.name === "AbortError";
-        const error = timedOut ? new AiError("busy") : toAiError(err, options.provider, model);
-        if (timedOut) console.warn(`[ai] ${model} didn't answer within ${request.timeoutMs / 1000}s.`);
-        if (error.code !== "busy" || options.signal?.aborted) throw error;
-        // A short rate limit: wait it out once on the same model, telling the caller.
-        const wait = attempt === 0 ? retryAfterSeconds(err) : null;
-        if (wait !== null && wait <= SUMMARY_SETTINGS.maxRetryWaitSeconds) {
-          console.warn(`[ai] ${model} rate-limited; retrying in ${wait}s.`);
-          options.onWait?.({ seconds: wait, model });
-          await sleep(wait * 1000, options.signal);
-          continue;
-        }
-        break;
-      }
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const firstMs = firstTextTimeout(options, timeoutMs);
+  const requestFor = (model: string): ProviderRequest => ({
+    ...options,
+    model,
+    apiKey,
+    thinking: settings.thinking[tier],
+    maxOutputTokens: options.maxOutputTokens ?? settings.maxOutputTokens,
+    timeoutMs,
+  });
+
+  // A short rate limit or overload that's worth one more try if every model fails.
+  let retryLater: { model: string; seconds: number } | null = null;
+
+  for (const model of modelsInOrder(options.provider, settings.models[tier])) {
+    try {
+      return await attempt(impl, requestFor(model), firstMs);
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      const failure = classify(err, options.provider, model, firstMs);
+      if (failure.kind === "fatal") throw failure.error;
+      coolDown(options.provider, model, failure.cooldownMs, failure.why);
+      if (failure.retryInSeconds !== null && !retryLater) retryLater = { model, seconds: failure.retryInSeconds };
     }
-    const next = models[i + 1];
-    if (next) console.warn(`[ai] ${model} is busy; trying ${next}.`);
+  }
+
+  // Every model failed. If one should recover within seconds (a short rate limit or a
+  // brief overload), wait once and try it again, telling the caller. Providers with a
+  // single model per tier rely on this.
+  if (retryLater && retryLater.seconds <= SUMMARY_SETTINGS.maxRetryWaitSeconds) {
+    console.warn(`[ai] every model is busy; retrying ${retryLater.model} in ${retryLater.seconds}s.`);
+    options.onWait?.({ seconds: retryLater.seconds, model: retryLater.model });
+    await sleep(retryLater.seconds * 1000, options.signal);
+    try {
+      return await attempt(impl, requestFor(retryLater.model), firstMs);
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      const failure = classify(err, options.provider, retryLater.model, firstMs);
+      if (failure.kind === "fatal") throw failure.error;
+      coolDown(options.provider, retryLater.model, failure.cooldownMs, failure.why);
+    }
   }
   throw new AiError("busy");
+}
+
+type Failure =
+  | { kind: "fatal"; error: AiError }
+  | { kind: "busy"; cooldownMs: number; retryInSeconds: number | null; why: string };
+
+/** What a failed attempt means: give up now (fatal), or try another model (and skip this one for a while). */
+function classify(err: unknown, provider: ProviderId, model: string, firstMs: number): Failure {
+  if (err instanceof NoTextYet) {
+    return { kind: "busy", cooldownMs: COOLDOWN_MS.overloaded, retryInSeconds: null, why: `no answer within ${firstMs / 1000}s` };
+  }
+  // An abort the caller didn't ask for is a timeout: the model is too slow right now.
+  if ((err instanceof Error && err.name === "AbortError") || isTimeout(err)) {
+    return { kind: "busy", cooldownMs: COOLDOWN_MS.overloaded, retryInSeconds: null, why: "timed out" };
+  }
+  const error = toAiError(err, provider, model);
+  if (error.code !== "busy") return { kind: "fatal", error };
+  if (statusOf(err) === 429) {
+    const message = err instanceof Error ? err.message : String(err);
+    // A used-up daily quota won't clear in seconds.
+    if (/exceeded your current quota|per day|daily/i.test(message)) {
+      return { kind: "busy", cooldownMs: COOLDOWN_MS.quota, retryInSeconds: null, why: "quota used up" };
+    }
+    const seconds = retryAfterSeconds(err) ?? 2;
+    return { kind: "busy", cooldownMs: Math.max(seconds, 10) * 1000, retryInSeconds: seconds, why: "rate-limited" };
+  }
+  // 500 / 502 / 503 / 504 / 529: overloaded. Usually passes within seconds, but other models are tried first.
+  return { kind: "busy", cooldownMs: COOLDOWN_MS.overloaded, retryInSeconds: 2, why: `overloaded (${statusOf(err) ?? "error"})` };
+}
+
+/**
+ * One model, one try. The answer is always received as a stream, so a model
+ * that says nothing within `firstMs` can be told apart from one that's still
+ * writing. Non-streamed callers get the whole text; streamed callers get it as
+ * it arrives. (Groq can't stream JSON, so those requests are sent normally.)
+ */
+async function attempt(impl: ProviderImpl, req: ProviderRequest, firstMs: number): Promise<string | AsyncIterable<string>> {
+  const started = performance.now();
+  if (!req.stream && req.json && !impl.streamsJson) {
+    const text = await impl.complete(req);
+    answered(req, started, null);
+    return text;
+  }
+
+  // Our own controller: aborted by the caller, or by the first-text timer.
+  const controller = new AbortController();
+  const caller = req.signal;
+  const forward = () => controller.abort(caller?.reason);
+  if (caller?.aborted) throw caller.reason;
+  caller?.addEventListener("abort", forward, { once: true });
+  let noText = false;
+  const timer = setTimeout(() => {
+    noText = true;
+    controller.abort(new NoTextYet());
+  }, firstMs);
+  let finished = false;
+  const release = () => {
+    clearTimeout(timer);
+    caller?.removeEventListener("abort", forward);
+    // The caller stopped reading early: stop the request too.
+    if (!finished) controller.abort();
+  };
+
+  let iterator: AsyncIterator<string>;
+  let first: IteratorResult<string>;
+  try {
+    iterator = (await impl.stream({ ...req, signal: controller.signal }))[Symbol.asyncIterator]();
+    first = await iterator.next();
+  } catch (err) {
+    finished = true;
+    release();
+    if (noText) throw new NoTextYet();
+    throw err;
+  }
+  clearTimeout(timer);
+  const firstAt = performance.now() - started;
+
+  if (!req.stream) {
+    try {
+      let text = first.done ? "" : first.value;
+      for (let r = await iterator.next(); !r.done; r = await iterator.next()) text += r.value;
+      finished = true;
+      answered(req, started, firstAt);
+      return text;
+    } finally {
+      release();
+    }
+  }
+
+  const provider = req.provider;
+  const model = req.model;
+  return (async function* () {
+    try {
+      if (!first.done) yield first.value;
+      for (let r = await iterator.next(); !r.done; r = await iterator.next()) yield r.value;
+      finished = true;
+      answered(req, started, firstAt);
+    } catch (err) {
+      // Text was already sent, so it's too late to switch models: report the error.
+      finished = true;
+      if (caller?.aborted) throw err;
+      throw toAiError(err, provider, model);
+    } finally {
+      release();
+      Promise.resolve(iterator.return?.()).catch(() => {});
+    }
+  })();
+}
+
+/** Log which model answered and how fast; a model that works again is no longer skipped. */
+function answered(req: ProviderRequest, started: number, firstAt: number | null) {
+  cooling.delete(`${req.provider}:${req.model}`);
+  const total = ((performance.now() - started) / 1000).toFixed(1);
+  console.info(`[ai] ${req.model} answered in ${total}s${firstAt !== null ? ` (first text after ${(firstAt / 1000).toFixed(1)}s)` : ""}`);
 }
 
 /** Seconds to wait before retrying the same model: a 429's Retry-After (or Gemini's retryDelay, else 2 s), 2 s for overload; null to switch model at once. */
@@ -137,6 +316,8 @@ interface ProviderRequest extends GenerateOptions {
 }
 
 interface ProviderImpl {
+  /** Whether JSON answers can be streamed (otherwise `complete` is used for them). */
+  streamsJson: boolean;
   complete(req: ProviderRequest): Promise<string>;
   stream(req: ProviderRequest): Promise<AsyncIterable<string>>;
 }
@@ -150,6 +331,7 @@ function client<T>(provider: ProviderId, apiKey: string, make: () => T): T {
 }
 
 const gemini: ProviderImpl = {
+  streamsJson: true,
   async complete(req) {
     const response = await geminiClient(req).models.generateContent(geminiParams(req));
     return response.text ?? "";
@@ -189,6 +371,8 @@ function geminiParams(req: ProviderRequest) {
 }
 
 const groq: ProviderImpl = {
+  // Groq's JSON mode doesn't stream.
+  streamsJson: false,
   async complete(req) {
     const completion = await groqClient(req).chat.completions.create(groqParams(req), { signal: req.signal, timeout: req.timeoutMs });
     return completion.choices[0]?.message?.content ?? "";
@@ -220,10 +404,13 @@ function groqParams(req: ProviderRequest) {
   };
 }
 
+const REFUSAL = "The AI declined to answer this one. Try rephrasing.";
+
 const anthropic: ProviderImpl = {
+  streamsJson: true,
   async complete(req) {
     const message = await anthropicClient(req).beta.messages.create(anthropicParams(req), { signal: req.signal, timeout: req.timeoutMs });
-    if (message.stop_reason === "refusal") throw new AiError("failed", "The AI declined to answer this one. Try rephrasing.");
+    if (message.stop_reason === "refusal") throw new AiError("failed", REFUSAL);
     return message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
   },
   async stream(req) {
@@ -232,6 +419,7 @@ const anthropic: ProviderImpl = {
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       }
+      if ((await stream.finalMessage()).stop_reason === "refusal") throw new AiError("failed", REFUSAL);
     })();
   },
 };
@@ -266,15 +454,6 @@ function anthropicParams(req: ProviderRequest): Anthropic.Beta.MessageCreatePara
 }
 
 const IMPLEMENTATIONS: Record<ProviderId, ProviderImpl> = { gemini, groq, anthropic };
-
-/** Errors thrown while a stream is being read are mapped the same way as up-front ones. */
-async function* guardStream(source: AsyncIterable<string>, provider: ProviderId): AsyncIterable<string> {
-  try {
-    yield* source;
-  } catch (err) {
-    throw toAiError(err, provider);
-  }
-}
 
 function toAiError(err: unknown, provider: ProviderId, model?: string): AiError {
   if (err instanceof AiError) return err;

@@ -43,6 +43,8 @@ export async function concepts(ctx: ToolContext): Promise<Concept[]> {
   const result = await generateJson(conceptsSchema, {
     provider: ctx.provider,
     signal: ctx.signal,
+    // A short list of terms and definitions: the fast models do it well, in a few seconds.
+    tier: "fast",
     system: PROMPTS.concepts,
     messages: [documentMessage(ctx, documentFor(ctx))],
   });
