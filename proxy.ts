@@ -89,7 +89,7 @@ export const config = {
     // Everything except static assets and images, and material pages (below). Also skip
     // /api/convert: it checks the session itself, and proxy would otherwise buffer (and cut
     // off) uploads above its 10 MB body limit.
-    "/((?!_next/static|_next/image|favicon.ico|api/convert|materials/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mjs)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/convert|api/csp-report|materials/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mjs)$).*)",
     // Material pages, except link prefetches: those only fetch the empty page shell, and the
     // access check (one database lookup) runs when the page is actually opened.
     {
