@@ -183,6 +183,28 @@ dialog.drawer[open]::backdrop {
   }
 }
 
+/* Phone bottom sheet (Browse filters, a modal <dialog>) */
+html:has(dialog.sheet[open]) {
+  overflow: hidden;
+}
+dialog.sheet[open] {
+  animation: sheet-in 0.22s ease-out;
+}
+dialog.sheet[open]::backdrop {
+  animation: fade-in 0.22s ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open],
+  dialog.sheet[open]::backdrop {
+    animation: none;
+  }
+}
+
 /* Indeterminate progress bar for conversions */
 .progress-indeterminate {
   animation: progress-slide 1.2s ease-in-out infinite;

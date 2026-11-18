@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 
 export interface ComboOption {
   key: string;
@@ -9,6 +9,8 @@ export interface ComboOption {
   detail?: React.ReactNode;
   /** A command ("Add …", "Not for a specific course") rather than a match. */
   action?: boolean;
+  /** A heading shown above the first option of each group ("Courses", "Professors"…). */
+  group?: string;
   onSelect: () => void;
 }
 
@@ -31,6 +33,8 @@ export default function Combobox({
   onFocus,
   onBlur,
   className = "",
+  selectOnFocus = false,
+  ariaLabel,
 }: {
   id: string;
   value: string;
@@ -46,6 +50,10 @@ export default function Combobox({
   onFocus?: () => void;
   onBlur?: () => void;
   className?: string;
+  /** Select the text on focus, so typing replaces the current choice (filters). */
+  selectOnFocus?: boolean;
+  /** The input's name when there's no <label> for it. */
+  ariaLabel?: string;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -105,6 +113,7 @@ export default function Combobox({
         aria-activedescendant={showList && options[active] ? optionId(active) : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        aria-label={ariaLabel}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
@@ -114,8 +123,9 @@ export default function Combobox({
           onValueChange(e.target.value);
           setOpen(true);
         }}
-        onFocus={() => {
+        onFocus={(e) => {
           setOpen(true);
+          if (selectOnFocus) e.currentTarget.select();
           onFocus?.();
         }}
         onBlur={() => {
@@ -132,22 +142,28 @@ export default function Combobox({
       {showList && (
         <ul id={listId} role="listbox" className="panel absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto p-1.5 shadow-lg">
           {options.map((option, i) => (
-            <li
-              key={option.key}
-              id={optionId(i)}
-              role="option"
-              aria-selected={i === active}
-              // Keep focus in the input; the click picks the option.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(option)}
-              onMouseMove={() => i !== active && setActive(i)}
-              className={`flex cursor-pointer items-baseline gap-2 rounded-xl px-3 py-2 text-sm ${i === active ? "bg-subtle" : ""} ${
-                option.action ? "font-medium" : ""
-              }`}
-            >
-              <span className="min-w-0 flex-1 break-words">{option.label}</span>
-              {option.detail && <span className="shrink-0 text-xs text-muted">{option.detail}</span>}
-            </li>
+            <Fragment key={option.key}>
+              {option.group && option.group !== options[i - 1]?.group && (
+                <li role="presentation" aria-hidden="true" className="px-3 pb-1 pt-2.5 text-[0.7rem] font-semibold uppercase tracking-wide text-muted first:pt-1">
+                  {option.group}
+                </li>
+              )}
+              <li
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === active}
+                // Keep focus in the input; the click picks the option.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(option)}
+                onMouseMove={() => i !== active && setActive(i)}
+                className={`flex cursor-pointer items-baseline gap-2 rounded-xl px-3 py-2 text-sm ${i === active ? "bg-subtle" : ""} ${
+                  option.action ? "font-medium" : ""
+                }`}
+              >
+                <span className="min-w-0 flex-1 break-words">{option.label}</span>
+                {option.detail && <span className="max-w-[45%] shrink-0 truncate text-right text-xs text-muted">{option.detail}</span>}
+              </li>
+            </Fragment>
           ))}
           {loading && (
             <li role="presentation" className="flex items-center gap-2 px-3 py-2 text-sm text-muted">

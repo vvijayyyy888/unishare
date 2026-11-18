@@ -108,6 +108,14 @@ export interface MaterialFilters {
   visibility: VisibilityFilter;
   /** A university name (matched ignoring case), or "all". */
   university: string;
+  // Browse (add_courses.sql). Unset or null: not filtered.
+  universityId?: string | null;
+  courseId?: string | null;
+  /** A professor's name, matched ignoring case, spaces and punctuation. */
+  professor?: string | null;
+  year?: number | null;
+  term?: Term | null;
+  language?: MaterialLanguage | null;
 }
 
 // ---- Study tools ----

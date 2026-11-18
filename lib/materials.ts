@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMaterialType } from "./constants";
-import { isMaterialLanguage, isTerm } from "./courses";
+import { isMaterialLanguage, isTerm, searchWords, textKey } from "./courses";
 import { hasPreview, previewPathFor, previewStateOf } from "./file-preview";
 import { fileTypeOf } from "./file-types";
 import type { Database } from "./supabase/database.types";
@@ -39,14 +39,16 @@ const COURSE_COLUMNS = "university_id, course_id, professor_name, academic_year,
  * migration is run.
  */
 const COLUMN_LEVELS = [
-  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university, ${COURSE_COLUMNS}`, moderation: true, university: true },
-  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university`, moderation: true, university: true },
-  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`, moderation: true, university: false },
-  { columns: BASE_CARD_COLUMNS, moderation: false, university: false },
+  // search_key (add_browse_search.sql) is only used to filter, so this level selects the same columns as the next.
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university, ${COURSE_COLUMNS}`, moderation: true, university: true, courses: true, searchKey: true },
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university, ${COURSE_COLUMNS}`, moderation: true, university: true, courses: true, searchKey: false },
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason, university`, moderation: true, university: true, courses: false, searchKey: false },
+  { columns: `${BASE_CARD_COLUMNS}, moderation_status, moderation_reason`, moderation: true, university: false, courses: false, searchKey: false },
+  { columns: BASE_CARD_COLUMNS, moderation: false, university: false, courses: false, searchKey: false },
 ] as const;
 type ColumnLevel = (typeof COLUMN_LEVELS)[number];
 
-const LATER_COLUMNS = /moderation_|university|course_id|professor_name|academic_year|term|language/;
+const LATER_COLUMNS = /moderation_|university|course_id|professor_|academic_year|term|language|search_key/;
 const missingColumn = (error: { code?: string; message: string } | null) =>
   !!error && (error.code === "42703" || error.code === "PGRST204") && LATER_COLUMNS.test(error.message);
 
@@ -146,42 +148,67 @@ export type MaterialScope =
   /** Only this user's materials (My uploads). */
   | { kind: "uploader"; uploaderId: string };
 
+/** The materials query with every filter applied. All filtering, sorting and paging happen in the database. */
+function filteredQuery(supabase: Client, filters: MaterialFilters, scope: MaterialScope, level: ColumnLevel, countOnly: boolean) {
+  const { moderation, university, courses } = level;
+  let query = supabase.from("materials").select(level.columns, { count: "exact", head: countOnly });
+  // Shared lists only ever show public, active materials (the database also hides other
+  // people's private, hidden and removed ones; this keeps your own out of Browse and Books too).
+  if (scope.kind !== "uploader") {
+    query = query.eq("visibility", "public");
+    if (moderation) query = query.eq("moderation_status", "active");
+  }
+  if (scope.kind === "exceptUploader") query = query.neq("uploader_id", scope.uploaderId);
+  if (scope.kind === "uploader") {
+    query = query.eq("uploader_id", scope.uploaderId);
+    if (filters.visibility !== "all") query = query.eq("visibility", filters.visibility);
+  }
+
+  // Text: every word must be in the title, course, professor or description, ignoring case,
+  // spaces and punctuation ("자료", "data str", "cs 201"). Before add_browse_search.sql: full-text search.
+  if (level.searchKey) {
+    for (const word of searchWords(filters.query)) query = query.like("search_key", `%${word}%`);
+  } else {
+    const tsquery = toPrefixQuery(filters.query);
+    if (tsquery) query = query.textSearch("search", tsquery, { config: "english" });
+  }
+  if (filters.sector !== "all") query = query.eq("sector", filters.sector);
+  if (filters.materialType !== "all") query = query.eq("material_type", filters.materialType);
+  if (university && filters.university !== "all") query = query.ilike("university", exactIlike(filters.university));
+  if (courses) {
+    if (filters.universityId) query = query.eq("university_id", filters.universityId);
+    if (filters.courseId) query = query.eq("course_id", filters.courseId);
+    if (filters.professor && textKey(filters.professor)) query = query.eq("professor_key", textKey(filters.professor));
+    if (filters.year) query = query.eq("academic_year", filters.year);
+    if (filters.term) query = query.eq("term", filters.term);
+    if (filters.language) query = query.eq("language", filters.language);
+  }
+  if (filters.role !== "all") query = query.eq("uploader.role", filters.role);
+  const window = DATE_WINDOW_MS[filters.date];
+  if (window) query = query.gte("created_at", new Date(Date.now() - window).toISOString());
+  return query;
+}
+
 export async function searchMaterials(
   supabase: Client,
   filters: MaterialFilters,
   offset = 0,
   scope: MaterialScope = { kind: "everyone" },
 ): Promise<{ materials: Material[]; total: number }> {
-  const run = (level: ColumnLevel) => {
-    const { moderation, university } = level;
-    let query = supabase.from("materials").select(level.columns, { count: "exact" });
-    // Shared lists only ever show public, active materials (the database also hides other
-    // people's private, hidden and removed ones; this keeps your own out of Browse and Books too).
-    if (scope.kind !== "uploader") {
-      query = query.eq("visibility", "public");
-      if (moderation) query = query.eq("moderation_status", "active");
-    }
-    if (scope.kind === "exceptUploader") query = query.neq("uploader_id", scope.uploaderId);
-    if (scope.kind === "uploader") {
-      query = query.eq("uploader_id", scope.uploaderId);
-      if (filters.visibility !== "all") query = query.eq("visibility", filters.visibility);
-    }
-
-    const tsquery = toPrefixQuery(filters.query);
-    if (tsquery) query = query.textSearch("search", tsquery, { config: "english" });
-    if (filters.sector !== "all") query = query.eq("sector", filters.sector);
-    if (filters.materialType !== "all") query = query.eq("material_type", filters.materialType);
-    if (university && filters.university !== "all") query = query.ilike("university", exactIlike(filters.university));
-    if (filters.role !== "all") query = query.eq("uploader.role", filters.role);
-    const window = DATE_WINDOW_MS[filters.date];
-    if (window) query = query.gte("created_at", new Date(Date.now() - window).toISOString());
-
-    return query.order("created_at", { ascending: filters.sort === "oldest" }).range(offset, offset + PAGE_SIZE - 1);
-  };
-
-  const { data, error, count } = await withColumns(run);
+  const { data, error, count } = await withColumns((level) =>
+    filteredQuery(supabase, filters, scope, level, false)
+      .order("created_at", { ascending: filters.sort === "oldest" })
+      .range(offset, offset + PAGE_SIZE - 1),
+  );
   if (error) throw dbError(error);
   return { materials: (data as unknown as MaterialRow[]).map(toMaterial), total: count ?? 0 };
+}
+
+/** How many materials match, without loading them (e.g. "remove this filter: 12 results"). */
+export async function countMaterials(supabase: Client, filters: MaterialFilters, scope: MaterialScope = { kind: "everyone" }): Promise<number> {
+  const { error, count } = await withColumns((level) => filteredQuery(supabase, filters, scope, level, true));
+  if (error) throw dbError(error);
+  return count ?? 0;
 }
 
 /** Turn setup problems into instructions; pass other errors through with context. */

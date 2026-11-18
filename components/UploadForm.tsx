@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isMaterialType, MATERIAL_TYPES } from "@/lib/constants";
 import { formatBytes, MAX_FILE_BYTES, SUPPORTED_UPLOADS_LABEL, UPLOAD_ACCEPT } from "@/lib/file-types";
 import { roleLabel } from "@/lib/format";
@@ -11,7 +11,8 @@ import { SECTORS, type MaterialType, type Sector, type Visibility } from "@/lib/
 import { addToBatch, BATCH_LIMITS, batchSummary, filesFromDrop, titleFromFileName, type BatchItem, type IncomingFile } from "@/lib/upload-batch";
 import { displayName, useAuth } from "./AuthProvider";
 import { useAccountStatus } from "@/lib/account-status";
-import { courseChoiceLabel } from "@/lib/courses";
+import { courseChoiceLabel, getCourse, getUniversity } from "@/lib/courses";
+import { createClient } from "@/lib/supabase/client";
 import CourseFields, { courseFieldsDefaults, courseFieldsErrors, type CourseFieldsValue } from "./CourseFields";
 import { useUploadManager, type NewUpload } from "./UploadManager";
 import { VISIBILITY_INFO, VisibilityIcon } from "./Visibility";
@@ -38,8 +39,32 @@ export default function UploadForm() {
   const [courseEdited, setCourseEdited] = useState<CourseFieldsValue | null>(null);
   const courseDetails = courseEdited ?? courseFieldsDefaults(auth.status === "signedIn" ? auth.profile : null);
   const [sector, setSector] = useState<Sector>(SECTORS[0]);
+  const params = useSearchParams();
   // No default: the uploader must choose one, unless a link preselects it (/upload?type=Book).
-  const preselected = useSearchParams().get("type");
+  const preselected = params.get("type");
+  // "Upload one" from an empty Browse search: /upload?course=<id> starts on that course.
+  const preselectedCourse = params.get("course");
+  useEffect(() => {
+    if (!preselectedCourse || !/^[0-9a-f-]{36}$/i.test(preselectedCourse)) return;
+    let cancelled = false;
+    const supabase = createClient();
+    (async () => {
+      const course = await getCourse(supabase, preselectedCourse);
+      const university = course ? await getUniversity(supabase, course.universityId) : null;
+      if (cancelled || !course) return;
+      setCourseEdited(
+        (prev) =>
+          prev ?? {
+            ...courseFieldsDefaults(null),
+            university: university ? { id: university.id, name: university.name, nameKo: university.nameKo } : null,
+            course: { kind: "course", course },
+          },
+      );
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectedCourse]);
   const [materialType, setMaterialType] = useState<MaterialType | "">(() => (isMaterialType(preselected) ? preselected : ""));
   const [description, setDescription] = useState("");
   // Sharing is the point of the app, so new materials are public unless the uploader chooses otherwise.

@@ -74,7 +74,7 @@ parallel safe
 set search_path = ''
 as $$
   select nullif(regexp_replace(lower(normalize(coalesce($1, ''), nfc)),
-                '[\s!"$%&''()*,./:;<=>?@\[\]\\^_`{|}~·・‧’‘“”「」『』〈〉《》（）【】、。-]+', '', 'g'), '');
+                '[\s!"$%&''()*,./:;<=>?@\[\]\\^_`{|}~·・‧’‘“”„‟‹›«»「」『』〈〉《》〔〕【】〖〗（）［］｛｝＜＞、。，．：；！？／＼～…‥•′″ㆍ‐‑‒–—―-]+', '', 'g'), '');
 $$;
 
 -- For typo-tolerant (trigram) matching: lower case, punctuation as spaces.
@@ -86,7 +86,7 @@ parallel safe
 set search_path = ''
 as $$
   select nullif(btrim(regexp_replace(lower(normalize(coalesce($1, ''), nfc)),
-                '[\s!"$%&''()*,./:;<=>?@\[\]\\^_`{|}~·・‧’‘“”「」『』〈〉《》（）【】、。-]+', ' ', 'g')), '');
+                '[\s!"$%&''()*,./:;<=>?@\[\]\\^_`{|}~·・‧’‘“”„‟‹›«»「」『』〈〉《》〔〕【】〖〗（）［］｛｝＜＞、。，．：；！？／＼～…‥•′″ㆍ‐‑‒–—―-]+', ' ', 'g')), '');
 $$;
 
 -- A professor's name as shown: spaces tidied and titles dropped

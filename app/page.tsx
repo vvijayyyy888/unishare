@@ -1,5 +1,7 @@
 import Link from "next/link";
-import BrowseMaterials from "@/components/BrowseMaterials";
+import { Suspense } from "react";
+import BrowseView from "@/components/browse/BrowseView";
+import CardSkeletons from "@/components/browse/CardSkeletons";
 
 export default function BrowsePage() {
   return (
@@ -21,8 +23,20 @@ export default function BrowsePage() {
           </a>
         </div>
       </section>
-      {/* Signed-in users don't see their own uploads here; those are under My uploads. */}
-      <BrowseMaterials scope="exceptMine" />
+      {/* The filters are in the URL, read in the browser. Signed-in users start on their
+          university and don't see their own uploads here (those are under My uploads). */}
+      <Suspense fallback={<BrowseFallback />}>
+        <BrowseView scope="exceptMine" />
+      </Suspense>
     </>
+  );
+}
+
+function BrowseFallback() {
+  return (
+    <div className="space-y-8">
+      <div className="h-12 animate-pulse rounded-full bg-subtle" aria-hidden="true" />
+      <CardSkeletons />
+    </div>
   );
 }

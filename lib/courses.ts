@@ -62,11 +62,30 @@ export function courseChoiceLabel(choice: CourseChoice | null): string {
 }
 
 /**
- * Text for comparing names, as the database compares them (text_key): lower
- * case, without spaces or punctuation; "+" and "#" stay. "CS-201" = "cs 201".
+ * Text for comparing names, as the database compares them (text_key, same
+ * characters): lower case, without spaces or punctuation; "+" and "#" stay.
+ * "CS-201" = "cs 201", "Week 4 — Sorting" = "week4sorting".
  */
 export function textKey(value: string): string {
-  return value.normalize("NFC").toLowerCase().replace(/[\s!"$%&'()*,./:;<=>?@[\]\\^_`{|}~·・‧’‘“”「」『』〈〉《》（）【】、。-]+/g, "");
+  return value
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[\s!"$%&'()*,.\/:;<=>?@[\]\\^_`{|}~·・‧’‘“”„‟‹›«»「」『』〈〉《》〔〕【】〖〗（）［］｛｝＜＞、。，．：；！？／＼～…‥•′″ㆍ‐‑‒–—―-]+/g, "");
+}
+
+/**
+ * The words of a search as keys, as the database matches them: "Data-Str 자료"
+ * → ["datastr", "자료"]. One-letter words are dropped when there are longer ones.
+ */
+export function searchWords(value: string): string[] {
+  const words = value
+    .normalize("NFC")
+    .toLowerCase()
+    .split(/[\s!"$%&'()*,.\/:;<=>?@[\]\\^_`{|}~·・‧’‘“”„‟‹›«»「」『』〈〉《》〔〕【】〖〗（）［］｛｝＜＞、。，．：；！？／＼～…‥•′″ㆍ‐‑‒–—―-]+/)
+    .filter(Boolean)
+    .slice(0, 8);
+  const long = words.filter((w) => w.length > 1);
+  return long.length ? long : words;
 }
 
 export const sameText = (a: string, b: string) => textKey(a) === textKey(b);

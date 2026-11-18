@@ -344,6 +344,8 @@ export type Database = {
           academic_year: number | null;
           term: Term | null;
           language: MaterialLanguage | null;
+          /** '|title|course|professor|description|' as keys, for Browse search (add_browse_search.sql, generated). */
+          search_key: string | null;
         };
         Insert: {
           id?: string;
@@ -419,6 +421,22 @@ export type Database = {
         Returns: { id: string; university_id: string; code: string | null; name: string; name_ko: string | null; materials: number }[];
       };
       course_professors: { Args: { p_course: string }; Returns: { name: string; materials: number }[] };
+      browse_suggestions: {
+        Args: { p_query: string; p_university?: string | null; p_type?: string | null; p_except_mine?: boolean; p_limit?: number };
+        Returns: { kind: string; id: string; label: string; detail: string | null; university_id: string | null; materials: number | null }[];
+      };
+      browse_courses: {
+        Args: { p_university?: string | null; p_query?: string; p_except_mine?: boolean; p_limit?: number };
+        Returns: { id: string; university_id: string; university: string; code: string | null; name: string; name_ko: string | null; materials: number }[];
+      };
+      browse_professors: {
+        Args: { p_university?: string | null; p_course?: string | null; p_query?: string; p_except_mine?: boolean; p_limit?: number };
+        Returns: { name: string; materials: number }[];
+      };
+      related_courses: {
+        Args: { p_course: string; p_except_mine?: boolean; p_limit?: number };
+        Returns: { id: string; university_id: string; university: string; label: string; materials: number }[];
+      };
       can_upload: { Args: Record<string, never>; Returns: boolean };
       my_account_status: {
         Args: Record<string, never>;
