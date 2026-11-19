@@ -3,7 +3,7 @@
 // Temporary account and materials, deleted afterwards.
 import { randomUUID } from "node:crypto";
 import { BASE_URL as BASE, loadEnv, reporter } from "../support/env.mjs";
-import { launchBrowser, watchErrors } from "../support/browser.mjs";
+import { launchBrowser, settledTitles, watchErrors } from "../support/browser.mjs";
 import { testData } from "../support/fixtures.mjs";
 
 loadEnv();
@@ -13,9 +13,7 @@ const tag = randomUUID().replace(/[^a-z]/g, "").slice(0, 5) || "tagy";
 const pageErrors = [];
 
 async function titles(page) {
-  await page.waitForFunction(() => !document.querySelector('[role=status][aria-label^="Loading"]') && !document.body.innerText.includes("Updating…"), null, { timeout: 20000 });
-  await page.waitForTimeout(250);
-  return (await page.locator("ul[aria-busy] article h3").allTextContents()).filter((t) => t.includes(tag)).map((t) => t.replace(` ${tag}`, ""));
+  return (await settledTitles(page)).filter((t) => t.includes(tag)).map((t) => t.replace(` ${tag}`, ""));
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -73,9 +71,9 @@ try {
   check("Books search finds it ('algorith')", same(await titles(page), ["Intro to Algorithms"]));
 
   // ---- Browse: Material type, sort, sector ----
-  await page.goto(`${BASE}/?type=Book`);
+  await page.goto(`${BASE}/browse?type=Book`);
   check("Browse with Material type Book lists it", same(await titles(page), ["Intro to Algorithms"]));
-  await page.goto(`${BASE}/?type=Questions`);
+  await page.goto(`${BASE}/browse?type=Questions`);
   t = await titles(page);
   check("Material type from the URL, newest first", same(t, ["New notes", "Old notes"]), JSON.stringify(t));
   check("…and the type select shows it", (await page.getByLabel("Material type", { exact: true }).inputValue()) === "Questions");

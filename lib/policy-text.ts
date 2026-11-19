@@ -1,5 +1,7 @@
-// The community rules and the copyright / takedown policy, as plain data keyed
-// by id so the text can be translated later without touching the pages.
+// The community rules, the copyright / takedown policy, and the privacy policy
+// and terms of service, as plain data keyed by id so the text can be translated
+// later without touching the pages. A paragraph starting with "TODO:" marks a
+// decision the operator still has to make; the page highlights it.
 //
 // DRAFT: written to be reviewed by a lawyer before launch. It is not legal advice.
 
@@ -17,11 +19,17 @@ export interface PolicyPage {
   intro: string;
   sections: PolicySection[];
   updated: string;
+  /** Other policies to point to at the end. */
+  related: { href: string; label: string }[];
 }
 
 export const RULES: PolicyPage = {
   title: "Community rules",
   updated: "2026-11-14",
+  related: [
+    { href: "/copyright", label: "copyright and takedown policy" },
+    { href: "/terms", label: "terms of service" },
+  ],
   intro:
     "UniShare is a place for students and professors to share study materials and learn from them. These rules keep it useful and fair for everyone, and keep the people who upload on the right side of copyright.",
   sections: [
@@ -80,6 +88,10 @@ export const RULES: PolicyPage = {
 
 export const COPYRIGHT: PolicyPage = {
   title: "Copyright and takedown policy",
+  related: [
+    { href: "/rules", label: "community rules" },
+    { href: "/terms", label: "terms of service" },
+  ],
   updated: "2026-11-14",
   intro:
     "UniShare respects the rights of authors and publishers. Students and professors upload materials themselves, and each uploader confirms they have the right to share what they upload. If you believe a material infringes your copyright, this page explains how to have it taken down and what happens next.",
@@ -124,6 +136,189 @@ export const COPYRIGHT: PolicyPage = {
       id: "contact",
       heading: "Contact",
       body: ["For copyright notices and questions about this policy, write to the address shown below."],
+    },
+  ],
+};
+
+export const PRIVACY: PolicyPage = {
+  title: "Privacy policy",
+  updated: "2026-11-19",
+  related: [
+    { href: "/terms", label: "terms of service" },
+    { href: "/rules", label: "community rules" },
+  ],
+  intro:
+    "This page explains what UniShare stores about you, why, who processes it for us, and what you can do about it. It describes how the app works today.",
+  sections: [
+    {
+      id: "who",
+      heading: "Who runs UniShare",
+      body: [
+        "UniShare is run by the operator named in the footer of every page.",
+        "TODO: add the operator's legal name, address and a privacy contact, and say which privacy law applies (for example Korea's Personal Information Protection Act).",
+      ],
+    },
+    {
+      id: "collect",
+      heading: "What we store",
+      body: [
+        "- Your account: your name, email address and password (handled by our sign-in service, which stores only a hash of it). If you sign in with Google, we receive your name and email address from Google.",
+        "- Your profile: your university, your role (student or professor) and the courses you save to My courses.",
+        "- What you upload: the files, the text read from them (including text read from images and scanned PDFs), and the details you add: title, description, course, professor, year, term, language and visibility.",
+        "- What you make in the app: your Library folders and saved materials, and the mind maps you save.",
+        "- Usage records: which AI tool you used and when (for the daily limit), and when you used server conversions and file previews (for their daily limits).",
+        "- Reports and appeals: the reason and details you give. A copyright notice also includes the rights holder's name, contact email and the original work. For reports we store a salted hash of the sender's IP address, never the address itself, to limit abuse.",
+        "- Moderation records: the decisions taken about a material or an account, such as strikes and upload blocks.",
+      ],
+    },
+    {
+      id: "use",
+      heading: "How we use it",
+      body: [
+        "- To run the service: your account, your uploads, the study tools and your Library.",
+        "- To show public materials to other people. Private materials are visible only to you, and to moderators reviewing a report.",
+        "- To apply fair daily limits and keep the service safe: reports, moderation and abuse prevention.",
+        "We don't sell your data, show ads, or use tracking or analytics scripts.",
+      ],
+    },
+    {
+      id: "ai",
+      heading: "AI features",
+      body: [
+        "When you use a study tool (summary, quiz, mind map, core concepts, tutor, or reading text from an image), the material's text or the image, and your question, are sent to an AI provider, which sends back the result.",
+        "Saved results are kept with the material, so other signed-in people who can open the material see them without waiting.",
+        "AI results can contain mistakes. Check them against the original material.",
+        "TODO: the app currently uses Google Gemini. While it uses the free tier of the Gemini API, Google may use what is sent to improve its products. Move to a paid plan before inviting users, or say so here. If you enable another provider (Groq or Anthropic), list it here too.",
+      ],
+    },
+    {
+      id: "processors",
+      heading: "Services that process data for us",
+      body: [
+        "- Supabase: database, sign-in and file storage.",
+        "- Google (Gemini): the AI study tools and reading text from images.",
+        "- CloudConvert: converting files on the server and making PDF previews of PowerPoint and Word files. The file is sent to CloudConvert for the conversion.",
+        "- Google sign-in, if you choose to use it.",
+        "TODO: add the hosting provider, and where each service stores data.",
+      ],
+    },
+    {
+      id: "storage",
+      heading: "Cookies and storage on your device",
+      body: [
+        "We use cookies only to keep you signed in. The app also remembers a few settings in your browser's storage: the theme, whether the sidebar is open, and how the material view is laid out. These stay on your device.",
+      ],
+    },
+    {
+      id: "retention",
+      heading: "How long we keep it",
+      body: [
+        "- Records of AI tool use are deleted after 7 days.",
+        "- Materials stay until you delete them or they're removed for breaking the rules. Deleting a material deletes its files and saved results.",
+        "TODO: decide how long accounts, conversion and preview records, reports and moderation records are kept, and how long backups last.",
+      ],
+    },
+    {
+      id: "rights",
+      heading: "Your choices and rights",
+      body: [
+        "- You can edit your profile, change a material's visibility, or delete your materials at any time.",
+        "- To get a copy of your data, correct it, or delete your account, contact us. Deleting an account isn't available in the app yet.",
+        "TODO: list the rights your privacy law gives, how requests are answered, and how quickly.",
+      ],
+    },
+    {
+      id: "age",
+      heading: "Age",
+      body: ["TODO: set a minimum age for accounts, depending on the law that applies, and say what happens if a younger person signs up."],
+    },
+    {
+      id: "changes",
+      heading: "Changes and contact",
+      body: [
+        "If this policy changes, the date at the top changes too, and important changes are announced in the app.",
+        "Questions or requests: write to the contact address in the footer.",
+      ],
+    },
+  ],
+};
+
+export const TERMS: PolicyPage = {
+  title: "Terms of service",
+  updated: "2026-11-19",
+  related: [
+    { href: "/privacy", label: "privacy policy" },
+    { href: "/rules", label: "community rules" },
+    { href: "/copyright", label: "copyright and takedown policy" },
+  ],
+  intro: "These terms are the agreement between you and the operator of UniShare when you use the service. Please read them together with the community rules.",
+  sections: [
+    {
+      id: "use",
+      heading: "Using UniShare",
+      body: [
+        "You can browse public materials without an account. To upload, save materials or use the study tools you need an account, and you're responsible for what happens under it.",
+        "TODO: set the minimum age and any other eligibility rules.",
+      ],
+    },
+    {
+      id: "content",
+      heading: "Your uploads",
+      body: [
+        "You keep the rights you have in what you upload.",
+        "By uploading, you allow UniShare to store your material, read its text, process it with the AI tools, make previews, and show it to others: to everyone if it's public, only to you if it's private. This permission ends when you delete the material, except for copies kept in backups for a limited time.",
+        "You must have the right to share everything you upload, and you're responsible for it. See the community rules.",
+        "TODO: have a lawyer word this licence, including what happens to AI results made from a material that is later deleted.",
+      ],
+    },
+    {
+      id: "acceptable-use",
+      heading: "Acceptable use",
+      body: [
+        "Follow the community rules. Don't upload works you have no right to share, exam questions meant to stay private, other people's personal data, or harmful content. Don't try to break, overload or get around the service's limits or security.",
+      ],
+    },
+    {
+      id: "moderation",
+      heading: "Reports, strikes and removal",
+      body: [
+        `Anyone can report a material. A material reported by ${AUTO_HIDE_REPORTS} different people, or with a copyright notice, is hidden until a moderator reviews it. Moderators can dismiss a report, keep a material hidden, remove it or restore it.`,
+        `Removing a material for breaking the rules can give its uploader a strike. At ${STRIKES_FOR_REVIEW} strikes the account is reviewed, and uploads can be blocked. Serious violations can lead to an immediate block.`,
+        "You can appeal a decision from My uploads. Rights holders: see the copyright and takedown policy.",
+      ],
+    },
+    {
+      id: "ai",
+      heading: "AI results",
+      body: [
+        "Summaries, quizzes, mind maps, core concepts and tutor answers are written by an AI model and can contain mistakes. Check them against the original material before relying on them. Results are saved with the material and shown to others who can open it.",
+        "The study tools have a daily limit, which can change.",
+      ],
+    },
+    {
+      id: "price",
+      heading: "Price",
+      body: [
+        "UniShare is free. A Pro plan is planned. Joining the early-access list doesn't commit you to anything, and nothing is charged. If paid plans arrive, their terms will be shown before anyone pays.",
+      ],
+    },
+    {
+      id: "changes",
+      heading: "Changes to the service",
+      body: [
+        "UniShare is provided as it is. Features, limits and these terms can change; important changes are announced in the app.",
+        "TODO: add the disclaimers and limits of liability that apply under your law, and the notice period for changes to these terms.",
+      ],
+    },
+    {
+      id: "ending",
+      heading: "Ending your use",
+      body: ["You can stop using UniShare at any time; to delete your account, contact us. We can suspend or close accounts that break these terms or the community rules."],
+    },
+    {
+      id: "law",
+      heading: "Law and disputes",
+      body: ["TODO: name the governing law and the courts or process for disputes."],
     },
   ],
 };

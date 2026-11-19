@@ -1,0 +1,601 @@
+/* Landing page (/). Plain classes with an lp- prefix: this project's Tailwind
+   loader treats every .css file as global CSS, so CSS modules aren't used.
+
+   Resting state first: it's what people who prefer reduced motion see, and what
+   shows before any animation starts. Motion is added only under
+   prefers-reduced-motion: no-preference, animates only transform and opacity,
+   and pauses when its block is off-screen or the tab is hidden ([data-paused],
+   set by LandingMotion.tsx). */
+
+:root {
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-motion-root][data-paused],
+[data-motion-root][data-paused] * {
+  animation-play-state: paused !important;
+}
+
+/* Sections below the hero: the browser skips their layout and painting until they
+   come near the screen, a large part of the work before the page can respond.
+   Until a section has been drawn, its height is an estimate (--lp-h on phones,
+   --lp-h-md from 768px wide, --lp-h-lg from 1024px; see section-size.ts); after that
+   the browser remembers the real one. In-page links draw every section first
+   (html[data-lp-all], see landing-script.ts), so their jumps land exactly. */
+.lp-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--lp-h, 1000px);
+}
+@media (min-width: 768px) {
+  .lp-section {
+    contain-intrinsic-size: auto var(--lp-h-md, 900px);
+  }
+}
+@media (min-width: 1024px) {
+  .lp-section {
+    contain-intrinsic-size: auto var(--lp-h-lg, 900px);
+  }
+}
+html[data-lp-all] .lp-section {
+  content-visibility: visible;
+}
+
+/* ---- Hero ---- */
+
+.lp-hero-word {
+  display: inline-block;
+}
+
+/* A dot grid behind the hero only, fading out towards the edges. */
+.lp-hero-backdrop {
+  position: absolute;
+  inset: -24px;
+  pointer-events: none;
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+}
+
+.lp-hero-mockup {
+  position: relative;
+}
+
+/* The tool panels share one spot; at rest the finished summary shows. */
+.lp-hero-panel {
+  opacity: 0;
+}
+.lp-hero-summary {
+  opacity: 1;
+}
+.lp-hero-cursor,
+.lp-hero-ripple {
+  opacity: 0;
+  pointer-events: none;
+}
+.lp-hero-answer::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid var(--foreground);
+  opacity: 0;
+}
+/* The "typing" reveal: a cover over each summary line that shrinks away. */
+.lp-hero-type::after {
+  content: "";
+  position: absolute;
+  inset: -1px -2px;
+  background: var(--background);
+  transform-origin: right;
+  transform: scaleX(0);
+}
+/* The mind map: a 220 × 130 drawing scaled to fit its panel. --mu is one unit of it. */
+.lp-hero-map {
+  container-type: size;
+}
+.lp-map {
+  --mu: min(100cqw / 220, 100cqh / 130);
+  position: relative;
+  width: calc(var(--mu) * 220);
+  height: calc(var(--mu) * 130);
+}
+.lp-map-arm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--mu) * var(--len));
+  height: calc(var(--mu) * 1.2);
+  margin-top: calc(var(--mu) * -0.6);
+  transform-origin: 0 50%;
+  transform: rotate(var(--a));
+}
+.lp-hero-branch {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: 0 50%;
+}
+.lp-map-node,
+.lp-map-center {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  line-height: 1;
+  white-space: nowrap;
+  transform-origin: center;
+}
+.lp-map-node {
+  width: calc(var(--mu) * 60);
+  height: calc(var(--mu) * 18);
+  margin: calc(var(--mu) * -9) 0 0 calc(var(--mu) * -30);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: calc(var(--mu) * 8);
+}
+.lp-map-center {
+  width: calc(var(--mu) * 96);
+  height: calc(var(--mu) * 24);
+  margin: calc(var(--mu) * -12) 0 0 calc(var(--mu) * -48);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: calc(var(--mu) * 8.5);
+  font-weight: 600;
+}
+
+/* ---- How it works: the lines between the steps ---- */
+
+.lp-how-connector {
+  position: absolute;
+  left: 23px;
+  top: 58px;
+  bottom: -38px;
+  width: 2px;
+  background: var(--border);
+  transform-origin: top;
+}
+@media (min-width: 768px) {
+  .lp-how-connector {
+    top: 23px;
+    bottom: auto;
+    left: 62px;
+    right: calc(-2rem + 14px);
+    width: auto;
+    height: 2px;
+    transform-origin: left;
+  }
+}
+
+/* ---- Shared library: the sample cards in a fan ---- */
+
+.lp-fan {
+  display: grid;
+  gap: 12px;
+  max-width: 24rem;
+  margin-inline: auto;
+}
+@media (min-width: 960px) {
+  .lp-fan {
+    position: relative;
+    display: block;
+    max-width: none;
+    height: 15.5rem;
+  }
+  .lp-fan-card {
+    position: absolute;
+    left: 50%;
+    top: 0.5rem;
+    width: 14.5rem;
+    margin-left: -7.25rem;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+}
+
+/* ---- Cards that react to the pointer (only with a mouse or trackpad; see LandingMotion.tsx) ---- */
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--foreground) 8%, transparent), transparent 70%);
+  transform: translate(var(--px, 0px), var(--py, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.spotlight-inverse::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--on-primary) 16%, transparent), transparent 70%);
+}
+.spotlight-card[data-pointer]::before {
+  opacity: 1;
+}
+
+/* ========================================================================== */
+/* Motion: only for people who haven't asked for reduced motion.              */
+/* ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Headline words rise in one after another, then the rest of the hero. */
+  /* Starts at 1% opacity, not 0, so the headline counts as painted from the first frame. */
+  .lp-hero-word {
+    animation: lp-word 0.75s var(--lp-ease) both;
+    animation-delay: calc(var(--i) * 70ms + 60ms);
+  }
+  .lp-hero-lead {
+    animation: lp-rise 0.8s var(--lp-ease) 0.55s both;
+  }
+  .lp-hero-mockup {
+    animation: lp-rise 0.9s var(--lp-ease) 0.35s both;
+  }
+  /* The dot grid drifts slowly (one cell, then repeats). */
+  .lp-hero-backdrop {
+    animation: lp-drift 22s linear infinite;
+  }
+
+  /* The mockup loop, 12 s: summary types in, a quiz answer is picked, a mind map draws. */
+  .lp-hero-mockup {
+    --hero-dur: 12s;
+  }
+  .lp-hero-tab-pill {
+    animation: lp-tab-pill var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-summary {
+    animation: lp-panel-1 var(--hero-dur) linear infinite;
+  }
+  .lp-hero-quiz {
+    animation: lp-panel-2 var(--hero-dur) linear infinite;
+  }
+  .lp-hero-map {
+    animation: lp-panel-3 var(--hero-dur) linear infinite;
+  }
+  .lp-hero-type::after {
+    animation: lp-type var(--hero-dur) linear infinite;
+    animation-delay: calc(var(--line) * 0.85s);
+  }
+  .lp-hero-cursor {
+    animation: lp-cursor-x var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-cursor-y {
+    animation: lp-cursor-y var(--hero-dur) var(--lp-ease-in-out) infinite;
+  }
+  .lp-hero-ripple {
+    animation: lp-ripple var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-answer::before {
+    animation: lp-answer var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-check {
+    animation: lp-check var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-center {
+    animation: lp-map-center var(--hero-dur) var(--lp-ease) infinite;
+  }
+  .lp-hero-branch {
+    animation: lp-map-branch var(--hero-dur) var(--lp-ease) infinite;
+    animation-delay: calc(var(--b) * 0.22s);
+  }
+  .lp-hero-node {
+    animation: lp-map-node var(--hero-dur) var(--lp-ease) infinite;
+    animation-delay: calc(var(--b) * 0.22s);
+  }
+
+  /* Scroll reveal: html[data-reveal] is set before first paint (only when this will work);
+     LandingMotion marks each block [data-revealed] once it's in view. Uses the translate
+     property, so it never fights the tilt (transform) on the same cards. */
+  html[data-reveal] [data-reveal],
+  html[data-reveal] [data-reveal-group] > * {
+    --lp-delay: calc(var(--i, 0) * 60ms);
+    transition:
+      opacity 0.7s var(--lp-ease) var(--lp-delay),
+      translate 0.7s var(--lp-ease) var(--lp-delay),
+      transform 0.45s var(--lp-ease);
+  }
+  html[data-reveal] [data-reveal-group] > [data-pointer] {
+    transition:
+      opacity 0.7s var(--lp-ease) var(--lp-delay),
+      translate 0.7s var(--lp-ease) var(--lp-delay),
+      transform 0.12s linear;
+  }
+  html[data-reveal] [data-reveal]:not([data-revealed]),
+  html[data-reveal] [data-reveal-group]:not([data-revealed]) > * {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  /* The lines between the steps draw in, one after the other. */
+  html[data-reveal] .lp-how-connector {
+    transform: scaleY(0);
+    transition: transform 0.9s var(--lp-ease);
+    transition-delay: calc(var(--i) * 350ms + 250ms);
+  }
+  html[data-reveal] [data-revealed] .lp-how-connector {
+    transform: scaleY(1);
+  }
+  @media (min-width: 768px) {
+    html[data-reveal] .lp-how-connector {
+      transform: scaleX(0);
+    }
+    html[data-reveal] [data-revealed] .lp-how-connector {
+      transform: scaleX(1);
+    }
+  }
+
+  /* The sample cards fan out from a stack, then float gently. */
+  @media (min-width: 960px) {
+    html[data-reveal] .lp-fan:not([data-revealed]) {
+      opacity: 1;
+      translate: none;
+    }
+    html[data-reveal] .lp-fan-card {
+      transition: transform 0.9s var(--lp-ease);
+      transition-delay: calc(var(--i) * 60ms);
+    }
+    html[data-reveal] .lp-fan:not([data-revealed]) .lp-fan-card {
+      transform: translate(0, 1.5rem) rotate(0deg);
+    }
+  }
+  .lp-fan-inner {
+    animation: lp-float 6s var(--lp-ease-in-out) infinite alternate;
+    animation-delay: calc(var(--i) * -1.3s);
+  }
+
+  /* Pointer effects: a little tilt and lift, and buttons that lean towards the pointer. */
+  [data-tilt] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  }
+  html:not([data-reveal]) [data-tilt] {
+    transition: transform 0.45s var(--lp-ease);
+  }
+  [data-magnetic] {
+    transform: translate(var(--mx, 0px), var(--my, 0px));
+    transition:
+      transform 0.3s var(--lp-ease),
+      background-color 0.15s ease,
+      opacity 0.15s ease;
+  }
+  [data-magnetic]:active {
+    transform: translate(var(--mx, 0px), var(--my, 0px)) scale(0.96);
+  }
+}
+
+/* Pressed state for buttons, kept without motion too (no movement, just a darker tone). */
+@media (prefers-reduced-motion: reduce) {
+  [data-magnetic]:active {
+    opacity: 0.85;
+  }
+}
+
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+@keyframes lp-word {
+  from {
+    opacity: 0.01;
+    transform: translateY(0.4em);
+  }
+}
+@keyframes lp-drift {
+  to {
+    transform: translate(24px, 24px);
+  }
+}
+@keyframes lp-float {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}
+
+/* Mockup loop (percentages of 12 s): summary 0-31%, quiz 33-64%, mind map 66-97%. */
+@keyframes lp-tab-pill {
+  0%,
+  31% {
+    transform: translateX(0);
+  }
+  34%,
+  64% {
+    transform: translateX(calc(100% + 0.25rem));
+  }
+  67%,
+  97% {
+    transform: translateX(calc(200% + 0.5rem));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes lp-panel-1 {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  30% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lp-panel-2 {
+  0%,
+  31% {
+    opacity: 0;
+  }
+  34%,
+  63% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lp-panel-3 {
+  0%,
+  64% {
+    opacity: 0;
+  }
+  67%,
+  96% {
+    opacity: 1;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lp-type {
+  0%,
+  4% {
+    transform: scaleX(1);
+  }
+  11%,
+  31% {
+    transform: scaleX(0);
+  }
+  32%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+/* The pointer comes in from the lower right in a curve (x and y eased differently), clicks, leaves. */
+@keyframes lp-cursor-x {
+  0%,
+  36% {
+    opacity: 0;
+    transform: translateX(70px);
+  }
+  38% {
+    opacity: 1;
+    transform: translateX(70px);
+  }
+  44%,
+  58% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+@keyframes lp-cursor-y {
+  0%,
+  38% {
+    transform: translateY(46px) scale(1);
+  }
+  44% {
+    transform: translateY(0) scale(1);
+  }
+  46% {
+    transform: translateY(0) scale(0.82);
+  }
+  48%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes lp-ripple {
+  0%,
+  45% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  46% {
+    opacity: 0.6;
+    transform: scale(0.4);
+  }
+  52%,
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@keyframes lp-answer {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  48%,
+  63% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lp-check {
+  0%,
+  47% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50%,
+  63% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  66%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes lp-map-center {
+  0%,
+  66% {
+    transform: scale(0);
+  }
+  70%,
+  97% {
+    transform: scale(1);
+  }
+  99%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes lp-map-branch {
+  0%,
+  68% {
+    transform: scaleX(0);
+  }
+  74%,
+  96% {
+    transform: scaleX(1);
+  }
+  99%,
+  100% {
+    transform: scaleX(0);
+  }
+}
+@keyframes lp-map-node {
+  0%,
+  71% {
+    transform: scale(0);
+  }
+  75%,
+  96% {
+    transform: scale(1);
+  }
+  99%,
+  100% {
+    transform: scale(0);
+  }
+}

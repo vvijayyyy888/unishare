@@ -30,6 +30,7 @@ export const MIGRATIONS = [
   "migrations/add_browse_search.sql",
   "migrations/harden_mind_maps.sql",
   "migrations/fix_text_key_spaces.sql",
+  "migrations/add_plan_interest.sql",
 ];
 
 // What Supabase provides before any of UniShare's SQL runs.

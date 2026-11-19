@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import BrowseView from "@/components/browse/BrowseView";
 import CardSkeletons from "@/components/browse/CardSkeletons";
+
+// Search results change with every filter: keep them out of search engines (links are still followed).
+export const metadata: Metadata = {
+  title: "Browse materials · UniShare",
+  robots: { index: false, follow: true },
+};
 
 export default function BrowsePage() {
   return (

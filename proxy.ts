@@ -1,9 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { BROWSE_PARAMS } from "@/lib/browse-filters";
+import { afterLoginFor } from "@/lib/plans";
 import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env";
 
 // Pages that need a signed-in user, and auth pages signed-in users should skip.
-const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library"];
+const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library", "/early-access"];
 const AUTH_ONLY = ["/login", "/signup"];
 /** Admin-only pages: outsiders get a 404, never a login prompt (the pages' existence isn't revealed). */
 const ADMIN = ["/admin"];
@@ -16,6 +18,13 @@ const matches = (pathname: string, paths: string[]) =>
 
 /** Refreshes the Supabase session on every request and guards protected pages. */
 export async function proxy(request: NextRequest) {
+  // Browse moved from / to /browse. Old links with its filters (/?q=…&uni=…) move there
+  // for good, with the same query string. Other queries (such as utm_ tags) stay on /.
+  const old = request.nextUrl;
+  if (old.pathname === "/" && BROWSE_PARAMS.some((key) => old.searchParams.has(key))) {
+    return NextResponse.redirect(new URL(`/browse${old.search}`, request.url), 308);
+  }
+
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
 
@@ -47,6 +56,9 @@ export async function proxy(request: NextRequest) {
     return target;
   };
 
+  // The landing page is for visitors; signed-in users go straight to Browse. Decided here so
+  // the landing page itself stays static.
+  if (signedIn && pathname === "/") return redirectTo("/browse");
   if (!signedIn && matches(pathname, PROTECTED)) {
     return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
   }
@@ -62,7 +74,8 @@ export async function proxy(request: NextRequest) {
   }
   if (signedIn && matches(pathname, AUTH_ONLY)) {
     const next = request.nextUrl.searchParams.get("next");
-    return redirectTo(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+    // Already signed in: the page they were heading to, or early access when they came from the Pro button.
+    return redirectTo(next && next.startsWith("/") && !next.startsWith("//") ? next : afterLoginFor(request.nextUrl.searchParams.get("plan")));
   }
   // Material pages: someone who can't see the material (deleted, someone else's private one,
   // hidden or removed by moderation, or a wrong link) gets a real 404 with the "no longer

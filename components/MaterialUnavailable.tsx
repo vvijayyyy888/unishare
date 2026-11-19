@@ -21,7 +21,7 @@ export default function MaterialUnavailable() {
         account that uploaded it.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Link href="/" className="btn-primary">
+        <Link href="/browse" className="btn-primary">
           Back to Browse
         </Link>
         <Link href="/login" className="btn-secondary">

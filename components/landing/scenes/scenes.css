@@ -1,0 +1,415 @@
+/* Feature tour scenes. Loaded with the tour's own chunk, only when the section
+   comes near. Every size is in em of the canvas, and the canvas font size follows
+   the stage width (container query units), so a scene looks the same at any
+   width. Only transform and opacity animate. Timing comes from timeline.ts: each
+   element gets its keyframes, start and length inline; these are the shared
+   pieces. */
+
+.sc-stage {
+  --sc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sc-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  container-type: inline-size;
+}
+
+.sc-canvas {
+  /* The canvas unit: 1/46.5 of the stage's width. Font sizes and positions build on it. */
+  --u: calc(100cqw / 46.5);
+  position: relative;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  font-size: var(--u);
+  line-height: 1.35;
+  display: grid;
+  grid-template-columns: 7.4em 1fr;
+  grid-template-rows: 3.2em 1fr;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ---- App chrome: sidebar stub, top bar, content ---- */
+
+.sc-side {
+  grid-row: 1 / span 2;
+  border-right: 1px solid var(--border);
+  padding: 0.9em 0.7em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+.sc-logo {
+  font-weight: 700;
+  font-size: 1.05em;
+  letter-spacing: -0.02em;
+  padding: 0 0.35em 0.75em;
+}
+.sc-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.35em 0.5em;
+  border-radius: 999px;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.sc-nav[data-active] {
+  background: var(--subtle);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.sc-nav svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+}
+.sc-top {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0 1.2em;
+  border-bottom: 1px solid var(--border);
+}
+.sc-main {
+  position: relative;
+  padding: 1.15em 1.3em;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* ---- Pieces ---- */
+
+.sc-h {
+  font-weight: 650;
+  font-size: 1.15em;
+  letter-spacing: -0.01em;
+}
+.sc-sm {
+  font-size: 0.82em;
+}
+.sc-xs {
+  font-size: 0.7em;
+}
+.sc-muted {
+  color: var(--muted);
+}
+.sc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3em 0.75em;
+  font-size: 0.78em;
+  background: var(--card);
+  white-space: nowrap;
+}
+.sc-pill[data-on] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.sc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  border-radius: 999px;
+  padding: 0.45em 1em;
+  font-size: 0.8em;
+  font-weight: 600;
+  background: var(--primary);
+  color: var(--on-primary);
+  white-space: nowrap;
+}
+.sc-btn-2 {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+.sc-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 0.9em;
+  background: var(--card);
+}
+.sc-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  padding: 0.45em 0.9em;
+  font-size: 0.82em;
+  background: var(--field);
+  min-width: 0;
+}
+.sc-bar {
+  display: block;
+  height: 0.5em;
+  border-radius: 999px;
+  background: var(--subtle);
+}
+.sc-track {
+  position: relative;
+  height: 0.4em;
+  border-radius: 999px;
+  background: var(--subtle);
+  overflow: hidden;
+}
+.sc-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--foreground);
+  transform-origin: left;
+}
+.sc-icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex-shrink: 0;
+}
+.sc-check {
+  display: grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  flex-shrink: 0;
+}
+.sc-check svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+/* A layer revealing text left to right ("typing"): it covers the text, then shrinks away. */
+.sc-cover {
+  position: absolute;
+  inset: -0.1em -0.2em;
+  background: var(--sc-cover, var(--card));
+  transform-origin: right;
+}
+/* A soft ring around whatever the pointer clicks. */
+.sc-ring {
+  position: absolute;
+  inset: -0.25em;
+  border-radius: inherit;
+  border: 0.14em solid var(--foreground);
+  pointer-events: none;
+}
+.sc-grow-from-left {
+  transform-origin: left;
+}
+.sc-grow-from-top {
+  transform-origin: top;
+}
+
+/* Step label (bottom left of the content) and the sample notice (bottom right), on every scene. */
+.sc-steps {
+  position: absolute;
+  bottom: 0.75em;
+  left: 8.2em;
+  z-index: 30;
+  display: grid;
+}
+.sc-steps > span {
+  grid-area: 1 / 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  border-radius: 999px;
+  padding: 0.28em 0.75em 0.28em 0.32em;
+  font-size: 0.74em;
+  font-weight: 600;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--frame-shadow);
+}
+.sc-steps b {
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  border-radius: 50%;
+  background: var(--on-primary);
+  color: var(--primary);
+  font-size: 0.9em;
+}
+.sc-sample {
+  position: absolute;
+  right: 0.85em;
+  bottom: 0.7em;
+  z-index: 30;
+  border: 1px dashed var(--field-border);
+  border-radius: 999px;
+  padding: 0.15em 0.55em;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--background);
+}
+
+/* ---- The pointer: x and y move on separate layers with different easing, so paths curve ---- */
+
+.sc-pointer-x,
+.sc-pointer-y {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.sc-cursor {
+  position: absolute;
+  left: -0.15em;
+  top: -0.1em;
+  width: 1.55em;
+  height: 1.9em;
+  transform-origin: 0.2em 0.2em;
+}
+.sc-ripple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.6em;
+  height: 2.6em;
+  margin: -1.3em 0 0 -1.3em;
+  border-radius: 50%;
+  border: 0.15em solid var(--foreground);
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* ---- Captions under the stage, one per step, cross-fading ---- */
+
+.sc-captions {
+  display: grid;
+}
+.sc-captions > p {
+  grid-area: 1 / 1;
+}
+
+/* ---- Keyframes (timing is set inline by timeline.ts) ---- */
+
+@keyframes sc-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sc-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sc-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.8em);
+  }
+}
+@keyframes sc-down {
+  from {
+    opacity: 0;
+    transform: translateY(-1em);
+  }
+}
+@keyframes sc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+@keyframes sc-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes sc-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes sc-uncover {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes sc-press {
+  50% {
+    transform: scale(0.93);
+  }
+}
+@keyframes sc-ripple {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  8% {
+    opacity: 0.55;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+/* A dragged item follows the pointer from where it was picked up (--fx, --fy) to where it's dropped. */
+@keyframes sc-drag {
+  from {
+    transform: translate(var(--fx, 0), var(--fy, 0));
+  }
+}
+/* An arm of the mind map swings around the centre (and its label turns back, staying upright). */
+@keyframes sc-swing {
+  from {
+    transform: rotate(var(--a0));
+  }
+  to {
+    transform: rotate(var(--a1));
+  }
+}
+@keyframes sc-swing-back {
+  from {
+    transform: rotate(calc(var(--a0) * -1));
+  }
+  to {
+    transform: rotate(calc(var(--a1) * -1));
+  }
+}
+@keyframes sc-shift {
+  from {
+    transform: translateY(var(--from-y, 0));
+  }
+}
+@keyframes sc-move {
+  to {
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+}
+/* Carried into a folder: it stays visible until it's almost there. */
+@keyframes sc-move-out {
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.4);
+  }
+}
+@keyframes sc-bounce {
+  40% {
+    transform: scale(1.08);
+  }
+}
+@keyframes sc-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-0.25em);
+  }
+}

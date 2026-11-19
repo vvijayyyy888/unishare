@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BROWSE_PARAMS,
   activeFilterKeys,
   browseQueryString,
   defaultFilters,
@@ -97,4 +98,12 @@ test("the database query gets every filter", () => {
     [m.universityId, m.professor, m.term, m.year, m.language, m.sector, m.materialType, m.date],
     [MINE, "Lee", "spring", 2025, "ko", "all", "all", "any"],
   );
+});
+
+test("BROWSE_PARAMS names every parameter Browse reads (proxy.ts moves old /?… links to /browse with them)", () => {
+  const read = new Set<string>();
+  const params = { get: (key: string) => (read.add(key), null) } as unknown as URLSearchParams;
+  readBrowseFilters(params, signedIn);
+  assert.ok(read.size >= 10, `only ${read.size} parameters read`);
+  for (const key of read) assert.ok((BROWSE_PARAMS as readonly string[]).includes(key), `"${key}" is missing from BROWSE_PARAMS`);
 });

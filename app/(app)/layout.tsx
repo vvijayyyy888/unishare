@@ -1,0 +1,43 @@
+import Link from "next/link";
+import AuthProvider from "@/components/AuthProvider";
+import Sidebar from "@/components/Sidebar";
+import SidebarToggle from "@/components/SidebarToggle";
+import TopBar from "@/components/TopBar";
+import UploadManagerProvider from "@/components/UploadManager";
+
+const FOOTER_LINKS = [
+  { href: "/rules", label: "Community rules" },
+  { href: "/copyright", label: "Copyright & takedowns" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+  { href: "/licenses", label: "Licenses" },
+];
+
+/** The app: sidebar, top bar, the upload panel, and a small footer with the legal pages. */
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <UploadManagerProvider>
+        <SidebarToggle />
+        <div className="flex min-h-screen">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopBar />
+            {/* Pages that need the full width (the two-pane material view) mark themselves with data-wide. */}
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12 has-[[data-wide]]:max-w-[110rem] has-[[data-wide]]:py-6 sm:has-[[data-wide]]:py-8">
+              {children}
+            </main>
+            <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-6 text-xs text-muted sm:px-8">
+              <span>UniShare</span>
+              {FOOTER_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} className="hover:text-foreground hover:underline">
+                  {l.label}
+                </Link>
+              ))}
+            </footer>
+          </div>
+        </div>
+      </UploadManagerProvider>
+    </AuthProvider>
+  );
+}

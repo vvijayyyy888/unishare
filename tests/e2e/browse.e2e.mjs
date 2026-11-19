@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { BASE_URL as BASE, anonClient, loadEnv, reporter } from "../support/env.mjs";
-import { launchBrowser, SHOTS, watchErrors } from "../support/browser.mjs";
+import { launchBrowser, settledTitles, SHOTS, watchErrors } from "../support/browser.mjs";
 import { testData } from "../support/fixtures.mjs";
 
 loadEnv();
@@ -34,14 +34,7 @@ async function makeMaterial(uploader, f) {
 
 /** Waits until the list has settled, then the titles of this test's materials in it. */
 async function titles(page) {
-  await page.waitForFunction(
-    () => !document.querySelector('[role=status][aria-label^="Loading"]') && !document.body.innerText.includes("Updating…"),
-    null,
-    { timeout: 20000 },
-  );
-  await page.waitForTimeout(250);
-  const all = await page.locator("ul[aria-busy] article h3").allTextContents();
-  return all.filter((t) => t.includes(tag)).map((t) => t.replace(` ${tag}`, "")).sort();
+  return (await settledTitles(page)).filter((t) => t.includes(tag)).map((t) => t.replace(` ${tag}`, "")).sort();
 }
 const param = (page, key) => new URL(page.url()).searchParams.get(key);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -84,13 +77,13 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
   const page = await ctx.newPage();
   watchErrors(page, "desktop", pageErrors);
-  await page.goto(`${BASE}/login?next=/`);
+  await page.goto(`${BASE}/login`);
   await page.fill("#login-email", V.email);
   await page.fill("#login-password", V.password);
   await page.click("form button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30000 });
+  await page.waitForURL(`${BASE}/browse`, { timeout: 30000 });
   let t = await titles(page);
-  check("signed in: clean URL, own university by default", page.url() === `${BASE}/` && (await page.isVisible("button[aria-label='Remove filter: Kyungsung University']")), page.url());
+  check("signed in: clean URL, own university by default", page.url() === `${BASE}/browse` && (await page.isVisible("button[aria-label='Remove filter: Kyungsung University']")), page.url());
   check("signed in: Kyungsung materials only; not your own, private or other universities'", same(t, ["Midterm review", "Process scheduling 정리", "Stacks and queues"]), JSON.stringify(t));
   check("'My courses' chip for the saved course", await page.isVisible(`[aria-label='My courses'] button:has-text('BT${tag}1')`));
   await shot(page, "1-default");
@@ -160,7 +153,7 @@ try {
   await page.getByLabel("Year", { exact: true }).selectOption("2024");
   await page.waitForSelector("text=The same course at other universities", { timeout: 15000 });
   check("empty course: the same course at Pusan National is offered", await page.isVisible("text=Pusan National University"));
-  await page.goto(`${BASE}/?uni=all&q=datastrctures`);
+  await page.goto(`${BASE}/browse?uni=all&q=datastrctures`);
   await page.waitForSelector("text=Did you mean", { timeout: 15000 });
   check("typo 'datastrctures': 'Did you mean' suggests Data Structures", await page.isVisible("text=Data Structures"));
 
@@ -173,7 +166,7 @@ try {
   // Same filters; logged out, the viewer's own upload (hidden from them) is listed too.
   check("a shared link (logged out) shows the same filters and results", same(t, ["Midterm review", "My own notes"]), JSON.stringify(t));
   await shot(p2, "4-shared-dark");
-  await p2.goto(`${BASE}/`);
+  await p2.goto(`${BASE}/browse`);
   t = await titles(p2);
   check(
     "logged out: no default university (every university)",
@@ -183,13 +176,13 @@ try {
   check("logged out: private materials are never listed", !t.includes("Private notes"));
 
   // ---- My courses chip ----
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/browse`);
   await page.click(`[aria-label='My courses'] button:has-text('BT${tag}1')`);
   await urlHas(page, "course", ds);
   check("the 'My courses' chip applies the course", same(await titles(page), ["Midterm review", "Stacks and queues"]));
 
   // ---- Clearing the default university ----
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/browse`);
   await page.click("button[aria-label='Remove filter: Kyungsung University']");
   await urlHas(page, "uni", "all");
   t = await titles(page);
@@ -200,7 +193,7 @@ try {
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark", storageState: await ctx.storageState(), isMobile: true, hasTouch: true });
   const p3 = await phone.newPage();
   watchErrors(p3, "phone", pageErrors);
-  await p3.goto(`${BASE}/`);
+  await p3.goto(`${BASE}/browse`);
   await titles(p3);
   const filtersButton = p3.locator("button[aria-label^='Filters']");
   check("phone: the Filters button shows 1 active (the university)", (await filtersButton.getAttribute("aria-label")) === "Filters, 1 active", await filtersButton.getAttribute("aria-label"));
@@ -213,7 +206,7 @@ try {
   await urlHas(p3, "term", "fall");
   check("phone sheet: Apply sets the filters", same(await titles(p3), ["Stacks and queues"]));
   // A long list (every university), scrolled to the end: the search box stays at the top.
-  await p3.goto(`${BASE}/?uni=all`);
+  await p3.goto(`${BASE}/browse?uni=all`);
   await titles(p3);
   await p3.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await p3.waitForTimeout(400);

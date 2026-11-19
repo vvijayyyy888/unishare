@@ -13,7 +13,8 @@ or Google Chrome.
 2. Create `.env.local` with the [environment variables](#environment-variables) below.
 3. Set up the database: in Supabase → SQL Editor, run `supabase/schema.sql`, then
    each file in `supabase/migrations/` [in order](#database-migrations).
-4. `npm run dev`, then open http://localhost:3000.
+4. `npm run dev`, then open http://localhost:3000: the landing page. The app
+   starts at http://localhost:3000/browse (signed-in visitors to `/` go there).
 
 ## Environment variables
 
@@ -28,11 +29,18 @@ Put these in `.env.local` (never commit it). Only `NEXT_PUBLIC_` values reach th
 | `AI_PROVIDER` | Optional: `gemini`, `groq` or `anthropic` for every tool |
 | `CLOUDCONVERT_API_KEY` | PDF previews of Office files and file conversions |
 | `REPORT_IP_SALT` | Hashing the IP address of people who report a material |
-| `NEXT_PUBLIC_COPYRIGHT_EMAIL` | The contact shown on the copyright page |
+| `NEXT_PUBLIC_SITE_URL` | Production: the public address (e.g. `https://unishare.example`), for canonical URLs, the sitemap, robots.txt and share images. Defaults to `http://localhost:3000` |
+| `NEXT_PUBLIC_OPERATOR_NAME` | Who runs UniShare: the footer's copyright line and the legal pages |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | General contact (questions, feedback, privacy requests): footer and legal pages |
+| `NEXT_PUBLIC_COPYRIGHT_EMAIL` | Copyright notices: the copyright page and the footer |
 | `PREVIEW_BACKFILL_SECRET` | Optional: turns on `/api/previews/backfill` |
 
 Daily limits (AI calls, uploads, previews) live in the database, in the
 `app_settings` table, not in environment variables.
+
+`NEXT_PUBLIC_` values are read at build time: rebuild after changing them. When
+the operator name or an email is missing, the pages show a visible "TODO" in its
+place rather than a blank.
 
 ## Database migrations
 
@@ -58,6 +66,7 @@ safe to run again.
 17. `add_browse_search.sql`
 18. `harden_mind_maps.sql`
 19. `fix_text_key_spaces.sql`
+20. `add_plan_interest.sql` (the Pro early-access list; until it's run, "Get early access" shows a friendly message instead)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.
@@ -68,7 +77,7 @@ Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 | --- | --- | --- |
 | `npm test` | Unit tests, plus every migration applied in order to an in-memory Postgres ([PGlite](https://pglite.dev)), with row-level security, search keys and `supabase/tests/*.sql` checked there | Nothing (runs in CI) |
 | `npm run test:db` | The same SQL checks, then the database rules on your Supabase project, through its API with signed-in test accounts | The three Supabase variables |
-| `npm run test:e2e` | Browser and HTTP checks against the running app: uploads, Browse, Books, 404s, security headers, moderation, the AI routes | The app running (`npm run dev`), the three Supabase variables, Edge or Chrome |
+| `npm run test:e2e` | Browser and HTTP checks against the running app: the landing and legal pages (routes, redirects, the feature tour, in-page links, early access), uploads, Browse, Books, 404s, security headers, moderation, the AI routes | The app running (`npm run dev`), the three Supabase variables, Edge or Chrome |
 
 `test:db` and `test:e2e` read the Supabase variables from the environment or
 `.env.local`. They create temporary `unishare-test-…@example.com` accounts
@@ -119,10 +128,27 @@ Scripts are allowed with `'unsafe-inline'` because the pages are prerendered, an
 prerendered HTML can't carry a per-request nonce. A nonce-based policy would make
 every page render on each request.
 
+## Landing page
+
+- The text of the landing page, its feature tour and the footer is all in
+  `lib/landing.ts`; the sections are in `components/landing/`, and the tour's
+  animated examples in `components/landing/scenes/` (one file per feature).
+- The legal pages' text is in `lib/policy-text.ts`. The privacy policy and terms
+  are drafts for legal review: their "TODO" paragraphs are highlighted on the page.
+- `/licenses` lists the packages UniShare ships. `npm run build` regenerates the
+  list first (`scripts/generate-licenses.mjs`, from `package-lock.json`, offline).
+- The sections below the hero are drawn only when they come near the screen.
+  Until then the browser uses the heights in each section's `estimatedHeight(…)`
+  call (`components/landing/section-size.ts`); re-measure them if a section
+  changes a lot.
+
 ## Project layout
 
-- `app/`: pages and API routes. `proxy.ts` refreshes the session, guards pages, and
-  sends a real 404 for materials a visitor can't see.
+- `app/`: pages and API routes. `app/(marketing)/` has the landing page (`/`) and
+  the legal pages; `app/(app)/` has the app, which starts at `/browse`. `proxy.ts`
+  refreshes the session, guards pages, sends signed-in visitors from `/` to
+  `/browse` (and old `/?q=…` links there too), and sends a real 404 for materials
+  a visitor can't see.
 - `components/`, `lib/`: UI and shared code. `lib/supabase/` has the database clients.
 - `supabase/`: `schema.sql`, `migrations/` and SQL tests (`tests/`).
 - `tests/`: `unit/` and `db/` (`npm test`), `live/` (`npm run test:db`), `e2e/`

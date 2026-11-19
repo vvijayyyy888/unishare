@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
+  AFTER_LOGIN,
   authErrorMessage,
   emailProblem,
   PASSWORD_MIN,
@@ -13,6 +14,7 @@ import {
   type AuthErrorDetails,
 } from "@/lib/auth";
 import type { UniversityChoice } from "@/lib/courses";
+import { afterLoginFor } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
 import UniversityPicker from "../UniversityPicker";
@@ -23,7 +25,9 @@ type Errors = Partial<Record<"fullName" | "email" | "password" | "university", s
 
 export default function SignupForm() {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  // ?plan=pro (from the pricing section) leads to the early-access page once signed in.
+  const next = safeNext(params.get("next"), afterLoginFor(params.get("plan")));
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -112,7 +116,7 @@ export default function SignupForm() {
     setSentTo(email.trim());
   }
 
-  const loginHref = next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
+  const loginHref = next !== AFTER_LOGIN ? `/login?next=${encodeURIComponent(next)}` : "/login";
 
   if (sentTo) {
     return (

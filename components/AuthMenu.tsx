@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAccountStatus } from "@/lib/account-status";
+import { AFTER_LOGIN } from "@/lib/auth";
 import { initials } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { displayName, useAuth } from "./AuthProvider";
@@ -31,8 +32,8 @@ function Signed({ auth }: { auth: Extract<ReturnType<typeof useAuth>["auth"], { 
 function SignedOutLinks() {
   const pathname = usePathname();
   // Come back here after logging in (but not to another auth page).
-  const next = pathname && !/^\/(login|signup|forgot-password|reset-password)/.test(pathname) ? pathname : "/";
-  const query = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  const next = pathname && !/^\/(login|signup|forgot-password|reset-password)/.test(pathname) ? pathname : AFTER_LOGIN;
+  const query = next !== AFTER_LOGIN ? `?next=${encodeURIComponent(next)}` : "";
   return (
     <div className="flex items-center gap-1">
       <Link

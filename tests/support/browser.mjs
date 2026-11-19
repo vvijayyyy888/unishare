@@ -23,3 +23,30 @@ export function watchErrors(page, label, into) {
     if (m.type() === "error" && !/Failed to load resource|favicon/.test(m.text())) into.push(`${label} console: ${m.text().slice(0, 160)}`);
   });
 }
+
+/**
+ * The card titles of a materials list (Browse, Books) once it has settled: not
+ * loading or updating, and unchanged for `quietMs`. Browse updates the URL first
+ * and re-renders the list a moment later, so reading right after the URL changes
+ * could see the old list.
+ */
+export async function settledTitles(page, { quietMs = 700, timeout = 20000 } = {}) {
+  const deadline = Date.now() + timeout;
+  let last = null;
+  let since = Date.now();
+  while (Date.now() < deadline) {
+    const snapshot = await page.evaluate(() => {
+      const busy =
+        !!document.querySelector('[role=status][aria-label^="Loading"], ul[aria-busy="true"]') || document.body.innerText.includes("Updating…");
+      return busy ? null : JSON.stringify([...document.querySelectorAll("ul[aria-busy] article h3")].map((h) => h.textContent ?? ""));
+    });
+    if (snapshot !== null && snapshot === last) {
+      if (Date.now() - since >= quietMs) return JSON.parse(snapshot);
+    } else {
+      last = snapshot;
+      since = Date.now();
+    }
+    await page.waitForTimeout(100);
+  }
+  throw new Error("The materials list didn't settle");
+}

@@ -13,7 +13,7 @@ export default function TopBar() {
   return (
     <header className="app-topbar sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
       <MobileNav />
-      <Link href="/" className="app-topbar-brand rounded-full text-lg font-bold tracking-tight md:hidden">
+      <Link href="/browse" className="app-topbar-brand rounded-full text-lg font-bold tracking-tight md:hidden">
         UniShare
       </Link>
       <div className="ml-auto flex items-center gap-2">

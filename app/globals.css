@@ -40,6 +40,10 @@
   --danger-soft: #faeeed;
   --danger-border: #c0504d;
 
+  /* Landing page: the product mockups' window shadow and the hero's dot grid. */
+  --frame-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 24px 60px -24px rgb(0 0 0 / 0.22);
+  --dot: rgb(10 10 10 / 0.09);
+
   color-scheme: light;
 }
 
@@ -72,6 +76,9 @@
   --danger: #ec8a86;
   --danger-soft: #2a1414;
   --danger-border: #b8524e;
+
+  --frame-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -24px rgb(0 0 0 / 0.75);
+  --dot: rgb(245 245 245 / 0.08);
 
   color-scheme: dark;
 }
@@ -446,5 +453,28 @@ dialog.sheet[open]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .file-pane {
     transition: none;
+  }
+}
+
+/* ---- Landing and legal pages ---- */
+/* The site header: solid at the top of the page, slightly translucent with a border once scrolled
+   (data-scrolled is set by ScrollWatcher in components/landing/HeaderClient.tsx). */
+.site-header {
+  border-bottom: 1px solid transparent;
+  background-color: var(--background);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.site-header[data-scrolled] {
+  border-bottom-color: var(--border);
+  background-color: color-mix(in srgb, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+/* In-page links on the landing page scroll smoothly (only there, and only if motion is welcome). */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-landing]) {
+    scroll-behavior: smooth;
   }
 }

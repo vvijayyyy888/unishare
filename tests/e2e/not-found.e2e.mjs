@@ -36,7 +36,7 @@ async function signIn(browser, user) {
   await page.fill("#login-email", user.email);
   await page.fill("#login-password", user.password);
   await page.click("form button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30000 });
+  await page.waitForURL(`${BASE}/browse`, { timeout: 30000 });
   return page;
 }
 
@@ -80,7 +80,7 @@ try {
   // nothing of the material.
   const cardTitle = `Card title ${tag}`;
   const cardId = await makeMaterial(owner.id, cardTitle, "public");
-  await anonPage.goto(`${BASE}/?uni=all&q=${encodeURIComponent(cardTitle)}`);
+  await anonPage.goto(`${BASE}/browse?uni=all&q=${encodeURIComponent(cardTitle)}`);
   const card = anonPage.locator(`a[href="/materials/${cardId}"]`).first();
   await card.waitFor({ timeout: 20000 });
   await admin.from("materials").update({ moderation_status: "hidden" }).eq("id", cardId);

@@ -99,7 +99,7 @@ try {
   await page.fill("#login-email", user.email);
   await page.fill("#login-password", user.password);
   await page.click("form button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30000 });
+  await page.waitForURL(`${BASE}/browse`, { timeout: 30000 });
   check("login works", true);
 
   // ---- Upload a PDF (private), then view it ----
@@ -156,7 +156,7 @@ try {
   check("Convert: PNG to PDF in the browser", true);
 
   // ---- Browse search suggestions (Supabase called from the browser) ----
-  await page.goto(`${BASE}/?uni=all`);
+  await page.goto(`${BASE}/browse?uni=all`);
   await page.fill("#materials-search", "경성");
   await page.waitForSelector("[role=option]:has-text('경성대학교')", { timeout: 15000 });
   check("Browse search suggestions load", true);

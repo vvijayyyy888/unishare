@@ -59,7 +59,7 @@ export default function MobileNav() {
         className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar p-0 text-foreground backdrop:bg-black/40 md:hidden"
       >
         <div className="flex h-14 items-center justify-between px-5">
-          <Link href="/" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
+          <Link href="/browse" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
             UniShare
           </Link>
           <button
