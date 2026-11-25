@@ -41,7 +41,7 @@ export default function Pricing() {
           {/* Pro: highlighted, coming soon */}
           <article
             data-tilt=""
-            className="spotlight-card spotlight-inverse relative flex flex-col overflow-hidden rounded-3xl border border-primary bg-primary p-7 text-on-primary sm:p-8"
+            className="spotlight-card spotlight-inverse on-primary-surface relative flex flex-col overflow-hidden rounded-3xl border border-primary bg-primary p-7 text-on-primary sm:p-8"
             style={{ "--i": 1 } as React.CSSProperties}
           >
             <div className="relative flex items-center justify-between gap-3">
@@ -49,14 +49,14 @@ export default function Pricing() {
               <span className="rounded-full border border-on-primary/30 px-2.5 py-0.5 text-xs font-semibold">{pro.badge}</span>
             </div>
             <p className="relative mt-4 text-4xl font-semibold tracking-tight">{pro.price}</p>
-            <p className="relative mt-2 text-sm text-on-primary/75">{pro.tagline}</p>
-            <p className="relative mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-on-primary/75">{pro.plannedLabel}</p>
+            <p className="relative mt-2 text-sm text-on-primary-muted">{pro.tagline}</p>
+            <p className="relative mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-on-primary-muted">{pro.plannedLabel}</p>
             <ul className="relative mt-3 flex-1 space-y-3 text-sm">
               {pro.items.map((item) => (
                 <li key={item} className="flex gap-3">
                   <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full border border-on-primary" />
                   <span>
-                    {item} <span className="text-on-primary/75">({pro.plannedLabel.toLowerCase()})</span>
+                    {item} <span className="text-on-primary-muted">({pro.plannedLabel.toLowerCase()})</span>
                   </span>
                 </li>
               ))}
@@ -68,7 +68,7 @@ export default function Pricing() {
             >
               {pro.cta}
             </IntentLink>
-            <p className="relative mt-3 text-center text-xs text-on-primary/75">
+            <p className="relative mt-3 text-center text-xs text-on-primary-muted">
               {pro.loginText}{" "}
               <IntentLink href={pro.loginHref} className="font-medium text-on-primary underline underline-offset-4">
                 {pro.loginLink}

@@ -13,6 +13,18 @@ const pageErrors = [];
 
 const clockState = (page) => page.evaluate(() => document.querySelector("[role=tab][aria-selected=true] span[aria-hidden]")?.getAnimations()[0]?.playState ?? "none");
 const selectedTab = (page) => page.evaluate(() => [...document.querySelectorAll("[role=tab]")].findIndex((t) => t.getAttribute("aria-selected") === "true"));
+/** The hero's state: chapter, the step label on the stage, its clock (the current chapter button's fill), running animations. */
+const heroState = (page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector("[data-hero-stage]");
+    return {
+      chapter: stage.dataset.chapter,
+      live: stage.hasAttribute("data-live"),
+      step: stage.querySelector(".hs-layer .hs-step")?.textContent ?? "",
+      clock: stage.querySelector("button[aria-current='step'] span span")?.getAnimations()[0]?.playState ?? "none",
+      running: stage.querySelector(".hs-box").getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+    };
+  });
 /** Once the address shows the section and scrolling has stopped: how far its top is from the top of the window. */
 const landedAt = (page, selector) =>
   page.evaluate(async (sel) => {
@@ -93,6 +105,89 @@ try {
   const deskJump = await landedAt(desk, "#pricing");
   check("Pricing in the top bar lands on the section", Math.abs(deskJump - 64) <= 4, deskJump);
 
+  // ---- The hero's story: drawn without JavaScript, keeps its space, chapters, pauses, keys ----
+  const nojs = await (await browser.newContext({ viewport: { width: 1440, height: 800 }, javaScriptEnabled: false })).newPage();
+  await nojs.goto(`${BASE}/`);
+  const frame = await nojs.evaluate(() => {
+    const box = document.querySelector("[data-hero-stage] .hs-box").getBoundingClientRect();
+    const first = document.querySelector("[data-hero-stage] .hs-first");
+    return {
+      width: Math.round(box.width),
+      ratio: box.width / box.height,
+      shown: getComputedStyle(first).display !== "none",
+      cards: first.querySelectorAll(".sc-card").length,
+      sample: first.textContent.includes("Sample content"),
+      bottoms: ["#hero-title", "section a.btn-primary", "section a.btn-secondary"].map((sel) => Math.round(document.querySelector(sel).getBoundingClientRect().bottom)),
+    };
+  });
+  await nojs.context().close();
+  check("hero: the first frame is drawn without JavaScript (about 720 px wide, 16:10, marked as sample)", frame.shown && frame.width >= 700 && Math.abs(frame.ratio - 1.6) < 0.02 && frame.cards === 4 && frame.sample, JSON.stringify(frame));
+  check("hero: the headline and both buttons are visible without scrolling at 1440×800", frame.bottoms.every((b) => b <= 800), JSON.stringify(frame.bottoms));
+  check("hero: the old product mockup is gone", !landingHtml.includes("lp-hero-mockup") && !landingHtml.includes("lp-hero-tab-pill"));
+
+  const heroCtx = await browser.newContext({ viewport: { width: 1440, height: 800 } });
+  await heroCtx.addInitScript(() => {
+    window.__heroCls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) window.__heroCls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const hero = await heroCtx.newPage();
+  watchErrors(hero, "hero", pageErrors);
+  await hero.goto(`${BASE}/`);
+  const stageHeight = () => hero.evaluate(() => document.querySelector("[data-hero-stage] .hs-box").getBoundingClientRect().height);
+  const heightBefore = await stageHeight();
+  await hero.mouse.move(2, 2);
+  await hero.waitForSelector("[data-hero-stage][data-live]", { timeout: 20000 });
+  await hero.waitForTimeout(600);
+  const heightAfter = await stageHeight();
+  const heroCls = await hero.evaluate(() => window.__heroCls);
+  const playing = await heroState(hero);
+  check("hero: the animation loads after the page and keeps the stage's height (no layout shift)", Math.abs(heightAfter - heightBefore) < 1 && heroCls < 0.01 && playing.chapter === "1" && playing.running > 0, `${heightBefore} → ${heightAfter}, CLS ${heroCls.toFixed(4)}, ${JSON.stringify(playing)}`);
+
+  await hero.click("[data-hero-stage] button[aria-label^='Chapter 2:']");
+  await hero.waitForTimeout(300);
+  const at2 = await heroState(hero);
+  await hero.click("[data-hero-stage] button[aria-label^='Chapter 3:']");
+  await hero.waitForTimeout(300);
+  const at3 = await heroState(hero);
+  check("hero: the chapter buttons jump to their chapter", at2.chapter === "2" && at2.step === "2Save" && at3.chapter === "3" && at3.step === "3Generate", JSON.stringify([at2, at3]));
+
+  await hero.mouse.move(2, 2);
+  await hero.waitForTimeout(300);
+  const clockFree = (await heroState(hero)).clock;
+  const heroBox = await hero.locator("[data-hero-stage] .hs-box").boundingBox();
+  await hero.mouse.move(heroBox.x + heroBox.width / 2, heroBox.y + heroBox.height / 2);
+  await hero.waitForTimeout(400);
+  const clockHover = (await heroState(hero)).clock;
+  await hero.mouse.move(2, 2);
+  await hero.waitForTimeout(400);
+  const clockBack = (await heroState(hero)).clock;
+  await hero.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await hero.waitForTimeout(400);
+  const clockHidden = (await heroState(hero)).clock;
+  await hero.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  check("hero: pauses while the pointer is over it and while the tab is hidden", clockFree === "running" && clockHover === "paused" && clockBack === "running" && clockHidden === "paused", `${clockFree} ${clockHover} ${clockBack} ${clockHidden}`);
+
+  await hero.focus("[data-hero-stage] [role=region]");
+  const pausedBefore = await hero.getAttribute("[data-hero-stage] button[aria-pressed]", "aria-pressed");
+  await hero.keyboard.press(" ");
+  await hero.waitForTimeout(200);
+  const pausedAfter = await hero.getAttribute("[data-hero-stage] button[aria-pressed]", "aria-pressed");
+  const chapterBefore = (await heroState(hero)).chapter;
+  await hero.keyboard.press("ArrowRight");
+  await hero.waitForTimeout(300);
+  const chapterAfter = (await heroState(hero)).chapter;
+  const scrolled = await hero.evaluate(() => scrollY);
+  check("hero: with the stage focused, Space pauses or plays and the arrow keys change the chapter", pausedBefore !== pausedAfter && Number(chapterAfter) === (Number(chapterBefore) % 3) + 1 && scrolled === 0, `${pausedBefore} → ${pausedAfter}, chapter ${chapterBefore} → ${chapterAfter}, scrollY ${scrolled}`);
+  await heroCtx.close();
+
   // ---- The tour, with reduced motion: reserved space, final frames, nothing plays ----
   const calmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   await calmCtx.addInitScript(() => {
@@ -112,8 +207,17 @@ try {
   const loadedHeight = await calm.evaluate(() => document.querySelector("[data-tour-stage]").getBoundingClientRect().height);
   check("the tour loads only when it comes near", !skeleton.loaded);
   check("the stage keeps its space when the tour loads", Math.abs(loadedHeight - skeleton.height) <= 2, `${skeleton.height} → ${loadedHeight}`);
-  const heroAnimations = await calm.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.(".lp-hero-mockup")).length);
-  check("reduced motion: the hero doesn't animate", heroAnimations === 0, heroAnimations);
+  const heroCalm = await calm.evaluate(() => {
+    const stage = document.querySelector("[data-hero-stage]");
+    return {
+      running: document.querySelector("#hero-title").closest("section").getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+      still: getComputedStyle(stage.querySelector(".hs-still")).display,
+      first: getComputedStyle(stage.querySelector(".hs-first")).display,
+      chapter: stage.dataset.chapter,
+      play: !!stage.querySelector("button[aria-label='Pause the animation'], button[aria-label='Play the animation']"),
+    };
+  });
+  check("reduced motion: the hero shows a still of its last chapter, plays nothing, has no Play button", heroCalm.running === 0 && heroCalm.still === "block" && heroCalm.first === "none" && heroCalm.chapter === "3" && !heroCalm.play, JSON.stringify(heroCalm));
   const scenes = await calm.locator("[role=tab]").count();
   const notFinal = [];
   for (let i = 0; i < scenes; i++) {
@@ -138,6 +242,21 @@ try {
   check("reduced motion: Replay plays the scene once", replaying > 0, replaying);
   const cls = await calm.evaluate(() => window.__cls);
   check("no layout shift while loading and using the tour", cls < 0.02, cls.toFixed(4));
+  await calm.evaluate(() => window.scrollTo(0, 0));
+  await calm.mouse.move(2, 2);
+  await calm.waitForTimeout(400);
+  await calm.click("[data-hero-stage] button[aria-label='Replay the animation']");
+  await calm.waitForSelector("[data-hero-stage][data-live]", { timeout: 20000 });
+  await calm.mouse.move(2, 2);
+  await calm.waitForTimeout(400);
+  const replayStart = await heroState(calm);
+  // Each chapter ends when its clock does: finish the clocks instead of waiting 16 s.
+  for (let i = 0; i < 3; i++) {
+    await calm.evaluate(() => document.querySelector("[data-hero-stage] button[aria-current='step'] span span")?.getAnimations()[0]?.finish());
+    await calm.waitForTimeout(400);
+  }
+  const replayEnd = await heroState(calm);
+  check("reduced motion: Replay plays the hero's story once, then shows the still again", replayStart.chapter === "1" && replayStart.running > 0 && replayEnd.chapter === "3" && replayEnd.running === 0, JSON.stringify([replayStart, replayEnd]));
 
   // ---- The tour, with motion: plays on, pauses for hover, off-screen and hidden tabs; keys ----
   const live = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();

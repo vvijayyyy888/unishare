@@ -131,8 +131,10 @@ every page render on each request.
 ## Landing page
 
 - The text of the landing page, its feature tour and the footer is all in
-  `lib/landing.ts`; the sections are in `components/landing/`, and the tour's
-  animated examples in `components/landing/scenes/` (one file per feature).
+  `lib/landing.ts`; the sections are in `components/landing/`, the tour's
+  animated examples in `components/landing/scenes/` (one file per feature), and
+  the hero's animated story in `components/landing/hero/` (its captions, sample
+  content and chapter lengths are under `hero.story` in `lib/landing.ts`).
 - The legal pages' text is in `lib/policy-text.ts`. The privacy policy and terms
   are drafts for legal review: their "TODO" paragraphs are highlighted on the page.
 - `/licenses` lists the packages UniShare ships. `npm run build` regenerates the

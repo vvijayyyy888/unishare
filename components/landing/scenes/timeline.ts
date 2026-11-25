@@ -3,56 +3,24 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 /**
- * The shared timeline of the feature tour. A scene is a story of a fixed length
- * (including a short hold on its final frame); moments in it are fractions from
- * 0 to 1. Elements animate with CSS keyframes from scenes.css, started at those
- * moments (timeline().play), and the pointer with the Web Animations API, so no
- * React state changes while a scene runs. useSceneTimeline plays, pauses,
- * replays, or shows the final frame as a still, for everything inside the stage.
+ * Plays a timeline in the browser (the feature tour's scenes and the hero's story).
+ * A scene is a story of a fixed length (including a short hold on its final frame);
+ * moments in it are fractions from 0 to 1. Elements animate with CSS keyframes from
+ * scenes.css, started at those moments (timeline().play), and the pointer with the
+ * Web Animations API, so no React state changes while a scene runs.
+ * useSceneTimeline plays, pauses, replays, or shows a frame as a still, for
+ * everything inside the stage. The pure parts are in timeline-core.ts.
  */
 
-/** [keyframes name, start (0–1), length in ms, easing]. */
-export type Anim = [name: string, at: number, ms?: number, easing?: string];
+import type { Timeline } from "./timeline-core";
 
-export interface Timeline {
-  /** The scene's length in ms, hold included. */
-  duration: number;
-  /** Where each step starts (0–1). */
-  steps: readonly number[];
-  /** ms from the start for a moment (0–1). */
-  ms: (at: number) => number;
-  /**
-   * Inline style for one or more keyframe animations. The first fills both ways
-   * (its starting look shows until it begins); later ones only fill forwards, so
-   * they don't override the first before their turn.
-   */
-  play: (...anims: Anim[]) => React.CSSProperties;
-}
-
-export function timeline(duration: number, steps: readonly number[]): Timeline {
-  const ms = (at: number) => Math.round(at * duration);
-  return {
-    duration,
-    steps,
-    ms,
-    play: (...anims) => ({
-      animationName: anims.map((a) => a[0]).join(", "),
-      animationDelay: anims.map((a) => `${ms(a[1])}ms`).join(", "),
-      animationDuration: anims.map((a) => `${a[2] ?? 500}ms`).join(", "),
-      animationTimingFunction: anims.map((a) => a[3] ?? "var(--sc-ease)").join(", "),
-      animationFillMode: anims.map((_, i) => (i === 0 ? "both" : "forwards")).join(", "),
-    }),
-  };
-}
+export { frozen, stepAt, timeline, type Anim, type Timeline } from "./timeline-core";
 
 /** What every scene component receives: its timeline and the three step labels. */
 export interface SceneProps {
   t: Timeline;
   labels: string[];
 }
-
-/** The step a moment falls in. */
-export const stepAt = (steps: readonly number[], at: number) => steps.reduce((found, start, i) => (at >= start ? i : found), 0);
 
 interface Options {
   /** Everything that animates with the scene (the stage and its captions). */
@@ -64,13 +32,15 @@ interface Options {
   duration: number;
   /** False while paused (by the visitor, a hover, focus, off-screen or a hidden tab). */
   running: boolean;
-  /** Show the final frame without playing (reduced motion). */
+  /** Show a frame without playing (reduced motion): the final one, or the one at stillAt. */
   still: boolean;
+  /** With still: the moment to show, in ms from the start (default: the end). */
+  stillAt?: number;
   /** The clock reached the end. */
   onEnd: () => void;
 }
 
-export function useSceneTimeline({ rootRef, clockRef, sceneKey, duration, running, still, onEnd }: Options) {
+export function useSceneTimeline({ rootRef, clockRef, sceneKey, duration, running, still, stillAt, onEnd }: Options) {
   const clock = useRef<Animation | null>(null);
   const paused = useRef(new Set<Animation>());
   const onEndRef = useRef(onEnd);
@@ -80,7 +50,7 @@ export function useSceneTimeline({ rootRef, clockRef, sceneKey, duration, runnin
 
   const all = useCallback(() => [...(rootRef.current?.getAnimations({ subtree: true }) ?? []), ...(clock.current ? [clock.current] : [])], [rootRef]);
 
-  // A new scene or a replay: start its clock, or show its final frame. Finishing waits
+  // A new scene or a replay: start its clock, or show its still frame. That waits
   // one animation frame (still before anything is painted), so it also catches
   // animations a freshly mounted scene creates afterwards (React's development mode
   // mounts new components twice).
@@ -91,7 +61,11 @@ export function useSceneTimeline({ rootRef, clockRef, sceneKey, duration, runnin
       const frame = requestAnimationFrame(() => {
         for (const a of rootRef.current?.getAnimations({ subtree: true }) ?? []) {
           try {
-            a.finish();
+            if (stillAt === undefined) a.finish();
+            else {
+              a.currentTime = stillAt;
+              a.pause();
+            }
           } catch {
             a.cancel();
           }
@@ -107,7 +81,7 @@ export function useSceneTimeline({ rootRef, clockRef, sceneKey, duration, runnin
       c?.cancel();
       if (clock.current === c) clock.current = null;
     };
-  }, [sceneKey, still, duration, rootRef, clockRef]);
+  }, [sceneKey, still, stillAt, duration, rootRef, clockRef]);
 
   // Pause and resume. Only what was running is paused, and only that is resumed:
   // resuming a finished animation would start it over.

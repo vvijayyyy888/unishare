@@ -47,104 +47,20 @@ html[data-lp-all] .lp-section {
   display: inline-block;
 }
 
-/* A dot grid behind the hero only, fading out towards the edges. */
+/* A dot grid behind the hero only, fading out towards the edges: the brand
+   gradient (accent 1 into accent 2), seen through a mask of dots. */
 .lp-hero-backdrop {
   position: absolute;
   inset: -24px;
   pointer-events: none;
-  background-image: radial-gradient(var(--dot) 1px, transparent 1.5px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
-  mask-image: radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
-}
-
-.lp-hero-mockup {
-  position: relative;
-}
-
-/* The tool panels share one spot; at rest the finished summary shows. */
-.lp-hero-panel {
-  opacity: 0;
-}
-.lp-hero-summary {
-  opacity: 1;
-}
-.lp-hero-cursor,
-.lp-hero-ripple {
-  opacity: 0;
-  pointer-events: none;
-}
-.lp-hero-answer::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 1.5px solid var(--foreground);
-  opacity: 0;
-}
-/* The "typing" reveal: a cover over each summary line that shrinks away. */
-.lp-hero-type::after {
-  content: "";
-  position: absolute;
-  inset: -1px -2px;
-  background: var(--background);
-  transform-origin: right;
-  transform: scaleX(0);
-}
-/* The mind map: a 220 × 130 drawing scaled to fit its panel. --mu is one unit of it. */
-.lp-hero-map {
-  container-type: size;
-}
-.lp-map {
-  --mu: min(100cqw / 220, 100cqh / 130);
-  position: relative;
-  width: calc(var(--mu) * 220);
-  height: calc(var(--mu) * 130);
-}
-.lp-map-arm {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--mu) * var(--len));
-  height: calc(var(--mu) * 1.2);
-  margin-top: calc(var(--mu) * -0.6);
-  transform-origin: 0 50%;
-  transform: rotate(var(--a));
-}
-.lp-hero-branch {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: currentColor;
-  transform-origin: 0 50%;
-}
-.lp-map-node,
-.lp-map-center {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  line-height: 1;
-  white-space: nowrap;
-  transform-origin: center;
-}
-.lp-map-node {
-  width: calc(var(--mu) * 60);
-  height: calc(var(--mu) * 18);
-  margin: calc(var(--mu) * -9) 0 0 calc(var(--mu) * -30);
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--foreground);
-  font-size: calc(var(--mu) * 8);
-}
-.lp-map-center {
-  width: calc(var(--mu) * 96);
-  height: calc(var(--mu) * 24);
-  margin: calc(var(--mu) * -12) 0 0 calc(var(--mu) * -48);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: calc(var(--mu) * 8.5);
-  font-weight: 600;
+  background: var(--gradient-brand);
+  opacity: var(--dot-opacity);
+  -webkit-mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  -webkit-mask-size: 24px 24px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  mask-size: 24px 24px, 100% 100%;
+  mask-composite: intersect;
 }
 
 /* ---- How it works: the lines between the steps ---- */
@@ -233,59 +149,12 @@ html[data-lp-all] .lp-section {
   .lp-hero-lead {
     animation: lp-rise 0.8s var(--lp-ease) 0.55s both;
   }
-  .lp-hero-mockup {
+  .lp-hero-stage {
     animation: lp-rise 0.9s var(--lp-ease) 0.35s both;
   }
   /* The dot grid drifts slowly (one cell, then repeats). */
   .lp-hero-backdrop {
     animation: lp-drift 22s linear infinite;
-  }
-
-  /* The mockup loop, 12 s: summary types in, a quiz answer is picked, a mind map draws. */
-  .lp-hero-mockup {
-    --hero-dur: 12s;
-  }
-  .lp-hero-tab-pill {
-    animation: lp-tab-pill var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-summary {
-    animation: lp-panel-1 var(--hero-dur) linear infinite;
-  }
-  .lp-hero-quiz {
-    animation: lp-panel-2 var(--hero-dur) linear infinite;
-  }
-  .lp-hero-map {
-    animation: lp-panel-3 var(--hero-dur) linear infinite;
-  }
-  .lp-hero-type::after {
-    animation: lp-type var(--hero-dur) linear infinite;
-    animation-delay: calc(var(--line) * 0.85s);
-  }
-  .lp-hero-cursor {
-    animation: lp-cursor-x var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-cursor-y {
-    animation: lp-cursor-y var(--hero-dur) var(--lp-ease-in-out) infinite;
-  }
-  .lp-hero-ripple {
-    animation: lp-ripple var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-answer::before {
-    animation: lp-answer var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-check {
-    animation: lp-check var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-center {
-    animation: lp-map-center var(--hero-dur) var(--lp-ease) infinite;
-  }
-  .lp-hero-branch {
-    animation: lp-map-branch var(--hero-dur) var(--lp-ease) infinite;
-    animation-delay: calc(var(--b) * 0.22s);
-  }
-  .lp-hero-node {
-    animation: lp-map-node var(--hero-dur) var(--lp-ease) infinite;
-    animation-delay: calc(var(--b) * 0.22s);
   }
 
   /* Scroll reveal: html[data-reveal] is set before first paint (only when this will work);
@@ -396,206 +265,5 @@ html[data-lp-all] .lp-section {
   }
   to {
     transform: translateY(5px);
-  }
-}
-
-/* Mockup loop (percentages of 12 s): summary 0-31%, quiz 33-64%, mind map 66-97%. */
-@keyframes lp-tab-pill {
-  0%,
-  31% {
-    transform: translateX(0);
-  }
-  34%,
-  64% {
-    transform: translateX(calc(100% + 0.25rem));
-  }
-  67%,
-  97% {
-    transform: translateX(calc(200% + 0.5rem));
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-@keyframes lp-panel-1 {
-  0% {
-    opacity: 0;
-  }
-  3%,
-  30% {
-    opacity: 1;
-  }
-  33%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes lp-panel-2 {
-  0%,
-  31% {
-    opacity: 0;
-  }
-  34%,
-  63% {
-    opacity: 1;
-  }
-  66%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes lp-panel-3 {
-  0%,
-  64% {
-    opacity: 0;
-  }
-  67%,
-  96% {
-    opacity: 1;
-  }
-  99%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes lp-type {
-  0%,
-  4% {
-    transform: scaleX(1);
-  }
-  11%,
-  31% {
-    transform: scaleX(0);
-  }
-  32%,
-  100% {
-    transform: scaleX(1);
-  }
-}
-/* The pointer comes in from the lower right in a curve (x and y eased differently), clicks, leaves. */
-@keyframes lp-cursor-x {
-  0%,
-  36% {
-    opacity: 0;
-    transform: translateX(70px);
-  }
-  38% {
-    opacity: 1;
-    transform: translateX(70px);
-  }
-  44%,
-  58% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  62%,
-  100% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-}
-@keyframes lp-cursor-y {
-  0%,
-  38% {
-    transform: translateY(46px) scale(1);
-  }
-  44% {
-    transform: translateY(0) scale(1);
-  }
-  46% {
-    transform: translateY(0) scale(0.82);
-  }
-  48%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes lp-ripple {
-  0%,
-  45% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  46% {
-    opacity: 0.6;
-    transform: scale(0.4);
-  }
-  52%,
-  100% {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-@keyframes lp-answer {
-  0%,
-  46% {
-    opacity: 0;
-  }
-  48%,
-  63% {
-    opacity: 1;
-  }
-  66%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes lp-check {
-  0%,
-  47% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  50%,
-  63% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  66%,
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-@keyframes lp-map-center {
-  0%,
-  66% {
-    transform: scale(0);
-  }
-  70%,
-  97% {
-    transform: scale(1);
-  }
-  99%,
-  100% {
-    transform: scale(0);
-  }
-}
-@keyframes lp-map-branch {
-  0%,
-  68% {
-    transform: scaleX(0);
-  }
-  74%,
-  96% {
-    transform: scaleX(1);
-  }
-  99%,
-  100% {
-    transform: scaleX(0);
-  }
-}
-@keyframes lp-map-node {
-  0%,
-  71% {
-    transform: scale(0);
-  }
-  75%,
-  96% {
-    transform: scale(1);
-  }
-  99%,
-  100% {
-    transform: scale(0);
   }
 }

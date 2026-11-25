@@ -1,9 +1,9 @@
-/* Feature tour scenes. Loaded with the tour's own chunk, only when the section
-   comes near. Every size is in em of the canvas, and the canvas font size follows
-   the stage width (container query units), so a scene looks the same at any
-   width. Only transform and opacity animate. Timing comes from timeline.ts: each
-   element gets its keyframes, start and length inline; these are the shared
-   pieces. */
+/* Feature tour scenes, and the pieces the hero's story shares with them (so these
+   load with the page, for the hero's first frame). Every size is in em of the
+   canvas, and the canvas font size follows the stage width (container query
+   units), so a scene looks the same at any width. Only transform and opacity
+   animate. Timing comes from timeline.ts: each element gets its keyframes, start
+   and length inline; these are the shared pieces. */
 
 .sc-stage {
   --sc-ease: cubic-bezier(0.22, 1, 0.36, 1);

@@ -13,6 +13,9 @@ const QUIZ_MAX = QUIZ_COUNTS[QUIZ_COUNTS.length - 1];
 
 export type FeatureId = "browse" | "upload" | "summary" | "quiz" | "mindmap" | "concepts" | "tutor" | "library" | "convert" | "visibility";
 
+/** The hero story's text and sample content (passed to its components as props). */
+export type HeroStory = (typeof landing)["hero"]["story"];
+
 export interface SceneText {
   /** Button label in the feature list. */
   name: string;
@@ -56,22 +59,84 @@ export const landing = {
     primary: "Start free",
     secondary: "See how it works",
     browse: "or browse materials without an account",
-    mockup: {
-      label: "Animated example of UniShare with sample content",
-      sample: "Sample",
-      file: "week-3-supply-and-demand.pdf",
-      course: "ECON 101 · Intro to Microeconomics",
-      pageTitle: "Week 3: Supply and demand",
-      tabs: ["Summary", "Quiz", "Mind map"],
-      summary: [
-        "Demand falls as price rises; supply rises with price.",
-        "The market settles where the two curves cross: the equilibrium.",
-        "A shift in either curve moves the equilibrium price and quantity.",
+    /**
+     * The animated example beside the headline: one story in three chapters, with
+     * invented sample content. Chapter lengths are in ms; the last one includes a
+     * 1 s hold on its final frame and a 0.5 s fade back to the start.
+     */
+    story: {
+      label: "Animated example with sample content: finding a course's materials, saving one to the Library, then turning it into a summary, a quiz and a mind map",
+      address: "unishare / browse",
+      sample: "Sample content",
+      play: "Play the animation",
+      pause: "Pause the animation",
+      replay: "Replay the animation",
+      /** The chapter buttons under the stage ({n} and {name} are filled in). */
+      chapterButton: "Chapter {n}: {name}",
+      chapters: [
+        { name: "Browse", ms: 5000, caption: "Search for a course and switch filters on: matching materials appear at once." },
+        { name: "Save", ms: 4000, caption: "Open a material and save it to a folder in your Library." },
+        { name: "Generate", ms: 7500, caption: "Generate a summary, answer a quiz question, then open the mind map." },
       ],
-      question: "Demand rises while supply stays the same. What happens to the price?",
-      options: ["It falls", "It rises", "It stays the same"],
-      answer: 1,
-      map: { center: "Supply and demand", branches: ["Demand", "Supply", "Equilibrium", "Elasticity"] },
+      /** With reduced motion, the last chapter is shown still at this moment (ms): the summary and the quiz result. */
+      stillAt: 5100,
+      /** Text alternative under the stage. */
+      bullets: [
+        "Find course materials: search by university, course or professor, then filter by year and type.",
+        "Save one to a folder in your Library, then generate a summary, a quiz and a mind map from it.",
+      ],
+      content: {
+        nav: ["Browse", "Library", "Upload", "Convert"],
+        libraryCount: 3,
+        placeholder: "Search courses, professors, titles…",
+        query: "Microeconomics",
+        suggestions: [
+          { group: "Universities", label: "Sample University", detail: "312 materials" },
+          { group: "Courses", label: "ECON 101 · Intro to Microeconomics", detail: "24 materials" },
+          { group: "Professors", label: "Prof. J. Doe", detail: "ECON 101" },
+        ],
+        /** Which suggestion the pointer picks. */
+        pick: 1,
+        filters: [
+          { off: "Course: Any", on: "Course: ECON 101" },
+          { off: "Year: Any", on: "Year: 2026" },
+          { off: "Type: Any", on: "Type: Lecture" },
+        ],
+        heading: "Materials",
+        counts: ["312 materials", "4 materials"],
+        before: [
+          { title: "Linear algebra cheat sheet", meta: "MATH 120 · 2025" },
+          { title: "Cell biology, week 5", meta: "BIO 110 · 2026" },
+          { title: "Data structures midterm", meta: "CS 201 · 2025" },
+          { title: "Organic chemistry lab notes", meta: "CHEM 230 · 2026" },
+        ],
+        after: [
+          { title: "Week 3: Supply and demand", meta: "ECON 101 · 2026" },
+          { title: "Week 4: Elasticity", meta: "ECON 101 · 2026" },
+          { title: "Week 5: Consumer choice", meta: "ECON 101 · 2026" },
+          { title: "Midterm review: Markets", meta: "ECON 101 · 2026" },
+        ],
+        type: "Lecture",
+        material: { title: "Week 3: Supply and demand", meta: "ECON 101 · Sample University · Lecture", file: "week-3-supply-and-demand.pdf" },
+        save: "Save to Library",
+        saved: "Saved",
+        folders: ["No folder", "ECON 101", "Midterm prep", "Group project"],
+        /** Which folder the pointer picks. */
+        folder: 2,
+        toast: "Saved to Library",
+        tabs: ["Summary", "Quiz", "Mind map"],
+        summaryHint: "A short study guide of this material.",
+        generate: "Generate",
+        /** The summary, line by line; from `key` on, the key sentence (highlighted). */
+        summary: ["Demand falls as prices rise,", "while supply rises with them.", "Markets settle where the two", "curves cross: the equilibrium."],
+        key: 2,
+        progress: "Question 5 of 5",
+        question: "Demand rises while supply stays the same. What happens to the price?",
+        options: ["It falls", "It rises", "It stays the same"],
+        answer: 1,
+        score: "5/5",
+        map: { center: "Supply and demand", branches: ["Demand", "Supply", "Equilibrium", "Elasticity"] },
+      },
     },
   },
 

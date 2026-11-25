@@ -122,7 +122,7 @@ export const RelationEdge = memo(function RelationEdge({ id, source, target, dat
                 if (e.key === "Escape") actions.editExtra("");
               }}
               onBlur={(e) => actions.commitExtra(id, e.target.value)}
-              className="w-36 rounded border bg-white px-1.5 py-0.5 text-xs text-black"
+              className="w-36 rounded border border-field-border bg-field px-1.5 py-0.5 text-xs text-foreground"
             />
           ) : (
             <button

@@ -1,4 +1,4 @@
-import type { Timeline } from "./timeline";
+import type { Timeline } from "./timeline-core";
 
 /** Text that appears left to right, as if typed: a cover over it shrinks away. */
 export function Typed({ t, at, ms = 700, cover = "var(--card)", children }: { t: Timeline; at: number; ms?: number; cover?: string; children: React.ReactNode }) {

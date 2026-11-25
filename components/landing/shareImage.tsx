@@ -7,10 +7,14 @@ import { landing } from "@/lib/landing";
 export const shareImageSize = { width: 1200, height: 630 };
 export const shareImageAlt = landing.meta.ogAlt;
 
-const INK = "#0a0a0a";
-const PAPER = "#ffffff";
-const MUTED = "#5f5f5f";
-const LINE = "#e5e5e5";
+// The light theme's tokens (app/globals.css): next/og can't read CSS variables.
+const INK = "#0f172a";
+const PAPER = "#f8fafc";
+const CARD = "#ffffff";
+const MUTED = "#555b69";
+const LINE = "#e1e3e7";
+const PRIMARY = "#4f46e5";
+const ON_PRIMARY = "#ffffff";
 
 export function renderShareImage() {
   const tools = ["Summary", "Quiz", "Mind map", "Core concepts", "Tutor"];
@@ -33,9 +37,9 @@ export function renderShareImage() {
                 padding: "10px 22px",
                 borderRadius: 999,
                 fontSize: 24,
-                border: `2px solid ${i === 0 ? INK : LINE}`,
-                background: i === 0 ? INK : PAPER,
-                color: i === 0 ? PAPER : INK,
+                border: `2px solid ${i === 0 ? PRIMARY : LINE}`,
+                background: i === 0 ? PRIMARY : CARD,
+                color: i === 0 ? ON_PRIMARY : INK,
               }}
             >
               {tool}

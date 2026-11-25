@@ -182,7 +182,7 @@ export function SaveToLibraryDialog({
       aria-labelledby={`${id}-title`}
       onCancel={(e) => (busy ? e.preventDefault() : onClose())}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
     >
       <div className="space-y-4 p-6">
         <div>
