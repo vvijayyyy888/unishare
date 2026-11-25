@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAccountStatus } from "@/lib/account-status";
+import { AFTER_LOGIN } from "@/lib/auth";
 import { initials } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { displayName, useAuth } from "./AuthProvider";
@@ -31,8 +32,8 @@ function Signed({ auth }: { auth: Extract<ReturnType<typeof useAuth>["auth"], { 
 function SignedOutLinks() {
   const pathname = usePathname();
   // Come back here after logging in (but not to another auth page).
-  const next = pathname && !/^\/(login|signup|forgot-password|reset-password)/.test(pathname) ? pathname : "/";
-  const query = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  const next = pathname && !/^\/(login|signup|forgot-password|reset-password)/.test(pathname) ? pathname : AFTER_LOGIN;
+  const query = next !== AFTER_LOGIN ? `?next=${encodeURIComponent(next)}` : "";
   return (
     <div className="flex items-center gap-1">
       <Link
@@ -135,7 +136,7 @@ function AvatarMenu({ name, email, isAdmin }: { name: string; email: string; isA
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKeyDown}
-          className="panel absolute right-0 top-11 z-30 w-60 rounded-3xl p-2 shadow-[0_8px_24px_rgb(0_0_0/0.08)]"
+          className="panel absolute right-0 top-11 z-30 w-60 rounded-3xl p-2 shadow-[0_8px_24px_rgb(var(--shadow-rgb)/0.08)]"
         >
           <div className="border-b border-border px-3 pb-2 pt-1.5" role="none">
             <p className="truncate text-sm font-semibold text-foreground">{name}</p>

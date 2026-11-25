@@ -1,8 +1,12 @@
 import Link from "next/link";
 
-// Shown for deleted materials and for private materials opened by anyone but their uploader.
-// The two cases look the same on purpose, so a private material's existence isn't revealed.
-export default function MaterialNotFound() {
+/**
+ * Shown for any material someone can't open: deleted, someone else's private
+ * one, hidden or removed by moderation, or a wrong link. The cases look the
+ * same on purpose, and nothing about the material (title, file name) is shown,
+ * so its existence isn't revealed.
+ */
+export default function MaterialUnavailable() {
   return (
     <div className="mx-auto max-w-xl rounded-3xl border border-dashed border-field-border px-6 py-14 text-center">
       <span aria-hidden="true" className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-subtle">
@@ -17,7 +21,7 @@ export default function MaterialNotFound() {
         account that uploaded it.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Link href="/" className="btn-primary">
+        <Link href="/browse" className="btn-primary">
           Back to Browse
         </Link>
         <Link href="/login" className="btn-secondary">

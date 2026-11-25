@@ -1,0 +1,27 @@
+import { landing } from "@/lib/landing";
+import SectionHeading from "../SectionHeading";
+import { estimatedHeight } from "../section-size";
+
+/** Three steps, joined by lines that draw in when the list scrolls into view. */
+export default function HowItWorks() {
+  const t = landing.how;
+  return (
+    <section id={t.id} aria-labelledby={`${t.id}-title`} className="scroll-mt-16 border-t border-border lp-section" style={estimatedHeight(860, 600, 555)}>
+      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <SectionHeading id={`${t.id}-title`} eyebrow={t.eyebrow} title={t.title} />
+        <ol className={`lp-how-steps mt-14 grid gap-12 md:grid-cols-3 md:gap-8`} data-reveal="">
+          {t.steps.map((step, i) => (
+            <li key={step.title} className="relative" style={{ "--i": i } as React.CSSProperties}>
+              {i < t.steps.length - 1 && <span aria-hidden="true" className="lp-how-connector" />}
+              <span className="relative z-10 grid h-12 w-12 place-items-center rounded-full border border-border bg-background text-base font-semibold">
+                {i + 1}
+              </span>
+              <h3 className="mt-5 text-xl font-semibold tracking-tight">{step.title}</h3>
+              <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}

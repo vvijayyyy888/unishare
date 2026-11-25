@@ -5,9 +5,13 @@
 -- Nothing is kept: the script always ends by raising an error that carries the
 -- report, which rolls back every test claim. Expected final message:
 --   TEST REPORT ... (a) PASS ... (b) PASS ... (c) PASS ...
--- Needs app_settings.ai_daily_limit = 20 (the seeded value).
+-- Works with any app_settings.ai_daily_limit (it reads it before acting as the user).
+-- npm test runs this file automatically on an in-memory database (tests/db).
 -- =============================================================================
 begin;
+
+-- The daily limit, read now: the user can't read app_settings.
+select set_config('unishare_test.ai_limit', (select value::text from public.app_settings where key = 'ai_daily_limit'), true);
 
 select set_config(
   'request.jwt.claims',
@@ -24,6 +28,7 @@ declare
   v_no    int := 0;
   v_last  uuid;
   i       int;
+  v_limit int := current_setting('unishare_test.ai_limit')::int;
 begin
   if auth.uid() is null then
     raise exception 'No user found in auth.users; sign up once in the app first.';
@@ -71,20 +76,20 @@ begin
     report := report || E'\n(b) PASS: purge_old_ai_calls is service_role only';
   end;
 
-  -- (c) Claim 21 times: only up to the limit of 20 succeed (counting calls this
-  -- user already made today), and the 21st is rejected.
+  -- (c) Claim once more than the limit: only up to the limit succeed (counting
+  -- calls this user already made today), and the last is rejected.
   select count(*) into v_used
   from public.ai_calls
   where user_id = auth.uid()
     and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc';
-  for i in 1..21 loop
+  for i in 1..v_limit + 1 loop
     v_last := public.claim_ai_call('summary');
     if v_last is null then v_no := v_no + 1; else v_ok := v_ok + 1; end if;
   end loop;
   report := report || format(
-    E'\n(c) %s: already used today %s, allowed %s, rejected %s, 21st call %s',
-    case when v_ok = greatest(20 - v_used, 0) and v_last is null then 'PASS' else 'FAIL' end,
-    v_used, v_ok, v_no, case when v_last is null then 'rejected' else 'ALLOWED' end
+    E'\n(c) %s: daily limit %s, already used today %s, allowed %s, rejected %s, last call %s',
+    case when v_ok = greatest(v_limit - v_used, 0) and v_last is null then 'PASS' else 'FAIL' end,
+    v_limit, v_used, v_ok, v_no, case when v_last is null then 'rejected' else 'ALLOWED' end
   );
 
   raise exception 'TEST REPORT (all changes rolled back):%', report;

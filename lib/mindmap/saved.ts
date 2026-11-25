@@ -22,7 +22,7 @@ export async function saveMap(materialId: string, userId: string, doc: MindMapDo
   if (error) {
     throw new Error(
       error.code === "PGRST205" || /mind_maps/.test(error.message)
-        ? "Saving needs a database update. Run supabase/migrations/add_mind_maps.sql."
+        ? "Saving needs a database update. Run supabase/migrations/harden_mind_maps.sql."
         : `Couldn't save the map: ${error.message}`,
     );
   }

@@ -8,7 +8,7 @@ type NavId = "browse" | "books" | "library" | "my-uploads" | "upload" | "convert
 const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[] = [
   {
     id: "browse",
-    href: "/",
+    href: "/browse",
     label: "Browse",
     icon: (
       <>
@@ -63,7 +63,7 @@ const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[]
 function activeFor(pathname: string, from: string | null): NavId | undefined {
   // A material opened from My uploads (or right after uploading) or from the Library belongs there.
   if (pathname.startsWith("/materials/")) return from === "mine" ? "my-uploads" : from === "library" ? "library" : "browse";
-  if (pathname === "/") return "browse";
+  if (pathname === "/browse") return "browse";
   if (pathname.startsWith("/books")) return "books";
   if (pathname.startsWith("/my-uploads")) return "my-uploads";
   if (pathname.startsWith("/library")) return "library";

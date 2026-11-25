@@ -1,6 +1,9 @@
 -- =============================================================================
 -- Migration: saved (edited) mind maps. One per user per material.
 -- Run AFTER add_visibility.sql. Supabase → SQL Editor. Safe to run more than once.
+-- Superseded by harden_mind_maps.sql (run that one; it also creates this table
+-- and lets admins read maps). This file keeps the same owner-only rule, so
+-- running it again later can't reopen other people's maps.
 -- =============================================================================
 
 create table if not exists public.mind_maps (
@@ -13,32 +16,22 @@ create table if not exists public.mind_maps (
 
 alter table public.mind_maps enable row level security;
 
--- Reading follows the material: a saved map can be read if its material is
--- public or yours (the same rule as the material itself).
+-- Reading: only your own saved map (harden_mind_maps.sql adds admins).
 drop policy if exists "Mind maps follow their material" on public.mind_maps;
 create policy "Mind maps follow their material"
   on public.mind_maps for select
   to authenticated
-  using (
-    exists (
-      select 1 from public.materials m
-      where m.id = material_id
-        and (m.visibility = 'public' or m.uploader_id = (select auth.uid()))
-    )
-  );
+  using (user_id = (select auth.uid()));
 
--- Writing: only your own map, and only for a material you can see.
+-- Writing: only your own map, and only for a material you can see (the materials
+-- policies apply inside EXISTS).
 drop policy if exists "Users save their own mind maps" on public.mind_maps;
 create policy "Users save their own mind maps"
   on public.mind_maps for insert
   to authenticated
   with check (
     user_id = (select auth.uid())
-    and exists (
-      select 1 from public.materials m
-      where m.id = material_id
-        and (m.visibility = 'public' or m.uploader_id = (select auth.uid()))
-    )
+    and exists (select 1 from public.materials m where m.id = material_id)
   );
 
 drop policy if exists "Users update their own mind maps" on public.mind_maps;

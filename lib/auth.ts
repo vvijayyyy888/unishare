@@ -1,5 +1,8 @@
 /** Only allow same-site relative redirects ("/upload"), never "//evil.com" or absolute URLs. */
-export function safeNext(next: string | null | undefined, fallback = "/"): string {
+/** Where people land after logging in or signing up, unless a link asked for another page. */
+export const AFTER_LOGIN = "/browse";
+
+export function safeNext(next: string | null | undefined, fallback = AFTER_LOGIN): string {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : fallback;
 }
 

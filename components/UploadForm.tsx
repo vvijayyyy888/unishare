@@ -624,7 +624,7 @@ export default function UploadForm() {
       )}
 
       <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
-        <button type="button" onClick={() => router.push("/")} className="btn-secondary">
+        <button type="button" onClick={() => router.push("/browse")} className="btn-secondary">
           Cancel
         </button>
         <button type="submit" disabled={auth.status === "loading" || !!reading || submitting || blocked} className="btn-primary px-5 py-2.5">

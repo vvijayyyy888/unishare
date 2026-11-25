@@ -3,7 +3,7 @@ import { isMaterialLanguage, isTerm } from "./courses";
 import { SECTORS, type MaterialFilters, type MaterialLanguage, type MaterialType, type Sector, type SortOrder, type Term, type UploaderRole } from "./types";
 
 // Browse's filters live in the URL, so a filtered view can be shared and the
-// back button works: /?q=stack&uni=<id>&course=<id>&prof=Kim%20Minsu&year=2026
+// back button works: /browse?q=stack&uni=<id>&course=<id>&prof=Kim%20Minsu&year=2026
 // &term=fall&type=Lecture&lang=ko&sector=Law&by=professor&date=7d&sort=oldest.
 // Only what's set is written; with nothing set the URL stays clean.
 
@@ -62,6 +62,14 @@ export function noFilters(): BrowseFilters {
 export function defaultFilters(defaults: BrowseDefaults): BrowseFilters {
   return { ...noFilters(), universityId: defaults.universityId };
 }
+
+/**
+ * Every query parameter Browse reads (keep in step with readBrowseFilters below; a
+ * unit test checks). Browse used to live at /, so proxy.ts sends old /?… links that
+ * carry any of these to /browse with the same query. "university" is the old name
+ * of the University filter.
+ */
+export const BROWSE_PARAMS = ["q", "uni", "course", "prof", "year", "term", "type", "lang", "sector", "by", "date", "sort", "university"] as const;
 
 /**
  * The filters in a URL. Without `uni` Browse is on the user's university

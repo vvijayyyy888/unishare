@@ -217,7 +217,7 @@ function RenameInput({ label, onDone }: { label: string; onDone: (value: string 
         if (e.key === "Escape") finish(null);
       }}
       onBlur={() => finish(value)}
-      className="nodrag min-w-0 flex-1 rounded bg-white/90 px-1 text-black outline-none ring-2 ring-black/40"
+      className="nodrag min-w-0 flex-1 rounded bg-field/90 px-1 text-foreground outline-none ring-2 ring-foreground/40"
       style={{ font: "inherit" }}
     />
   );

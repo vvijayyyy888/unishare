@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { authErrorMessage, emailProblem, reportAuthError, safeNext, type AuthErrorDetails } from "@/lib/auth";
+import { AFTER_LOGIN, authErrorMessage, emailProblem, reportAuthError, safeNext, type AuthErrorDetails } from "@/lib/auth";
+import { afterLoginFor } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
@@ -21,7 +22,8 @@ const NOTICES: Record<string, { tone: "error" | "success" | "info"; text: string
 export default function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
+  // ?plan=pro (from the pricing section) leads to the early-access page after logging in.
+  const next = safeNext(params.get("next"), afterLoginFor(params.get("plan")));
   const notice = NOTICES[params.get("error") ?? params.get("message") ?? ""];
   const providerError = params.get("error_description");
 
@@ -88,7 +90,7 @@ export default function LoginForm() {
     }
   }
 
-  const signupHref = next !== "/" ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+  const signupHref = next !== AFTER_LOGIN ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
 
   return (
     <AuthCard

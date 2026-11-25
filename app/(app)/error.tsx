@@ -19,7 +19,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         <button type="button" onClick={() => retry()} className="btn-primary">
           Try again
         </button>
-        <Link href="/" className="btn-secondary">
+        <Link href="/browse" className="btn-secondary">
           Back to Browse
         </Link>
       </div>

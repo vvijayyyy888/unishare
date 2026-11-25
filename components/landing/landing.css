@@ -1,0 +1,269 @@
+/* Landing page (/). Plain classes with an lp- prefix: this project's Tailwind
+   loader treats every .css file as global CSS, so CSS modules aren't used.
+
+   Resting state first: it's what people who prefer reduced motion see, and what
+   shows before any animation starts. Motion is added only under
+   prefers-reduced-motion: no-preference, animates only transform and opacity,
+   and pauses when its block is off-screen or the tab is hidden ([data-paused],
+   set by LandingMotion.tsx). */
+
+:root {
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-motion-root][data-paused],
+[data-motion-root][data-paused] * {
+  animation-play-state: paused !important;
+}
+
+/* Sections below the hero: the browser skips their layout and painting until they
+   come near the screen, a large part of the work before the page can respond.
+   Until a section has been drawn, its height is an estimate (--lp-h on phones,
+   --lp-h-md from 768px wide, --lp-h-lg from 1024px; see section-size.ts); after that
+   the browser remembers the real one. In-page links draw every section first
+   (html[data-lp-all], see landing-script.ts), so their jumps land exactly. */
+.lp-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--lp-h, 1000px);
+}
+@media (min-width: 768px) {
+  .lp-section {
+    contain-intrinsic-size: auto var(--lp-h-md, 900px);
+  }
+}
+@media (min-width: 1024px) {
+  .lp-section {
+    contain-intrinsic-size: auto var(--lp-h-lg, 900px);
+  }
+}
+html[data-lp-all] .lp-section {
+  content-visibility: visible;
+}
+
+/* ---- Hero ---- */
+
+.lp-hero-word {
+  display: inline-block;
+}
+
+/* A dot grid behind the hero only, fading out towards the edges: the brand
+   gradient (accent 1 into accent 2), seen through a mask of dots. */
+.lp-hero-backdrop {
+  position: absolute;
+  inset: -24px;
+  pointer-events: none;
+  background: var(--gradient-brand);
+  opacity: var(--dot-opacity);
+  -webkit-mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  -webkit-mask-size: 24px 24px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  mask-size: 24px 24px, 100% 100%;
+  mask-composite: intersect;
+}
+
+/* ---- How it works: the lines between the steps ---- */
+
+.lp-how-connector {
+  position: absolute;
+  left: 23px;
+  top: 58px;
+  bottom: -38px;
+  width: 2px;
+  background: var(--border);
+  transform-origin: top;
+}
+@media (min-width: 768px) {
+  .lp-how-connector {
+    top: 23px;
+    bottom: auto;
+    left: 62px;
+    right: calc(-2rem + 14px);
+    width: auto;
+    height: 2px;
+    transform-origin: left;
+  }
+}
+
+/* ---- Shared library: the sample cards in a fan ---- */
+
+.lp-fan {
+  display: grid;
+  gap: 12px;
+  max-width: 24rem;
+  margin-inline: auto;
+}
+@media (min-width: 960px) {
+  .lp-fan {
+    position: relative;
+    display: block;
+    max-width: none;
+    height: 15.5rem;
+  }
+  .lp-fan-card {
+    position: absolute;
+    left: 50%;
+    top: 0.5rem;
+    width: 14.5rem;
+    margin-left: -7.25rem;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+}
+
+/* ---- Cards that react to the pointer (only with a mouse or trackpad; see LandingMotion.tsx) ---- */
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--foreground) 8%, transparent), transparent 70%);
+  transform: translate(var(--px, 0px), var(--py, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.spotlight-inverse::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--on-primary) 16%, transparent), transparent 70%);
+}
+.spotlight-card[data-pointer]::before {
+  opacity: 1;
+}
+
+/* ========================================================================== */
+/* Motion: only for people who haven't asked for reduced motion.              */
+/* ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Headline words rise in one after another, then the rest of the hero. */
+  /* Starts at 1% opacity, not 0, so the headline counts as painted from the first frame. */
+  .lp-hero-word {
+    animation: lp-word 0.75s var(--lp-ease) both;
+    animation-delay: calc(var(--i) * 70ms + 60ms);
+  }
+  .lp-hero-lead {
+    animation: lp-rise 0.8s var(--lp-ease) 0.55s both;
+  }
+  .lp-hero-stage {
+    animation: lp-rise 0.9s var(--lp-ease) 0.35s both;
+  }
+  /* The dot grid drifts slowly (one cell, then repeats). */
+  .lp-hero-backdrop {
+    animation: lp-drift 22s linear infinite;
+  }
+
+  /* Scroll reveal: html[data-reveal] is set before first paint (only when this will work);
+     LandingMotion marks each block [data-revealed] once it's in view. Uses the translate
+     property, so it never fights the tilt (transform) on the same cards. */
+  html[data-reveal] [data-reveal],
+  html[data-reveal] [data-reveal-group] > * {
+    --lp-delay: calc(var(--i, 0) * 60ms);
+    transition:
+      opacity 0.7s var(--lp-ease) var(--lp-delay),
+      translate 0.7s var(--lp-ease) var(--lp-delay),
+      transform 0.45s var(--lp-ease);
+  }
+  html[data-reveal] [data-reveal-group] > [data-pointer] {
+    transition:
+      opacity 0.7s var(--lp-ease) var(--lp-delay),
+      translate 0.7s var(--lp-ease) var(--lp-delay),
+      transform 0.12s linear;
+  }
+  html[data-reveal] [data-reveal]:not([data-revealed]),
+  html[data-reveal] [data-reveal-group]:not([data-revealed]) > * {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  /* The lines between the steps draw in, one after the other. */
+  html[data-reveal] .lp-how-connector {
+    transform: scaleY(0);
+    transition: transform 0.9s var(--lp-ease);
+    transition-delay: calc(var(--i) * 350ms + 250ms);
+  }
+  html[data-reveal] [data-revealed] .lp-how-connector {
+    transform: scaleY(1);
+  }
+  @media (min-width: 768px) {
+    html[data-reveal] .lp-how-connector {
+      transform: scaleX(0);
+    }
+    html[data-reveal] [data-revealed] .lp-how-connector {
+      transform: scaleX(1);
+    }
+  }
+
+  /* The sample cards fan out from a stack, then float gently. */
+  @media (min-width: 960px) {
+    html[data-reveal] .lp-fan:not([data-revealed]) {
+      opacity: 1;
+      translate: none;
+    }
+    html[data-reveal] .lp-fan-card {
+      transition: transform 0.9s var(--lp-ease);
+      transition-delay: calc(var(--i) * 60ms);
+    }
+    html[data-reveal] .lp-fan:not([data-revealed]) .lp-fan-card {
+      transform: translate(0, 1.5rem) rotate(0deg);
+    }
+  }
+  .lp-fan-inner {
+    animation: lp-float 6s var(--lp-ease-in-out) infinite alternate;
+    animation-delay: calc(var(--i) * -1.3s);
+  }
+
+  /* Pointer effects: a little tilt and lift, and buttons that lean towards the pointer. */
+  [data-tilt] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  }
+  html:not([data-reveal]) [data-tilt] {
+    transition: transform 0.45s var(--lp-ease);
+  }
+  [data-magnetic] {
+    transform: translate(var(--mx, 0px), var(--my, 0px));
+    transition:
+      transform 0.3s var(--lp-ease),
+      background-color 0.15s ease,
+      opacity 0.15s ease;
+  }
+  [data-magnetic]:active {
+    transform: translate(var(--mx, 0px), var(--my, 0px)) scale(0.96);
+  }
+}
+
+/* Pressed state for buttons, kept without motion too (no movement, just a darker tone). */
+@media (prefers-reduced-motion: reduce) {
+  [data-magnetic]:active {
+    opacity: 0.85;
+  }
+}
+
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+@keyframes lp-word {
+  from {
+    opacity: 0.01;
+    transform: translateY(0.4em);
+  }
+}
+@keyframes lp-drift {
+  to {
+    transform: translate(24px, 24px);
+  }
+}
+@keyframes lp-float {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}

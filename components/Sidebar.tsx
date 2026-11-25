@@ -16,7 +16,7 @@ export default function Sidebar() {
     >
       {/* Room on the left for the fixed sidebar toggle. */}
       <div className="flex h-14 items-center pl-14 pr-6">
-        <Link href="/" className="rounded-full text-xl font-bold tracking-tight">
+        <Link href="/browse" className="rounded-full text-xl font-bold tracking-tight">
           UniShare
         </Link>
       </div>

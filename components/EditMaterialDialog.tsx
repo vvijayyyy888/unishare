@@ -119,7 +119,7 @@ export default function EditMaterialDialog({ material, onClose }: { material: Ma
       aria-labelledby={`${id}-title`}
       onCancel={(e) => (busy ? e.preventDefault() : onClose())}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
     >
       <form onSubmit={save} noValidate className="space-y-4 p-6">
         <h2 id={`${id}-title`} className="text-lg font-semibold">

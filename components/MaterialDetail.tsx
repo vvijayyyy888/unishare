@@ -45,7 +45,7 @@ export default function MaterialDetail({
       ? { href: "/my-uploads", label: "Back to My uploads" }
       : from === "library"
         ? { href: "/library", label: "Back to Library" }
-        : { href: "/", label: "Back to Browse" };
+        : { href: "/browse", label: "Back to Browse" };
   const [visibility, setVisibility] = useState(material.visibility);
   const [appealing, setAppealing] = useState(false);
   const notice = material.moderationStatus === "active" ? null : MODERATION_NOTICE[material.moderationStatus];

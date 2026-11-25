@@ -809,7 +809,7 @@ function Editor({ root, materialId, title, onAskTutor }: MindMapEditorProps) {
                 pannable
                 zoomable
                 nodeColor={(n) => (n.type === "topic" ? (n.data.level === "sub" ? (n.data.line as string) : (n.data.fill as string)) : "transparent")}
-                maskColor={dark ? "rgb(0 0 0 / 0.55)" : "rgb(255 255 255 / 0.6)"}
+                maskColor="color-mix(in srgb, var(--background) 58%, transparent)"
                 style={{ background: palette.canvas }}
                 ariaLabel="Mini map"
               />

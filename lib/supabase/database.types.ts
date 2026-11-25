@@ -126,6 +126,13 @@ export type Database = {
           { foreignKeyName: "profile_courses_course_id_fkey"; columns: ["course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["id"] },
         ];
       };
+      plan_interest: {
+        Row: { user_id: string; plan: "free" | "pro"; created_at: string };
+        /** user_id defaults to the signed-in user. Rows can't be updated or deleted by clients. */
+        Insert: { user_id?: string; plan: "free" | "pro" };
+        Update: never;
+        Relationships: [];
+      };
       conversions: {
         Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
         Insert: never;

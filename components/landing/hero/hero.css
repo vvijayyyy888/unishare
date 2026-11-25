@@ -1,0 +1,329 @@
+/* The hero's story (components/landing/hero/). One layout for every width: sizes are
+   in canvas units (--u, 1/42 of the stage's width), so phones see the same scene,
+   scaled. Only transform and opacity animate: the shared keyframes are in
+   ../scenes/scenes.css, the hero's own ones below; timing is set inline by the
+   timeline (timeline-core.ts). Colours are the theme's tokens only. */
+
+/* The stage keeps a 16:10 space from the first paint (no layout shift). */
+.hs-box {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+.hs-layer,
+.hs-first,
+.hs-still {
+  position: absolute;
+  inset: 0;
+}
+/* The frames drawn on the server: the first one, or with reduced motion the still. */
+.hs-still {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-first {
+    display: none;
+  }
+  .hs-still {
+    display: block;
+  }
+}
+
+.hs-canvas {
+  --u: calc(100cqw / 42);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-size: var(--u);
+  line-height: 1.3;
+  background: var(--background);
+  color: var(--foreground);
+}
+.hs-canvas svg {
+  flex-shrink: 0;
+}
+
+/* ---- The app around the content: sidebar, step label, sample notice ---- */
+
+.hs-side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--u) * 7.8);
+  border-right: 1px solid var(--border);
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 0.55);
+}
+.hs-logo {
+  display: block;
+  padding: 0 0.4em 0.85em;
+  font-size: 1.1em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.hs-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-bottom: 0.25em;
+  padding: 0.42em 0.5em;
+  border-radius: 999px;
+  font-size: 0.88em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hs-nav[data-active] {
+  background: var(--subtle);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.hs-nav .sc-icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+.hs-count {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55em;
+  height: 1.55em;
+  padding: 0 0.3em;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.hs-step {
+  position: absolute;
+  left: calc(var(--u) * 0.6);
+  bottom: calc(var(--u) * 2.75);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  border-radius: 999px;
+  padding: 0.28em 0.75em 0.28em 0.3em;
+  font-size: 0.82em;
+  font-weight: 600;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--frame-shadow);
+  white-space: nowrap;
+}
+.hs-step b {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: var(--on-primary);
+  color: var(--primary);
+  font-size: 0.9em;
+}
+.hs-sample {
+  position: absolute;
+  left: calc(var(--u) * 0.6);
+  bottom: calc(var(--u) * 0.9);
+  z-index: 30;
+  border: 1px dashed var(--field-border);
+  border-radius: 999px;
+  padding: 0.12em 0.55em;
+  font-size: 0.7em;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--background);
+  white-space: nowrap;
+}
+
+/* ---- Pieces ---- */
+
+.hs-label {
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hs-shadow {
+  box-shadow: var(--frame-shadow);
+}
+/* A box that lifts a little (the hovered result card). */
+.hs-lift-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0.6em 1.4em -0.6em rgb(var(--shadow-rgb) / 0.35);
+  pointer-events: none;
+}
+/* Typed text, line by line: the text, and a cover over it that shrinks away. */
+.hs-type {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  white-space: nowrap;
+}
+.hs-mark {
+  position: absolute;
+  inset: -0.08em -0.22em;
+  z-index: -1;
+  border-radius: 0.25em;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  transform-origin: left;
+}
+/* A softer ring than the tour's around whatever the pointer clicks. */
+.hs-canvas .sc-ring {
+  border-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+  box-shadow: 0 0 0 0.3em color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+/* Placeholder lines while the summary is generated, and a sheen sweeping over them. */
+.hs-skel {
+  position: absolute;
+  display: block;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.hs-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hs-sheen > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--card) 55%, transparent), transparent);
+  transform: translateX(-100%);
+}
+
+/* The score ring: two halves of a disc turn into view (transform only), and a hole
+   in the middle holds the score. */
+.hs-ring {
+  position: relative;
+  width: 2.9em;
+  height: 2.9em;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+.hs-ring > i {
+  position: absolute;
+  inset: 0;
+}
+.hs-ring > i:nth-of-type(1) {
+  clip-path: inset(0 0 0 50%);
+}
+.hs-ring > i:nth-of-type(2) {
+  clip-path: inset(0 50% 0 0);
+}
+.hs-ring b {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--success);
+}
+.hs-ring > i:nth-of-type(1) b {
+  clip-path: inset(0 50% 0 0);
+}
+.hs-ring > i:nth-of-type(2) b {
+  clip-path: inset(0 0 0 50%);
+}
+.hs-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0.3em;
+  border-radius: 50%;
+  background: var(--card);
+}
+.hs-ring > span {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: 0.75em;
+  font-weight: 700;
+}
+.hs-ok {
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+.hs-ok svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+/* The mind map: a line from the centre to each branch (it grows outwards), and the
+   branch's label, centred on its point. */
+.hs-arm {
+  position: absolute;
+  height: 0.12em;
+  margin-top: -0.06em;
+  transform-origin: 0 50%;
+  transform: rotate(var(--a));
+}
+.hs-arm > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--muted);
+  transform-origin: 0 50%;
+}
+.hs-at {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.hs-node {
+  display: grid;
+  place-items: center;
+  height: 1.95em;
+  padding: 0 0.75em;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+.hs-node[data-center] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+/* ---- The hero's own keyframes ---- */
+
+@keyframes hs-lift {
+  to {
+    transform: translateY(calc(var(--u) * -0.4));
+  }
+}
+@keyframes hs-open {
+  from {
+    opacity: 0;
+    transform: scale(0.42);
+  }
+}
+@keyframes hs-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes hs-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(var(--r));
+  }
+}

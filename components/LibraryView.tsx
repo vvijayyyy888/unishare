@@ -521,7 +521,7 @@ function Empty({ view, searching, hasSubfolders }: { view: View; searching: bool
     <div className="rounded-3xl border border-dashed border-field-border px-6 py-14 text-center">
       <p className="text-sm text-muted">{text}</p>
       {view === "all" && !searching && (
-        <Link href="/" className="btn-primary mt-4 inline-flex">
+        <Link href="/browse" className="btn-primary mt-4 inline-flex">
           Browse materials
         </Link>
       )}
@@ -562,7 +562,7 @@ function NameDialog({
       aria-labelledby={`${id}-title`}
       onCancel={(e) => (busy ? e.preventDefault() : onClose())}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
     >
       <form
         onSubmit={async (e) => {

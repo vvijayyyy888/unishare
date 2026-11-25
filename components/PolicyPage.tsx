@@ -2,13 +2,12 @@ import Link from "next/link";
 import { COPYRIGHT_EMAIL } from "@/lib/moderation";
 import type { PolicyPage as Policy } from "@/lib/policy-text";
 
-/** Renders a policy (rules, copyright) from its data, with the draft notice and the contact address. */
+/** Renders a policy (rules, copyright, privacy, terms) from its data, with the draft notice, TODO markers and the contact address. */
 export default function PolicyPage({ policy, showContact = false }: { policy: Policy; showContact?: boolean }) {
   return (
     <article className="mx-auto max-w-3xl">
       <p className="mb-6 rounded-xl border border-dashed border-field-border bg-subtle px-4 py-2.5 text-sm text-muted">
-        <strong className="text-foreground">Draft.</strong> This text is a draft for a lawyer to review. It describes how UniShare is run and is not
-        legal advice.
+        <strong className="text-foreground">Draft for legal review, not legal advice.</strong> It describes how UniShare works today.
       </p>
       <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">{policy.title}</h1>
       <p className="mt-2 text-sm text-muted">
@@ -36,6 +35,11 @@ export default function PolicyPage({ policy, showContact = false }: { policy: Po
                       <li key={j}>{item}</li>
                     ))}
                   </ul>
+                ) : block.startsWith("TODO:") ? (
+                  <p key={i} className="rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm">
+                    <strong className="font-semibold text-danger">TODO:</strong>
+                    {block.slice("TODO:".length)}
+                  </p>
                 ) : (
                   <p key={i}>{block}</p>
                 ),
@@ -48,9 +52,14 @@ export default function PolicyPage({ policy, showContact = false }: { policy: Po
 
       <p className="mt-12 border-t border-border pt-6 text-sm text-muted">
         See also the{" "}
-        <Link href={policy.title.startsWith("Copyright") ? "/rules" : "/copyright"} className="link">
-          {policy.title.startsWith("Copyright") ? "community rules" : "copyright and takedown policy"}
-        </Link>
+        {policy.related.map((r, i) => (
+          <span key={r.href}>
+            {i > 0 && (i === policy.related.length - 1 ? " and the " : ", the ")}
+            <Link href={r.href} className="link">
+              {r.label}
+            </Link>
+          </span>
+        ))}
         .
       </p>
     </article>

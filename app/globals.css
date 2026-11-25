@@ -5,73 +5,102 @@
 
 /*
  * ---- Design tokens ----
- * Monochrome: the brand is black and white only. Green/red exist purely as
- * functional feedback (quiz answers, errors). Every text pair is WCAG AA;
- * form-field borders are darker than card borders to meet the 3:1 UI rule.
+ * Five main values per theme: primary, on-primary, text (--foreground),
+ * background and card, plus success. Everything else is derived from them:
+ * the neutrals are the text colour mixed into the background (muted 70%,
+ * placeholder 62%, field borders 48% (43% dark), borders 10% (14% dark), subtle
+ * washes 4.5–15%), hovers mix primary with the text colour, and the soft states
+ * are success mixed into the card. Red is kept for functional feedback only.
+ * Every text pair is WCAG AA (4.5:1); form-field borders and focus rings 3:1.
  */
 :root {
-  --background: #ffffff;
-  --card: #ffffff;
-  --field: #ffffff;
-  --foreground: #0a0a0a;
-  --muted: #5f5f5f;
-  --placeholder: #737373;
-  --border: #e5e5e5;
-  --field-border: #8f8f8f;
-
-  --primary: #0a0a0a;
-  --primary-hover: #262626;
+  --primary: #4f46e5;
   --on-primary: #ffffff;
-  --secondary: #efefef;
-  --secondary-hover: #e2e2e2;
-  --on-secondary: #0a0a0a;
+  --foreground: #0f172a;
+  --background: #f8fafc;
+  --card: #ffffff;
+  --success: #15803d;
+
+  --field: #ffffff;
+  --muted: #555b69;
+  --placeholder: #686d7a;
+  --border: #e1e3e7;
+  --field-border: #888d97;
+  --primary-hover: #423dc0;
+  /* Secondary text on primary-coloured surfaces. */
+  --on-primary-muted: #e6e5fb;
+  --secondary: #e9ebee;
+  --secondary-hover: #dee1e5;
+  --on-secondary: #0f172a;
   /* Hover wash and active pills */
-  --subtle: #f2f2f2;
+  --subtle: #eef0f3;
 
   --sidebar: #ffffff;
-  --sidebar-border: #e5e5e5;
-  --sidebar-active: #f2f2f2;
-  --sidebar-active-foreground: #0a0a0a;
+  --sidebar-border: #e1e3e7;
+  --sidebar-active: #eef0f3;
+  --sidebar-active-foreground: #0f172a;
 
-  --success: #2f6b45;
-  --success-soft: #edf5ef;
-  --success-border: #4f8a63;
+  --success-soft: #f1f7f3;
+  --success-border: #449964;
   --danger: #a3302f;
   --danger-soft: #faeeed;
   --danger-border: #c0504d;
+
+  /* Behind modal dialogs, and the colour of shadows (the text colour). */
+  --scrim: rgb(15 23 42 / 0.5);
+  --shadow-rgb: 15 23 42;
+
+  /* Landing page: accents (accent 1 is the primary; accent 2 a sky cyan beside
+     it; accent 3 a soft tint of accent 1), the brand gradient (the hero's dot
+     grid is drawn in it), and the product mockups' window shadow. */
+  --accent-1: var(--primary);
+  --accent-2: #0ea5e9;
+  --accent-3: color-mix(in srgb, var(--accent-1) 10%, var(--card));
+  --gradient-brand: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  --dot-opacity: 0.3;
+  --frame-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 24px 60px -24px rgb(var(--shadow-rgb) / 0.24);
 
   color-scheme: light;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --card: #141414;
-  --field: #141414;
-  --foreground: #f5f5f5;
-  --muted: #a3a3a3;
-  --placeholder: #8c8c8c;
-  --border: #262626;
-  --field-border: #6b6b6b;
+  --primary: #818cf8;
+  --on-primary: #0b1020;
+  --foreground: #e5e7eb;
+  --background: #0b1020;
+  --card: #131a2e;
+  --success: #4ade80;
 
-  --primary: #f5f5f5;
-  --primary-hover: #d4d4d4;
-  --on-primary: #0a0a0a;
-  --secondary: #1f1f1f;
-  --secondary-hover: #2a2a2a;
-  --on-secondary: #f5f5f5;
-  --subtle: #1f1f1f;
+  --field: #131a2e;
+  --muted: #9fa2aa;
+  --placeholder: #898d96;
+  --border: #2a2e3c;
+  --field-border: #696c77;
+  --primary-hover: #9fa7f4;
+  --on-primary-muted: #1e2443;
+  --secondary: #212634;
+  --secondary-hover: #2c303e;
+  --on-secondary: #e5e7eb;
+  --subtle: #1b202f;
 
-  --sidebar: #0a0a0a;
-  --sidebar-border: #262626;
-  --sidebar-active: #1f1f1f;
-  --sidebar-active-foreground: #f5f5f5;
+  --sidebar: #0b1020;
+  --sidebar-border: #2a2e3c;
+  --sidebar-active: #1b202f;
+  --sidebar-active-foreground: #e5e7eb;
 
-  --success: #7cc495;
-  --success-soft: #13241a;
-  --success-border: #4f9a6a;
+  --success-soft: #1a3339;
+  --success-border: #359461;
   --danger: #ec8a86;
   --danger-soft: #2a1414;
   --danger-border: #b8524e;
+
+  --scrim: rgb(2 4 12 / 0.65);
+  --shadow-rgb: 0 0 0;
+
+  --accent-2: #38bdf8;
+  --accent-3: color-mix(in srgb, var(--accent-1) 16%, var(--card));
+  --dot-opacity: 0.35;
+  --frame-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.4), 0 24px 60px -24px rgb(var(--shadow-rgb) / 0.75);
 
   color-scheme: dark;
 }
@@ -88,6 +117,7 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
+  --color-on-primary-muted: var(--on-primary-muted);
   --color-secondary: var(--secondary);
   --color-secondary-hover: var(--secondary-hover);
   --color-on-secondary: var(--on-secondary);
@@ -102,6 +132,7 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-border: var(--danger-border);
+  --color-scrim: var(--scrim);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -116,6 +147,11 @@
   :focus-visible {
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
+  }
+  /* On primary-coloured surfaces (the Pro plan, the call to action) the ring takes
+     their text colour, which contrasts with them. */
+  .on-primary-surface :focus-visible {
+    outline-color: var(--on-primary);
   }
 
   ::placeholder {
@@ -446,5 +482,28 @@ dialog.sheet[open]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .file-pane {
     transition: none;
+  }
+}
+
+/* ---- Landing and legal pages ---- */
+/* The site header: solid at the top of the page, slightly translucent with a border once scrolled
+   (data-scrolled is set by ScrollWatcher in components/landing/HeaderClient.tsx). */
+.site-header {
+  border-bottom: 1px solid transparent;
+  background-color: var(--background);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.site-header[data-scrolled] {
+  border-bottom-color: var(--border);
+  background-color: color-mix(in srgb, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+/* In-page links on the landing page scroll smoothly (only there, and only if motion is welcome). */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-landing]) {
+    scroll-behavior: smooth;
   }
 }

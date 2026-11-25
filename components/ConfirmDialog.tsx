@@ -57,7 +57,7 @@ export default function ConfirmDialog({
         // A click on the backdrop (the dialog element itself) closes it.
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
     >
       <div className="p-6">
         <h2 id="confirm-title" className="text-lg font-semibold">

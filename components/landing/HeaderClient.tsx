@@ -1,0 +1,137 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import Icon from "./Icon";
+import IntentLink from "./IntentLink";
+
+/** The header's words (from lib/landing.ts, passed in by SiteHeader so this code ships without the page's text). */
+export interface HeaderText {
+  login: string;
+  start: string;
+  openApp: string;
+  menu: string;
+  closeMenu: string;
+  links: readonly { label: string; href: string }[];
+}
+
+// ---- Signed in? ----
+// The Supabase session cookie is readable by the page (it isn't httpOnly). Its
+// presence is enough to swap "Log in" for "Open UniShare"; the app itself still
+// checks the session properly. The server always renders the signed-out buttons,
+// so the page stays static.
+const noSubscription = () => () => {};
+const hasSessionCookie = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie);
+const useLikelySignedIn = () => useSyncExternalStore(noSubscription, hasSessionCookie, () => false);
+
+export function HeaderAuth({ t }: { t: HeaderText }) {
+  const signedIn = useLikelySignedIn();
+  if (signedIn) {
+    return (
+      <IntentLink href="/browse" className="btn-primary" data-magnetic="">
+        {t.openApp}
+      </IntentLink>
+    );
+  }
+  return (
+    <>
+      <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
+        {t.login}
+      </IntentLink>
+      <IntentLink href="/signup" className="btn-primary" data-magnetic="">
+        {t.start}
+      </IntentLink>
+    </>
+  );
+}
+
+// ---- Phone menu ----
+
+export function HeaderMenu({ t }: { t: HeaderText }) {
+  const [open, setOpen] = useState(false);
+  const signedIn = useLikelySignedIn();
+  const panelId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
+  return (
+    <div className="md:hidden">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="grid h-10 w-10 place-items-center rounded-full hover:bg-subtle"
+      >
+        <Icon name={open ? "close" : "menu"} />
+        <span className="sr-only">{open ? t.closeMenu : t.menu}</span>
+      </button>
+      <div
+        ref={panelRef}
+        id={panelId}
+        hidden={!open}
+        className="absolute inset-x-0 top-full border-b border-border bg-background px-4 pb-5 pt-2 shadow-sm"
+      >
+        <nav aria-label="Main">
+          <ul className="space-y-1">
+            {t.links.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 text-base font-medium hover:bg-subtle">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="mt-3 border-t border-border pt-4">
+          {signedIn ? (
+            <IntentLink href="/browse" onClick={() => setOpen(false)} className="btn-primary w-full">
+              {t.openApp}
+            </IntentLink>
+          ) : (
+            <IntentLink href="/login" onClick={() => setOpen(false)} className="btn-secondary w-full">
+              {t.login}
+            </IntentLink>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- Translucent bar after scrolling ----
+
+/** A marker at the top of the page: once it scrolls out of view, the header gets data-scrolled. */
+export function ScrollWatcher({ headerId }: { headerId: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const marker = ref.current;
+    const header = document.getElementById(headerId);
+    if (!marker || !header || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => header.toggleAttribute("data-scrolled", !entry.isIntersecting));
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [headerId]);
+  return <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-6" />;
+}
