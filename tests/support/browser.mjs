@@ -6,10 +6,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-export function launchBrowser() {
+/**
+ * The landing page's log in pop-up opens by itself when a visitor arrives (once per browser session). The checks start
+ * as a visitor who has already seen it, so it doesn't cover the page; the pop-up's own checks pass keepArrivalPopup to
+ * browser.newContext (newPage goes through it too) to see it as a new visitor does.
+ */
+export async function launchBrowser() {
   const executablePath = process.env.E2E_BROWSER_PATH;
   const channel = process.env.E2E_BROWSER ?? (process.platform === "win32" ? "msedge" : "chrome");
-  return chromium.launch(executablePath ? { executablePath, headless: true } : { channel, headless: true });
+  const browser = await chromium.launch(executablePath ? { executablePath, headless: true } : { channel, headless: true });
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async ({ keepArrivalPopup = false, ...options } = {}) => {
+    const context = await newContext(options);
+    if (!keepArrivalPopup) {
+      await context.addInitScript(() => {
+        try {
+          sessionStorage.setItem("unishare-auth-popup", "1");
+        } catch {
+          // No storage on this page (about:blank): nothing to open there anyway.
+        }
+      });
+    }
+    return context;
+  };
+  return browser;
 }
 
 /** Screenshots go to the system temp folder, never into the repo. */

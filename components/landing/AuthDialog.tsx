@@ -3,8 +3,12 @@
 import "./auth-dialog.css";
 import Link from "next/link";
 import { Suspense, useEffect, useId, useRef } from "react";
+import { whenGoogleKnown } from "@/components/auth/GoogleButton";
 import LoginForm from "@/components/auth/LoginForm";
 import Icon from "./Icon";
+
+/** Resolves once the pop-up can be drawn complete: whether it has a Google button is known, or `ms` have passed. */
+export const ready = (ms: number) => whenGoogleKnown(ms);
 
 /**
  * The landing page's log in pop-up: one card in two halves over the dimmed page. On the left the
@@ -13,9 +17,9 @@ import Icon from "./Icon";
  * animation. A native modal <dialog>: Esc closes it, and so do the X and a click on the dimmed
  * area. The page behind is inert but not locked: it still scrolls. On phones the right half is
  * hidden and the card fills the width. AuthDialogHost loads this (with its styles and the form)
- * on the first click.
+ * when it first opens: on arrival, or on a click.
  */
-export default function AuthDialog({ onClose }: { onClose: () => void }) {
+export default function AuthDialog({ onClose, arrival = false }: { onClose: () => void; arrival?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -23,11 +27,11 @@ export default function AuthDialog({ onClose }: { onClose: () => void }) {
     const dialog = ref.current;
     if (!dialog) return;
     // The browser puts the focus on the first thing in the dialog, which is the close button (it comes first in
-    // the markup, and sits in the corner): not a field, as on a phone the keyboard would cover the card. With a
-    // mouse on a wide screen the email field is made ready to type in just after.
+    // the markup, and sits in the corner): not a field, as on a phone the keyboard would cover the card. When a
+    // visitor asked for it with a mouse on a wide screen, the email field is made ready to type in just after.
     if (!dialog.open) dialog.showModal();
-    if (!matchMedia("(max-width: 767px), (pointer: coarse)").matches) dialog.querySelector<HTMLInputElement>("input")?.focus();
-  }, []);
+    if (!arrival && !matchMedia("(max-width: 767px), (pointer: coarse)").matches) dialog.querySelector<HTMLInputElement>("input")?.focus();
+  }, [arrival]);
 
   return (
     <dialog

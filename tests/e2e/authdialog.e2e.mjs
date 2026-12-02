@@ -1,4 +1,5 @@
-// The landing page's log in pop-up. Start free (top bar, hero, bottom banner) and the phone menu's Log in open it. It is a card
+// The landing page's log in pop-up. It opens by itself a moment after a visitor arrives (once per browser session), and Start free
+// (top bar, hero, bottom banner) and the phone menu's Log in open it too. It is a card
 // in two halves: the form on the left, an empty gradient panel on the right (not drawn on phones). The page behind still scrolls
 // while it is open; Esc, the X and a click on the dimmed area close it. The landing page's top bar has no separate Log in (the
 // legal pages keep theirs). Without JavaScript the links go to their pages. No form is submitted and Google is not clicked.
@@ -9,9 +10,10 @@ import { launchBrowser, watchErrors } from "../support/browser.mjs";
 const { check, error, finish } = reporter();
 const pageErrors = [];
 
-async function open(browser, { width, height = 800, scheme = "light", reduced = true, js = true }) {
+// arrival: keep the pop-up that greets a new visitor (the other checks start as one who has seen it).
+async function open(browser, { width, height = 800, scheme = "light", reduced = true, js = true, arrival = false }) {
   const phone = width < 768;
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, javaScriptEnabled: js, ...(reduced ? { reducedMotion: "reduce" } : {}), ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+  const context = await browser.newContext({ keepArrivalPopup: arrival, viewport: { width, height }, colorScheme: scheme, javaScriptEnabled: js, ...(reduced ? { reducedMotion: "reduce" } : {}), ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   const page = await context.newPage();
   watchErrors(page, `authdialog ${width}`, pageErrors);
   await page.goto(`${BASE}/`, { waitUntil: "load" });
@@ -56,6 +58,66 @@ const barLinks = (page) => page.evaluate(() => [...document.querySelectorAll("he
 
 const browser = await launchBrowser();
 try {
+  // ---- On arrival it opens by itself, once per browser session ----
+  {
+    const page = await open(browser, { width: 1280, arrival: true });
+    await opened(page);
+    await page.waitForTimeout(300);
+    const s = await state(page);
+    check("1280 px: a new visitor gets the pop-up by itself a moment after the page opens, over the landing page, without the focus jumping into a field", s.open && s.url === "/" && s.inViewport && s.art.shown && s.focus !== "login-email" && s.focus !== "login-password", JSON.stringify(s));
+    await page.keyboard.press("Escape");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForTimeout(3000);
+    check("once closed, it does not come back by itself when the page is reloaded in the same tab", !(await isOpen(page)));
+    await page.locator("header a[data-auth]:visible").click();
+    await opened(page);
+    check("Start free still opens it again", await isOpen(page));
+    await page.context().close();
+  }
+  {
+    const page = await open(browser, { width: 390, height: 844, arrival: true });
+    await opened(page);
+    await page.waitForTimeout(300);
+    const s = await state(page);
+    check("390 px: a new visitor gets it on arrival too, as one column inside the screen, with no field focused", s.open && !s.art.shown && s.inViewport && s.focus !== "login-email" && s.overflow <= 0, JSON.stringify(s));
+    await page.context().close();
+  }
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, keepArrivalPopup: true });
+    const page = await context.newPage();
+    watchErrors(page, "authdialog legal arrival", pageErrors);
+    await page.goto(`${BASE}/privacy`, { waitUntil: "load" });
+    await page.waitForTimeout(3000);
+    check("the legal pages do not open it by themselves", !(await isOpen(page)));
+    await context.close();
+  }
+
+  // ---- A slow answer about Google doesn't make the arrival pop-up jump ----
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, keepArrivalPopup: true });
+    await context.addInitScript(() => {
+      window.__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const page = await context.newPage();
+    watchErrors(page, "authdialog slow", pageErrors);
+    await page.route("**/auth/v1/settings", async (route) => {
+      await new Promise((r) => setTimeout(r, 900));
+      await route.continue();
+    });
+    await page.goto(`${BASE}/`, { waitUntil: "load" });
+    await opened(page);
+    const hasGoogle = () => page.evaluate(() => document.querySelector("dialog.lp-auth").textContent.includes("Google"));
+    const atOpen = await hasGoogle();
+    await page.waitForTimeout(2000);
+    const later = await hasGoogle();
+    const cls = await page.evaluate(() => +window.__cls.toFixed(4));
+    check("390 px: when the answer about Google sign-in is slow, the arrival pop-up waits for it and opens complete: nothing in it jumps", atOpen === later && cls < 0.01, JSON.stringify({ atOpen, later, cls }));
+    await context.close();
+  }
+
   // ---- The top bar: no separate Log in on the landing page, Start free stays; the legal pages keep their Log in ----
   {
     const page = await open(browser, { width: 1280 });
