@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useEffect, useRef } from "react";
+import IntentLink from "./landing/IntentLink";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 import { MENU_TOGGLE_EVENT } from "./SidebarToggle";
 
@@ -59,9 +59,10 @@ export default function MobileNav() {
         className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar p-0 text-foreground backdrop:bg-scrim/80 md:hidden"
       >
         <div className="flex h-14 items-center justify-between px-5">
-          <Link href="/browse" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
+          {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
+          <IntentLink href="/" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
             UniShare
-          </Link>
+          </IntentLink>
           <button
             type="button"
             onClick={close}

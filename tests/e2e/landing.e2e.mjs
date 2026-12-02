@@ -250,7 +250,38 @@ try {
     browse: [...document.querySelectorAll("#app-sidebar nav a")].find((a) => a.textContent?.includes("Browse"))?.getAttribute("href"),
     legal: ["/privacy", "/terms", "/rules", "/copyright"].every((h) => document.querySelector(`main ~ footer a[href='${h}']`)),
   }));
-  check("the app's logo and Browse link go to /browse; its footer links the legal pages", appLinks.logo === "/browse" && appLinks.browse === "/browse" && appLinks.legal, JSON.stringify(appLinks));
+  check("the app's logo goes to / and its Browse link to /browse; its footer links the legal pages", appLinks.logo === "/" && appLinks.browse === "/browse" && appLinks.legal, JSON.stringify(appLinks));
+  await app.goto(`${BASE}/library`);
+  await app.locator("#app-sidebar a").first().click();
+  await app.waitForURL(`${BASE}/browse`, { timeout: 30000 });
+  check("signed in: clicking the app's logo ends on Browse (/ sends signed-in users on)", app.url() === `${BASE}/browse`, app.url());
+
+  // ---- Signed out: the app's logo leads back to the landing page ----
+  {
+    const desktop = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    watchErrors(desktop, "app signed out", pageErrors);
+    await desktop.goto(`${BASE}/browse`);
+    await desktop.locator("#app-sidebar a").first().click();
+    await desktop.waitForSelector("#hero-title", { timeout: 30000 });
+    const fromSidebar = new URL(desktop.url()).pathname;
+    const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+    watchErrors(phone, "app signed out phone", pageErrors);
+    await phone.goto(`${BASE}/browse`);
+    await phone.locator(".app-topbar-brand").tap();
+    await phone.waitForSelector("#hero-title", { timeout: 30000 });
+    const fromTopBar = new URL(phone.url()).pathname;
+    await phone.goto(`${BASE}/browse`, { waitUntil: "load" });
+    await phone.waitForTimeout(1500); // the menu button works once the page has hydrated
+    await phone.locator("button[aria-label='Open menu']").tap();
+    await phone.waitForSelector("dialog.drawer[open]", { timeout: 10000 });
+    await phone.locator("dialog.drawer a").first().tap();
+    await phone.waitForSelector("#hero-title", { timeout: 30000 });
+    const fromMenu = new URL(phone.url()).pathname;
+    check("signed out: the logo in Browse (sidebar, phone top bar, phone menu) goes back to the landing page", fromSidebar === "/" && fromTopBar === "/" && fromMenu === "/", JSON.stringify({ fromSidebar, fromTopBar, fromMenu }));
+    await desktop.context().close();
+    await phone.context().close();
+  }
+
 
   // ---- The Pro plan is gone: old links keep working ----
   // /early-access moves to / for good (a next.config redirect, before any sign-in check), with or without a query.
