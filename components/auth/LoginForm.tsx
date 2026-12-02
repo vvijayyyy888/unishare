@@ -18,7 +18,8 @@ const NOTICES: Record<string, { tone: "error" | "success" | "info"; text: string
   "password-updated": { tone: "success", text: "Your password was updated. Log in with your new password." },
 };
 
-export default function LoginForm() {
+/** The log in form: the /login page, or (embedded) the log in pop-up of the landing page, without a heading and frame of its own. */
+export default function LoginForm({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   // Other query parameters (an old ?plan=pro link, for one) are ignored.
@@ -93,6 +94,7 @@ export default function LoginForm() {
 
   return (
     <AuthCard
+      bare={embedded}
       title="Log in"
       subtitle={next === "/upload" ? "Log in to upload study materials." : "Welcome back to UniShare."}
       footer={

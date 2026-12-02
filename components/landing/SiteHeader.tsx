@@ -5,7 +5,7 @@ import { HeaderAuth, HeaderMenu, ScrollWatcher } from "./HeaderClient";
 
 const HEADER_ID = "site-header";
 
-/** The landing and legal pages' top bar: logo, section links, the colour theme switch, Log in and Start free, and a menu on phones (with the theme switch at its top). */
+/** The landing and legal pages' top bar: logo, section links, the colour theme switch, Log in and Start free (no separate Log in on the landing page: Start free opens the log in pop-up there), and a menu on phones (with the theme switch at its top). */
 export default function SiteHeader() {
   const t = landing.nav;
   return (

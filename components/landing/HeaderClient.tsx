@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "./Icon";
@@ -26,8 +27,14 @@ const noSubscription = () => () => {};
 const hasSessionCookie = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie);
 const useLikelySignedIn = () => useSyncExternalStore(noSubscription, hasSessionCookie, () => false);
 
+/**
+ * Log in and Start free, or Open UniShare when someone is probably signed in. On the landing page there is no
+ * separate Log in button: Start free (marked data-auth) opens the log in pop-up there (AuthDialogHost). The other
+ * pages keep both buttons, and without JavaScript the link goes to its page.
+ */
 export function HeaderAuth({ t }: { t: HeaderText }) {
   const signedIn = useLikelySignedIn();
+  const onLanding = usePathname() === "/";
   if (signedIn) {
     return (
       <IntentLink href="/browse" className="btn-primary max-md:min-h-11" data-magnetic="">
@@ -37,10 +44,12 @@ export function HeaderAuth({ t }: { t: HeaderText }) {
   }
   return (
     <>
-      <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
-        {t.login}
-      </IntentLink>
-      <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="">
+      {!onLanding && (
+        <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
+          {t.login}
+        </IntentLink>
+      )}
+      <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="" data-auth="login">
         {t.start}
       </IntentLink>
     </>
@@ -117,7 +126,7 @@ export function HeaderMenu({ t }: { t: HeaderText }) {
               {t.openApp}
             </IntentLink>
           ) : (
-            <IntentLink href="/login" onClick={() => setOpen(false)} className="btn-secondary min-h-11 w-full">
+            <IntentLink href="/login" data-auth="login" onClick={() => setOpen(false)} className="btn-secondary min-h-11 w-full">
               {t.login}
             </IntentLink>
           )}

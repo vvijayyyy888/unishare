@@ -328,15 +328,15 @@ try {
       const header = document.querySelector("header");
       const group = header.querySelector("[role=group]");
       const buttons = [...group.querySelectorAll("button")];
-      const login = [...header.querySelectorAll("a")].find((a) => a.textContent.trim() === "Log in");
+      const start = [...header.querySelectorAll("a")].find((a) => a.textContent.trim() === "Start free");
       const g = group.getBoundingClientRect();
-      const l = login.getBoundingClientRect();
+      const l = start.getBoundingClientRect();
       const h = header.getBoundingClientRect();
       return {
         shown: g.width > 0,
         names: buttons.map((b) => b.getAttribute("aria-label")),
         boxes: buttons.map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }),
-        beforeLogin: g.right < l.left && l.left - g.right < 24,
+        beforeStart: g.right < l.left && l.left - g.right < 24,
         inBar: g.left >= 0 && g.right <= innerWidth && g.top >= h.top && g.bottom <= h.bottom,
         headerHeight: Math.round(h.height),
         navOneLine: header.querySelector("nav ul").getBoundingClientRect().height < 50,
@@ -348,7 +348,7 @@ try {
     const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
     await page.locator("header [role=group] button[aria-label='Light theme']:visible").click();
     const light = await page.evaluate(() => !document.documentElement.classList.contains("dark"));
-    check(`${width} px: the theme switch is in the top bar just before Log in (three 32 px buttons), the bar stays 64 px high with its links on one line and nothing wider than the screen, and the footer has none`, v.shown && JSON.stringify(v.names) === JSON.stringify(["Light theme", "Dark theme", "System theme"]) && v.boxes.every((b) => b === "32x32") && v.beforeLogin && v.inBar && Math.abs(v.headerHeight - 64) <= 2 && v.navOneLine && v.pageOverflow <= 0 && v.footerSwitches === 0, JSON.stringify(v));
+    check(`${width} px: the theme switch is in the top bar just before Start free (three 32 px buttons), the bar stays 64 px high with its links on one line and nothing wider than the screen, and the footer has none`, v.shown && JSON.stringify(v.names) === JSON.stringify(["Light theme", "Dark theme", "System theme"]) && v.boxes.every((b) => b === "32x32") && v.beforeStart && v.inBar && Math.abs(v.headerHeight - 64) <= 2 && v.navOneLine && v.pageOverflow <= 0 && v.footerSwitches === 0, JSON.stringify(v));
     check(`${width} px: the top bar's Dark button turns the page dark and Light turns it back`, dark && light, JSON.stringify({ dark, light }));
     await page.context().close();
   }

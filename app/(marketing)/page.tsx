@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import InlineScript from "@/components/InlineScript";
+import AuthDialogHost from "@/components/landing/AuthDialogHost";
 import LandingMotion from "@/components/landing/LandingMotion";
 import { landingScript } from "@/components/landing/landing-script";
 import SiteFooter from "@/components/landing/SiteFooter";
@@ -41,6 +42,7 @@ export default function LandingPage() {
       </main>
       <SiteFooter />
       <LandingMotion />
+      <AuthDialogHost />
     </>
   );
 }

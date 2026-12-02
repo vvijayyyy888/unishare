@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { BASE_URL, loadEnv } from "../support/env.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TESTS = ["landing", "tour", "mobile", "hero", "features", "showcase", "not-found", "headers", "upload", "browse", "books", "moderation", "ai"];
+const TESTS = ["landing", "tour", "mobile", "hero", "features", "authdialog", "showcase", "not-found", "headers", "upload", "browse", "books", "moderation", "ai"];
 
 loadEnv();
 const only = process.argv.slice(2);
