@@ -136,6 +136,50 @@ try {
     await page.context().close();
   }
 
+  // ---- A click on a feature block takes the visitor back up to "or browse materials without an account", which pops ----
+  const nudge = async (page, nth, how = "click") => {
+    await page.waitForFunction(() => window.__lpMotion === true, null, { timeout: 30000 });
+    const card = page.locator("#features li[data-nudge-browse]").nth(nth);
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    const before = await page.evaluate(() => Math.round(scrollY));
+    const t0 = Date.now();
+    if (how === "tap") await card.tap();
+    else await card.click();
+    await page.waitForFunction(() => document.getElementById("hero-browse")?.hasAttribute("data-pop"), null, { timeout: 8000 });
+    const ms = Date.now() - t0;
+    const info = await page.evaluate(() => {
+      const link = document.getElementById("hero-browse");
+      const r = link.getBoundingClientRect();
+      const cs = getComputedStyle(link);
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), headerBottom: Math.round(document.querySelector("header").getBoundingClientRect().bottom), vh: innerHeight, scrollY: Math.round(scrollY), animation: cs.animationName, running: link.getAnimations().some((a) => a.animationName === "lp-pop" && a.playState === "running"), bg: cs.backgroundColor };
+    });
+    return { before, ms, ...info };
+  };
+  const gone = (page) => page.waitForFunction(() => !document.getElementById("hero-browse").hasAttribute("data-pop"), null, { timeout: 5000 }).then(() => true, () => false);
+  const onScreen = (n) => n.top >= n.headerBottom && n.bottom <= n.vh;
+  {
+    const page = await open(browser, { width: 1280 });
+    const n = await nudge(page, 2);
+    check("1280 px: a click on the Quiz block scrolls up so \"or browse materials without an account\" is fully on screen under the top bar, and it pops (the lp-pop animation runs)", n.scrollY < n.before && onScreen(n) && n.animation === "lp-pop" && n.running, JSON.stringify(n));
+    const ended = await gone(page);
+    const n2 = await nudge(page, 8);
+    check("1280 px: the pop stops by itself, and the wide Public or private block does the same", ended && n2.scrollY < n2.before && onScreen(n2) && n2.running, JSON.stringify({ ended, n2 }));
+    await page.context().close();
+  }
+  {
+    const page = await open(browser, { width: 390 });
+    const n = await nudge(page, 1, "tap");
+    check("390 px: a tap on a block in the swipe row does the same: back up to the link, on screen, popping", n.scrollY < n.before && onScreen(n) && n.animation === "lp-pop" && n.running, JSON.stringify(n));
+    await page.context().close();
+  }
+  {
+    const page = await open(browser, { width: 1280, reduced: true });
+    const n = await nudge(page, 2);
+    check("1280 px reduced motion: the page jumps at once (no smooth scroll) and the link is highlighted without moving (no animation)", n.scrollY < n.before && onScreen(n) && n.ms < 2500 && n.animation === "none" && n.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(n));
+    await page.context().close();
+  }
+
   check("no errors in the pages", pageErrors.length === 0, pageErrors[0]);
 } catch (err) {
   error(err);

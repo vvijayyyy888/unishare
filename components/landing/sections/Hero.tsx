@@ -6,7 +6,9 @@ import { landing } from "@/lib/landing";
  * Text first, all centred: the headline (its words rise in one after another), one
  * sentence, the two buttons and a link for people who only want to look around. The main
  * button, "Start free", is the big one (.lp-cta in landing.css); "See how it works" is
- * smaller and quieter (.lp-cta-quiet).
+ * smaller and quieter (.lp-cta-quiet). That link
+ * (#hero-browse, .lp-browse) is italic; a click on a feature block scrolls back up to it and
+ * gives it a pop (LandingMotion.tsx).
  *
  * The empty .lp-hero-end at the very end is a marker: the hero stays hidden until it has been
  * read (see .lp-hero-inner in landing.css), so a slow connection can't show a half-arrived,
@@ -40,8 +42,8 @@ export default function Hero() {
             {t.secondary}
           </a>
         </div>
-        <p className="lp-hero-lead mt-3 text-sm text-muted">
-          <IntentLink href="/browse" className="link inline-flex min-h-12 items-center font-normal text-muted">
+        <p className="lp-hero-lead mt-3 text-muted">
+          <IntentLink href="/browse" id="hero-browse" className="link lp-browse inline-flex min-h-12 items-center font-normal text-muted">
             {t.browse}
           </IntentLink>
         </p>

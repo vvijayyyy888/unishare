@@ -63,6 +63,52 @@ export default function LandingMotion() {
     );
   }, []);
 
+  // A click on a feature block (Features.tsx) takes the visitor back up to "or browse materials
+  // without an account" and gives it a pop (a plain highlight with reduced motion). Mouse and touch
+  // only: the link itself is a normal link at the top of the page, reachable by keyboard.
+  useEffect(() => {
+    let timer = 0;
+    let frame = 0;
+    const onClick = (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      // Not for a click on something inside the block that has its own action, or the end of selecting text.
+      if (!target?.closest("[data-nudge-browse]") || target.closest("a, button, input, select, textarea, summary") || window.getSelection()?.toString()) return;
+      const link = document.getElementById("hero-browse");
+      if (!link) return;
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      link.removeAttribute("data-pop");
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      link.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
+      // Pop once it has stopped moving (a smooth scroll has no end event everywhere).
+      let last = Number.NaN;
+      let still = 0;
+      const started = performance.now();
+      const wait = () => {
+        const top = link.getBoundingClientRect().top;
+        still = top === last ? still + 1 : 0;
+        last = top;
+        if (still < 6 && performance.now() - started < 2500) {
+          frame = requestAnimationFrame(wait);
+          return;
+        }
+        // Sections drawn on the way can move the target: if it isn't fully on screen, go to it once more.
+        const r = link.getBoundingClientRect();
+        if (r.top < 70 || r.bottom > innerHeight) link.scrollIntoView({ behavior: "instant", block: "center" });
+        void link.offsetWidth; // so an animation that ran a moment ago starts over
+        link.setAttribute("data-pop", "");
+        timer = window.setTimeout(() => link.removeAttribute("data-pop"), 1900);
+      };
+      frame = requestAnimationFrame(wait);
+    };
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("click", onClick);
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   // Pause loops that are off-screen, and everything while the tab is hidden.
   useEffect(() => {
     const roots = [...document.querySelectorAll<HTMLElement>("[data-motion-root]")];

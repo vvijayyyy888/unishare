@@ -141,6 +141,28 @@ html[data-lp-all] .lp-section {
   font-size: 1rem;
   line-height: 1.2;
 }
+/* "Or browse materials without an account": bigger than the small print it was (14px) on tablets and
+   desktops (18 to 21px), and italic (Geist has no italic, so the browser slants the regular letters). The
+   padding and round shape give its pop a pill to fill. */
+.lp-browse {
+  padding-inline: 0.875rem;
+  border-radius: 999px;
+  font-size: clamp(1.125rem, 1.04rem + 0.45vw, 1.3125rem);
+  font-style: italic;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+/* On a phone it is small but easy to see: 16px, on one line from about 340px wide (two even lines below that). */
+@media (max-width: 767px) {
+  .lp-browse {
+    padding-inline: 0.625rem;
+    font-size: 1rem;
+  }
+}
+/* The feature blocks answer a click (LandingMotion.tsx); the pointer cursor also makes iOS send the tap. */
+[data-nudge-browse] {
+  cursor: pointer;
+}
 @media (max-width: 639px) {
   .lp-hero-actions {
     flex-direction: column;
@@ -411,6 +433,10 @@ html[data-lp-all] .lp-section {
   .lp-hero-backdrop {
     animation: lp-drift 22s linear infinite;
   }
+  /* "Or browse materials..." after a click on a feature block (LandingMotion.tsx): a double pop. */
+  .lp-browse[data-pop] {
+    animation: lp-pop 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+  }
 
   /* Scroll reveal: html[data-reveal] is set before first paint (only when this will work);
      LandingMotion marks each block [data-revealed] once it's in view. Uses the translate
@@ -495,6 +521,10 @@ html[data-lp-all] .lp-section {
   .lp-cta-quiet {
     transition: none;
   }
+  /* The browse link after a click on a feature block: highlighted, not moving. */
+  .lp-browse[data-pop] {
+    background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
 }
 
 @keyframes lp-rise {
@@ -512,6 +542,23 @@ html[data-lp-all] .lp-section {
 @keyframes lp-drift {
   to {
     transform: translate(24px, 24px);
+  }
+}
+@keyframes lp-pop {
+  0%,
+  100% {
+    transform: scale(1);
+    background-color: transparent;
+  }
+  30% {
+    transform: scale(1.1);
+    background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+  55% {
+    transform: scale(0.98);
+  }
+  75% {
+    transform: scale(1.04);
   }
 }
 @keyframes lp-fan-float {

@@ -363,6 +363,32 @@ try {
     await context.close();
   }
 
+  // ---- The footer: Product, Legal and Support side by side in one row at every width (beside the brand from 1024 px) ----
+  for (const width of [320, 360, 390, 412, 768, 1024, 1280]) {
+    const page = await open(browser, { width });
+    const v = await page.evaluate(() => {
+      const footer = document.querySelector("footer.lp-footer");
+      const navs = [...footer.querySelectorAll("nav[aria-label]")].filter((n) => n.querySelector("h2"));
+      const rects = navs.map((n) => n.getBoundingClientRect());
+      const brand = footer.querySelector(".lp-foot-logo").closest("div").getBoundingClientRect();
+      return {
+        titles: navs.map((n) => n.querySelector("h2").textContent.trim()),
+        tops: rects.map((r) => Math.round(r.top)),
+        lefts: rects.map((r) => Math.round(r.left)),
+        rights: rects.map((r) => Math.round(r.right)),
+        widths: rects.map((r) => Math.round(r.width)),
+        brand: { top: Math.round(brand.top), bottom: Math.round(brand.bottom), right: Math.round(brand.right) },
+        vw: innerWidth,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    const oneRow = v.titles.length === 3 && new Set(v.tops).size === 1;
+    const inOrder = v.lefts[0] < v.lefts[1] && v.lefts[1] < v.lefts[2] && v.rights[0] <= v.lefts[1] && v.rights[1] <= v.lefts[2] && v.rights[2] <= v.vw;
+    const brandOk = width >= 1024 ? v.brand.right <= v.lefts[0] && Math.abs(v.brand.top - v.tops[0]) <= 2 : v.brand.bottom <= v.tops[0];
+    check(`${width} px: the footer's ${v.titles.join(", ")} are in one row ${width >= 1024 ? "beside" : "under"} the brand, each at least 80 px wide, and nothing goes sideways`, oneRow && inOrder && brandOk && v.widths.every((w) => w >= 80) && v.overflow <= 0, JSON.stringify(v));
+    await page.context().close();
+  }
+
   check("no errors in the pages", pageErrors.length === 0, pageErrors[0]);
 } catch (err) {
   error(err);

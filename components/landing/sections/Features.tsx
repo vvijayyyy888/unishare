@@ -8,6 +8,7 @@ function Card({ icon, title, text, index, wide = false }: { icon: IconName; titl
   return (
     <li
       data-tilt=""
+      data-nudge-browse=""
       className={`spotlight-card group relative overflow-hidden rounded-3xl border border-border bg-card p-6 ${wide ? "sm:col-span-2 lg:col-span-4 lg:flex lg:items-center lg:gap-8 lg:p-8" : ""}`}
       style={{ "--i": index % 4 } as React.CSSProperties}
     >
@@ -22,7 +23,7 @@ function Card({ icon, title, text, index, wide = false }: { icon: IconName; titl
   );
 }
 
-/** Eight feature cards, and a wide ninth block for privacy and moderation. */
+/** Eight feature cards, and a wide ninth block for privacy and moderation. A click on any of them takes the visitor back up to "or browse materials without an account" (LandingMotion.tsx). */
 export default function Features() {
   const t = landing.features;
   return (
