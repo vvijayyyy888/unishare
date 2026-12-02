@@ -14,7 +14,6 @@ import {
   type AuthErrorDetails,
 } from "@/lib/auth";
 import type { UniversityChoice } from "@/lib/courses";
-import { afterLoginFor } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/client";
 import type { UploaderRole } from "@/lib/types";
 import UniversityPicker from "../UniversityPicker";
@@ -26,8 +25,8 @@ type Errors = Partial<Record<"fullName" | "email" | "password" | "university", s
 export default function SignupForm() {
   const router = useRouter();
   const params = useSearchParams();
-  // ?plan=pro (from the pricing section) leads to the early-access page once signed in.
-  const next = safeNext(params.get("next"), afterLoginFor(params.get("plan")));
+  // Other query parameters (an old ?plan=pro link, for one) are ignored.
+  const next = safeNext(params.get("next"));
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");

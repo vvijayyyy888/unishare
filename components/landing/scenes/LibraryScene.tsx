@@ -23,7 +23,7 @@ export default function LibraryScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.library.address}
-      active="library"
+      active="Library"
       labels={labels}
       top={<span className="sc-h">{l.title}</span>}
       overlay={

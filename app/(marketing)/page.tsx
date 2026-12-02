@@ -9,7 +9,6 @@ import Features from "@/components/landing/sections/Features";
 import FeatureTour from "@/components/landing/sections/FeatureTour";
 import Hero from "@/components/landing/sections/Hero";
 import HowItWorks from "@/components/landing/sections/HowItWorks";
-import Pricing from "@/components/landing/sections/Pricing";
 import Showcase from "@/components/landing/sections/Showcase";
 import { landing } from "@/lib/landing";
 import "@/components/landing/landing.css";
@@ -37,7 +36,6 @@ export default function LandingPage() {
         <HowItWorks />
         <FeatureTour />
         <Showcase />
-        <Pricing />
         <Faq />
         <CtaBand />
       </main>

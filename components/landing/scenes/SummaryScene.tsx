@@ -28,7 +28,7 @@ export default function SummaryScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.summary.address}
-      active="browse"
+      active="Browse"
       labels={labels}
       top={
         <>

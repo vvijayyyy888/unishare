@@ -245,7 +245,7 @@ export const PRIVACY: PolicyPage = {
 
 export const TERMS: PolicyPage = {
   title: "Terms of service",
-  updated: "2026-11-19",
+  updated: "2026-12-01",
   related: [
     { href: "/privacy", label: "privacy policy" },
     { href: "/rules", label: "community rules" },
@@ -299,7 +299,7 @@ export const TERMS: PolicyPage = {
       id: "price",
       heading: "Price",
       body: [
-        "UniShare is free. A Pro plan is planned. Joining the early-access list doesn't commit you to anything, and nothing is charged. If paid plans arrive, their terms will be shown before anyone pays.",
+        "UniShare is free to use right now.",
       ],
     },
     {

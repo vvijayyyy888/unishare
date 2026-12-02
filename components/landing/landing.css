@@ -41,26 +41,256 @@ html[data-lp-all] .lp-section {
   content-visibility: visible;
 }
 
-/* ---- Hero ---- */
+/* ---- Hero: text first, all centred ---- */
 
 .lp-hero-word {
   display: inline-block;
 }
 
+/* The hero is drawn only once all of it has arrived. Centred text is re-centred as more of it streams
+   in (first a lone word in the middle, then the whole headline), which moved the headline on a slow
+   connection. .lp-hero-end is the last thing in the hero, so until it exists everything before it is
+   hidden: hidden boxes keep their place in the layout and don't count as layout shifts. A browser that
+   doesn't know :has() skips the rule and simply draws the hero as it arrives. */
+.lp-hero-inner:not(:has(> .lp-hero-end)) > * {
+  visibility: hidden;
+}
+.lp-hero-end {
+  display: none;
+}
+
 /* A dot grid behind the hero only, fading out towards the edges: the brand
-   gradient (accent 1 into accent 2), seen through a mask of dots. */
+   gradient (accent 1 into accent 2), seen through a mask of dots. Shown at every width,
+   phones included; where motion is allowed it drifts slowly (lp-drift, in the motion block below). */
 .lp-hero-backdrop {
   position: absolute;
   inset: -24px;
   pointer-events: none;
   background: var(--gradient-brand);
   opacity: var(--dot-opacity);
-  -webkit-mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  -webkit-mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 70% at 50% 38%, #000 25%, transparent 75%);
   -webkit-mask-size: 24px 24px, 100% 100%;
   -webkit-mask-composite: source-in;
-  mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 60% at 72% 38%, #000 25%, transparent 75%);
+  mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 70% at 50% 38%, #000 25%, transparent 75%);
   mask-size: 24px 24px, 100% 100%;
   mask-composite: intersect;
+}
+
+/* The headline: 46px on the narrowest phones (320px), 54px at 390px and 64px from about 475px
+   wide, wrapped into balanced lines (about 16 to 22 characters where the width allows; the max
+   width is in em, so it follows the size). */
+.lp-hero-title {
+  max-width: 13.5em;
+  font-size: clamp(2.9rem, 0.6125rem + 11.4vw, 4rem);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+/* One sentence, a little larger than before (17px up to 20px), about 55 characters a line. */
+.lp-hero-sub {
+  max-width: 33em;
+  font-size: clamp(1.0625rem, 1rem + 0.45vw, 1.25rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* The buttons: side by side and centred; stacked on phones (under 640px), the main one first. */
+.lp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem 1rem;
+  margin-top: 2.5rem;
+}
+/* The main call to action: 60px tall, 19px type, a soft glow in the brand colour. Colours (and the
+   hover colour) come from .btn-primary; the top bar's button is the plain one. */
+.lp-cta {
+  min-height: 3.75rem;
+  padding-inline: 2.5rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  /* A soft glow: it reaches about 14px below the button (it used to be about 30px, which on a phone
+     spread behind the second button). */
+  box-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.2),
+    0 6px 14px -6px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+/* The stronger glow on hover is for mouse devices only: on a phone a tap would leave it on. */
+@media (hover: hover) {
+  .lp-cta:hover {
+    box-shadow:
+      0 1px 2px rgb(var(--shadow-rgb) / 0.2),
+      0 8px 18px -6px color-mix(in srgb, var(--primary) 60%, transparent);
+  }
+}
+.lp-cta:active {
+  background: color-mix(in srgb, var(--primary-hover) 90%, black);
+  box-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.2),
+    0 2px 6px -4px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.lp-cta:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 4px;
+}
+/* The second button: smaller (52px, 16px type) and plain, so it doesn't compete with the first. */
+.lp-cta-quiet {
+  min-height: 3.25rem;
+  padding-inline: 2rem;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+@media (max-width: 639px) {
+  .lp-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 22.5rem;
+  }
+}
+
+/* Section headings (Features, How it works, See it up close, Shared library, FAQ and the final
+   call to action): fluid, 34px on a phone growing to 55px from about 820px wide, in short balanced lines. */
+.lp-h2 {
+  font-size: clamp(2.1rem, 0.9rem + 5vw, 3.45rem);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+/* The dots of the Features and How it works rows exist for phones only (the phone block below shows them). */
+.lp-feat-dots,
+.lp-how-dots {
+  display: none;
+}
+
+/* ---- Phones (under 768px) only ----
+   Every rule in this block is inside max-width: 767px, so desktop and tablet are untouched.
+   Plain unlayered rules, so they win over the Tailwind utilities on the same elements
+   (py-20, sm:py-28 and so on) without depending on the order of the stylesheets. */
+@media (max-width: 767px) {
+  /* Sections: 48px above and below, not 80px (112px from 640px). */
+  .lp-pad {
+    padding-block: 3rem;
+  }
+  /* The footer: links and logo are 44px targets, with no extra gaps between the links. */
+  .lp-foot-logo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .lp-footer nav ul > li {
+    margin-block: 0;
+  }
+  .lp-footer nav a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  /* Features: one horizontal swipe row instead of the stacked cards (FeatureRow.tsx adds the
+     region, the arrow keys and the dots). The row runs to the screen's edges so the next card
+     peeks in on the right; the first card lines up with the page's gutter (--g). Cards are
+     80% of the screen (84% under 360px), at most 340px, all as tall as the tallest. The
+     4px above and below leave room for the focus ring, drawn inside. */
+  .lp-feat-scroller,
+  .lp-how-scroller {
+    --g: 1rem;
+    position: relative;
+    margin: calc(3rem - 4px) calc(-1 * var(--g)) 0;
+    padding: 4px var(--g);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--g);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lp-feat-scroller::-webkit-scrollbar,
+  .lp-how-scroller::-webkit-scrollbar {
+    display: none;
+  }
+  .lp-feat-scroller:focus-visible,
+  .lp-how-scroller:focus-visible {
+    outline-offset: -2px;
+  }
+  .lp-feat-row,
+  .lp-how-row {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    margin: 0;
+  }
+  .lp-feat-row > li,
+  .lp-how-row > li {
+    flex: 0 0 min(340px, 80vw);
+    scroll-snap-align: start;
+  }
+  /* Revealed by fading only: a card rising into the row would be cut by its edge. */
+  html[data-reveal] .lp-feat-row[data-reveal-group]:not([data-revealed]) > * {
+    translate: none;
+  }
+  .lp-feat-dots,
+  .lp-how-dots {
+    display: flex;
+    justify-content: center;
+  }
+  .lp-feat-dot,
+  .lp-how-dot {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 44px;
+  }
+  .lp-feat-dot > span,
+  .lp-how-dot > span {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--field-border);
+  }
+  .lp-feat-dot[aria-current] > span,
+  .lp-how-dot[aria-current] > span {
+    width: 18px;
+    background: var(--foreground);
+  }
+  /* How it works: the three steps are one swipe row too (FeatureRow.tsx with name="how"; the rules
+     above are shared with the Features row, under the lp-how-* names). Each step is a card like a
+     Features card, and there are no lines between the steps here: the numbers lead. */
+  .lp-how-connector {
+    display: none;
+  }
+  .lp-how-steps > li {
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    background: var(--card);
+    padding: 1.5rem;
+  }
+  /* Revealed by fading only: a step rising into the row would be cut by its edge. */
+  html[data-reveal] .lp-how-row[data-reveal]:not([data-revealed]) {
+    translate: none;
+  }
+  /* The colour theme switch at the top of the phone menu: 44px targets. */
+  .lp-menu-theme [role="group"] button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* The Features and How it works rows on phones: the page's gutter is 24px from 640px (sm:px-6), and on the
+   smallest screens (under 360px) the cards take a little more of the width. */
+@media (min-width: 640px) and (max-width: 767px) {
+  .lp-feat-scroller,
+  .lp-how-scroller {
+    --g: 1.5rem;
+  }
+}
+@media (max-width: 359px) {
+  .lp-feat-row > li,
+  .lp-how-row > li {
+    flex-basis: min(340px, 84vw);
+  }
 }
 
 /* ---- How it works: the lines between the steps ---- */
@@ -86,29 +316,60 @@ html[data-lp-all] .lp-section {
   }
 }
 
-/* ---- Shared library: the sample cards in a fan ---- */
-
-.lp-fan {
-  display: grid;
-  gap: 12px;
-  max-width: 24rem;
-  margin-inline: auto;
+/* ---- Shared library: five sample cards in one fan, at every width ----
+   The box is a size container, so every length here comes from the fan's own width (cqw),
+   not the screen's, and there are no breakpoints: as the fan gets narrower the cards get
+   narrower (down to 64% of it) and overlap more, so the row always fits.
+     card width  --w    = min(300px, 64cqw, what still leaves 16px of every card behind)
+     step        --step = min(45% of a card, (width - card - 2 x pad) / (cards - 1))
+   The turn and the drop of the outer cards follow the step (atan2 turns a length into an
+   angle: 3deg per place at the full 135px step), so a tighter fan is also a flatter one and
+   never leaves its box. The height is reserved from the same numbers (no layout shift) and
+   rounded up to whole pixels, so the sections below don't land on half pixels. --pad is
+   the room the turned outer cards need at the sides, --room the room the float needs above
+   and below. Without trig or round() the cards stay straight in a fixed allowance. */
+.lp-fan-box {
+  container-type: inline-size;
+  margin-top: 3.5rem;
 }
-@media (min-width: 960px) {
+.lp-fan {
+  --n: 5;
+  --pad: 12px;
+  --room: 8px;
+  --w: min(300px, 64cqw, calc(100cqw - 2 * var(--pad) - (var(--n) - 1) * 16px));
+  --step: min(calc(var(--w) * 0.45), calc((100cqw - var(--w) - 2 * var(--pad)) / (var(--n) - 1)));
+  /* Taller when narrower (the titles wrap): 12rem fits the longest sample on the narrowest
+     card (280px screens), 10.5rem a full 300px card. */
+  --h: clamp(10.5rem, calc(16.5rem - var(--w) * 0.35), 12rem);
+  --drop: calc(var(--step) * 0.06);
+  --turn: 0deg;
+  position: relative;
+  height: calc(var(--h) + 2 * var(--room) + 3rem);
+}
+@supports (rotate: atan2(1px, 1px)) and (height: round(up, 1.5px, 1px)) {
   .lp-fan {
-    position: relative;
-    display: block;
-    max-width: none;
-    height: 15.5rem;
+    --turn: atan2(var(--step), 2580px);
+    height: round(up, calc(var(--h) + 2 * var(--room) + 2 * var(--drop) + var(--w) * 0.5 * sin(2 * var(--turn))), 1px);
   }
-  .lp-fan-card {
-    position: absolute;
-    left: 50%;
-    top: 0.5rem;
-    width: 14.5rem;
-    margin-left: -7.25rem;
-    transform: translate(var(--x), var(--y)) rotate(var(--r));
-  }
+}
+.lp-fan-card {
+  position: absolute;
+  top: calc(var(--room) + var(--a) * var(--drop));
+  left: calc(50% - var(--w) / 2 + var(--o) * var(--step));
+  width: var(--w);
+  height: var(--h);
+  rotate: calc(var(--o) * var(--turn));
+}
+.lp-fan-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.08), var(--frame-shadow);
 }
 
 /* ---- Cards that react to the pointer (only with a mouse or trackpad; see LandingMotion.tsx) ---- */
@@ -128,9 +389,6 @@ html[data-lp-all] .lp-section {
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
-.spotlight-inverse::before {
-  background: radial-gradient(circle, color-mix(in srgb, var(--on-primary) 16%, transparent), transparent 70%);
-}
 .spotlight-card[data-pointer]::before {
   opacity: 1;
 }
@@ -148,9 +406,6 @@ html[data-lp-all] .lp-section {
   }
   .lp-hero-lead {
     animation: lp-rise 0.8s var(--lp-ease) 0.55s both;
-  }
-  .lp-hero-stage {
-    animation: lp-rise 0.9s var(--lp-ease) 0.35s both;
   }
   /* The dot grid drifts slowly (one cell, then repeats). */
   .lp-hero-backdrop {
@@ -197,23 +452,11 @@ html[data-lp-all] .lp-section {
     }
   }
 
-  /* The sample cards fan out from a stack, then float gently. */
-  @media (min-width: 960px) {
-    html[data-reveal] .lp-fan:not([data-revealed]) {
-      opacity: 1;
-      translate: none;
-    }
-    html[data-reveal] .lp-fan-card {
-      transition: transform 0.9s var(--lp-ease);
-      transition-delay: calc(var(--i) * 60ms);
-    }
-    html[data-reveal] .lp-fan:not([data-revealed]) .lp-fan-card {
-      transform: translate(0, 1.5rem) rotate(0deg);
-    }
-  }
+  /* The sample cards float, each at its own pace (Showcase.tsx) so they drift out of step:
+     a few pixels up and down and a fraction of a degree, on top of their place in the fan
+     (that is on the card, this on its inside). Paused off-screen ([data-motion-root]). */
   .lp-fan-inner {
-    animation: lp-float 6s var(--lp-ease-in-out) infinite alternate;
-    animation-delay: calc(var(--i) * -1.3s);
+    animation: lp-fan-float var(--fd) ease-in-out var(--fdelay) infinite alternate;
   }
 
   /* Pointer effects: a little tilt and lift, and buttons that lean towards the pointer. */
@@ -233,12 +476,24 @@ html[data-lp-all] .lp-section {
   [data-magnetic]:active {
     transform: translate(var(--mx, 0px), var(--my, 0px)) scale(0.96);
   }
+  .lp-cta {
+    transition:
+      transform 0.3s var(--lp-ease),
+      background-color 0.15s ease,
+      box-shadow 0.25s ease,
+      opacity 0.15s ease;
+  }
 }
 
-/* Pressed state for buttons, kept without motion too (no movement, just a darker tone). */
+/* Pressed state for buttons, kept without motion too (no movement, just a darker tone). The hero's
+   buttons also change their glow and colour at once instead of fading. */
 @media (prefers-reduced-motion: reduce) {
   [data-magnetic]:active {
     opacity: 0.85;
+  }
+  .lp-cta,
+  .lp-cta-quiet {
+    transition: none;
   }
 }
 
@@ -259,11 +514,11 @@ html[data-lp-all] .lp-section {
     transform: translate(24px, 24px);
   }
 }
-@keyframes lp-float {
+@keyframes lp-fan-float {
   from {
-    transform: translateY(-5px);
+    transform: translateY(calc(var(--fy) * -0.5)) rotate(calc(var(--fr) * -1));
   }
   to {
-    transform: translateY(5px);
+    transform: translateY(calc(var(--fy) * 0.5)) rotate(var(--fr));
   }
 }

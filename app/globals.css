@@ -148,7 +148,7 @@
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
-  /* On primary-coloured surfaces (the Pro plan, the call to action) the ring takes
+  /* On primary-coloured surfaces (the call to action) the ring takes
      their text colour, which contrasts with them. */
   .on-primary-surface :focus-visible {
     outline-color: var(--on-primary);

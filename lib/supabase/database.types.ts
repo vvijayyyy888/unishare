@@ -126,6 +126,7 @@ export type Database = {
           { foreignKeyName: "profile_courses_course_id_fkey"; columns: ["course_id"]; isOneToOne: false; referencedRelation: "courses"; referencedColumns: ["id"] },
         ];
       };
+      /** Dormant: the Pro early-access list was removed on 2026-12-01. The table stays, but nothing uses it. */
       plan_interest: {
         Row: { user_id: string; plan: "free" | "pro"; created_at: string };
         /** user_id defaults to the signed-in user. Rows can't be updated or deleted by clients. */

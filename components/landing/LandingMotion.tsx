@@ -41,7 +41,7 @@ export default function LandingMotion() {
     return () => observer.disconnect();
   }, []);
 
-  // In-page links (#pricing and so on): sections the browser hasn't drawn yet only
+  // In-page links (#faq and so on): sections the browser hasn't drawn yet only
   // have an estimated height, so a click on one draws them all first and the jump
   // lands exactly. The page's inline script (landing-script.ts) listens from the
   // start; this covers arriving here without a full page load. Like that one, it

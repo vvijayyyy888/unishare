@@ -81,6 +81,12 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The Pro plan's early-access page is gone: old links go to the landing page for good (308).
+  // Redirects run before proxy.ts, so this needs no sign-in, and a query string such as ?plan=pro
+  // is simply carried along and ignored.
+  async redirects() {
+    return [{ source: "/early-access", destination: "/", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

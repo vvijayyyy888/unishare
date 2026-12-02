@@ -1,46 +1,36 @@
-import { landing, type FeatureId } from "@/lib/landing";
-import SectionHeading from "../SectionHeading";
+import { landing } from "@/lib/landing";
+import { EmptyStage, TOUR_ORDER, tourCopy, tourItems } from "../scenes/TourBits";
+import TourPanel from "../scenes/TourPanel";
 import TourStage from "../scenes/TourStage";
-import { TourSkeleton } from "../scenes/TourShell";
 import { estimatedHeight } from "../section-size";
 
 /**
- * "Features in motion": an animated example per feature. The interactive stage
- * loads only when the section comes near (TourStage); the text version below is
- * part of the page, so it reads without JavaScript or animation.
+ * "See it up close": one large sheet with the list of features and an animated example
+ * of the active one. The interactive panel loads only when the section comes near
+ * (TourStage); until then the server draws the same panel as a picture of the first
+ * feature, so nothing moves when it arrives. Without JavaScript the features are listed
+ * as text.
  */
 export default function FeatureTour() {
   const t = landing.motion;
-  const ids = Object.keys(t.scenes) as FeatureId[];
   return (
-    <section id={t.id} aria-labelledby={`${t.id}-title`} className="scroll-mt-16 border-t border-border lp-section" style={estimatedHeight(920, 1230, 1190)}>
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
-        <SectionHeading id={`${t.id}-title`} eyebrow={t.eyebrow} title={t.title} text={t.text} />
-        <div className="mt-12">
-          <TourStage skeleton={<TourSkeleton />} />
+    <section id={t.id} aria-labelledby={`${t.id}-title`} className="scroll-mt-16 border-t border-border lp-section" style={estimatedHeight([653, 667], 1070, 957)}>
+      <div className="lp-pad mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <h2 id={`${t.id}-title`} className="lp-h2 text-center font-semibold tracking-tight" data-reveal="">
+          {t.title}
+        </h2>
+        <div className="mt-8 sm:mt-12">
+          <TourStage skeleton={<TourPanel index={0} items={tourItems} copy={tourCopy} stage={<EmptyStage />} />} />
         </div>
-        <details className="group mt-8 rounded-2xl border border-border bg-card">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-            {t.textVersion}
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </summary>
-          <dl className="grid gap-x-10 gap-y-6 border-t border-border px-5 py-6 sm:grid-cols-2">
-            {ids.map((id) => (
-              <div key={id}>
-                <dt className="text-sm font-semibold">{t.scenes[id].name}</dt>
-                <dd className="mt-1.5">
-                  <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted">
-                    {t.scenes[id].bullets.map((b) => (
-                      <li key={b}>{b}</li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
+        <noscript>
+          <ul className="mt-6 space-y-2 text-sm text-muted">
+            {TOUR_ORDER.map((id) => (
+              <li key={id}>
+                <b className="font-semibold text-foreground">{t.scenes[id].lead}.</b> {t.scenes[id].caption}
+              </li>
             ))}
-          </dl>
-        </details>
+          </ul>
+        </noscript>
       </div>
     </section>
   );

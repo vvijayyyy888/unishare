@@ -6,10 +6,10 @@ import { estimatedHeight } from "../section-size";
 export default function CtaBand() {
   const t = landing.cta;
   return (
-    <section aria-labelledby="cta-title" className="border-t border-border lp-section" style={estimatedHeight(490, 520, 520)}>
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+    <section aria-labelledby="cta-title" className="border-t border-border lp-section" style={estimatedHeight([481, 428], 587, 532)}>
+      <div className="lp-pad mx-auto max-w-6xl px-4 py-20 sm:px-6">
         <div className="on-primary-surface rounded-[2rem] bg-primary px-6 py-14 text-center text-on-primary sm:px-12 sm:py-20" data-reveal="">
-          <h2 id="cta-title" className="text-3xl font-semibold tracking-tight sm:text-5xl">
+          <h2 id="cta-title" className="lp-h2 font-semibold tracking-tight">
             {t.title}
           </h2>
           <p className="mx-auto mt-4 max-w-md text-base text-on-primary-muted sm:text-lg">{t.text}</p>
