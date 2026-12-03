@@ -7,12 +7,23 @@ export function AuthCard({
   subtitle,
   children,
   footer,
+  bare = false,
 }: {
   title: string;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Inside the log in pop-up of the landing page: no heading and no frame of its own, the pop-up has them. */
+  bare?: boolean;
 }) {
+  if (bare) {
+    return (
+      <div className="w-full">
+        {children}
+        {footer && <p className="mt-5 text-sm text-muted">{footer}</p>}
+      </div>
+    );
+  }
   return (
     <div className="mx-auto w-full max-w-md">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>

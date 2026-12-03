@@ -315,7 +315,7 @@ interface ProviderRequest extends GenerateOptions {
   timeoutMs: number;
 }
 
-interface ProviderImpl {
+export interface ProviderImpl {
   /** Whether JSON answers can be streamed (otherwise `complete` is used for them). */
   streamsJson: boolean;
   complete(req: ProviderRequest): Promise<string>;
@@ -453,7 +453,13 @@ function anthropicParams(req: ProviderRequest): Anthropic.Beta.MessageCreatePara
   };
 }
 
-const IMPLEMENTATIONS: Record<ProviderId, ProviderImpl> = { gemini, groq, anthropic };
+/** Exported so tests can put a fake streaming provider in place of a real one (tests/unit/ai). */
+export const IMPLEMENTATIONS: Record<ProviderId, ProviderImpl> = { gemini, groq, anthropic };
+
+/** Whether the provider can stream a JSON answer (Groq's JSON mode can't). */
+export function canStreamJson(provider: ProviderId): boolean {
+  return IMPLEMENTATIONS[provider].streamsJson;
+}
 
 function toAiError(err: unknown, provider: ProviderId, model?: string): AiError {
   if (err instanceof AiError) return err;

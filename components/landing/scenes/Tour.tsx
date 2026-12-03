@@ -3,83 +3,103 @@
 import "./scenes.css";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { landing } from "@/lib/landing";
-import Icon from "../Icon";
 import { SCENES } from "./registry";
-import { timeline, useSceneTimeline, type Anim } from "./timeline";
-import { captionClass, TabFace, TOUR_ORDER, TourShell, tabClass, tabsClass } from "./TourShell";
+import { timeline, useSceneTimeline } from "./timeline";
+import { TOUR_ORDER, tourCopy, tourItems } from "./TourBits";
+import TourPanel, { type PanelLive } from "./TourPanel";
 
 const t = landing.motion;
 
-const motionQuery = "(prefers-reduced-motion: reduce)";
-const subscribeMotion = (onChange: () => void) => {
-  const media = window.matchMedia(motionQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-};
-const useReducedMotion = () =>
+const useMedia = (query: string) =>
   useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia(motionQuery).matches,
+    (onChange) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
     () => false,
   );
 
+const COUNT = TOUR_ORDER.length;
+const wrap = (i: number) => (i + COUNT) % COUNT;
+
 /**
- * The feature tour: a stage with one animated scene per feature (only the active
- * one is mounted) and the list of features. It plays through the features one by
- * one, with a progress bar on the active one; it pauses while the pointer is over
- * the stage, when it's off-screen and when the tab is hidden. Keyboard focus coming
- * into the tour stops it (as carousels should); Space or Play starts it again. Arrow
- * keys change the feature.
- * With reduced motion nothing plays by itself: each scene shows its final frame,
- * and Replay plays it once.
+ * "See it up close", running: the feature list and a stage showing the active feature's
+ * animated scene (only that one is mounted). The first feature is active on load. While
+ * the section is on screen, the active scene plays once and the next feature takes over.
+ * Hovering the sheet, focus inside it, pressing on the stage, swiping the row, a hidden
+ * tab and scrolling away all freeze it. Choosing a feature (click, tap, arrow keys, the
+ * up and down buttons, the dots) plays that scene from the start and stops autoplay
+ * moving on until the visitor presses Play. With reduced motion nothing plays by itself:
+ * each scene shows its final frame, and Replay plays it once.
  */
 export default function Tour() {
-  const reduced = useReducedMotion();
+  const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const wide = useMedia("(min-width: 768px)");
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [run, setRun] = useState(0);
   const [replaying, setReplaying] = useState(false);
   const [hover, setHover] = useState(false);
+  const [focusIn, setFocusIn] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const [swiping, setSwiping] = useState(false);
   const [inView, setInView] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [announce, setAnnounce] = useState(false);
+  /** The visitor used the scene itself (Core concepts): it shows its final frame and is theirs now. */
+  const [engaged, setEngaged] = useState(false);
+  const [announce, setAnnounce] = useState("");
+  const [status, setStatus] = useState("");
 
-  const rootRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const swipeTick = useRef(0);
 
   const id = TOUR_ORDER[index];
-  const scene = SCENES[id];
+  const entry = SCENES[id];
   const text = t.scenes[id];
-  const tl = useMemo(() => timeline(scene.duration, scene.steps), [scene]);
+  const tl = useMemo(() => timeline(entry.duration, entry.steps), [entry]);
 
-  const running = (reduced ? replaying : playing) && !hover && inView && !hidden;
-  const still = reduced && !replaying;
+  // Hovering, focus inside, pressing the stage and swiping freeze autoplay (the scene and its clock).
+  // Once the visitor has chosen a feature, autoplay is off: its scene plays from the start, whatever
+  // the pointer or focus does, and just doesn't move on.
+  const frozenByVisitor = playing && (hover || focusIn || pressed || swiping);
+  const running = (reduced ? replaying : true) && !frozenByVisitor && inView && !hidden;
+  const still = (reduced && !replaying) || engaged;
 
   const go = useCallback((next: number, fromUser: boolean) => {
-    setIndex((next + TOUR_ORDER.length) % TOUR_ORDER.length);
+    const i = wrap(next);
+    setIndex(i);
     setRun((r) => r + 1);
     setReplaying(false);
-    if (fromUser) setAnnounce(true);
+    setEngaged(false);
+    if (fromUser) {
+      setPlaying(false);
+      setAnnounce(`${t.scenes[TOUR_ORDER[i]].name}. ${t.scenes[TOUR_ORDER[i]].lead}. ${t.scenes[TOUR_ORDER[i]].caption}`);
+      setStatus(t.autoplayOff);
+    }
   }, []);
 
-  useSceneTimeline({
+  const { progress } = useSceneTimeline({
     rootRef: stageRef,
     clockRef,
     sceneKey: `${id}-${run}`,
-    duration: scene.duration,
+    duration: entry.duration,
     running,
     still,
     onEnd: () => {
       if (reduced) setReplaying(false);
-      else go(index + 1, false);
+      else if (playing) go(index + 1, false);
     },
   });
 
-  // Off-screen and hidden-tab pauses.
+  // Scrolled away and hidden-tab pauses.
   useEffect(() => {
-    const el = rootRef.current;
+    const el = sheetRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.2 });
     observer.observe(el);
@@ -91,138 +111,123 @@ export default function Tour() {
     };
   }, []);
 
-  const replay = () => {
-    setRun((r) => r + 1);
-    if (reduced) setReplaying(true);
-    setAnnounce(true);
-  };
-  const togglePlay = () => {
-    if (reduced) replay();
-    else setPlaying((p) => !p);
+  // Phones: the active pill is always in view (centred), also while autoplay moves on.
+  useEffect(() => {
+    const row = rowRef.current;
+    const tab = tabRefs.current[index];
+    if (wide || !row || !tab || row.scrollWidth <= row.clientWidth) return;
+    row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
+  }, [index, wide, reduced]);
+
+  const releaseSwipe = () => {
+    const tick = ++swipeTick.current;
+    window.setTimeout(() => swipeTick.current === tick && setSwiping(false), 900);
   };
 
+  const select = (i: number) => go(i, true);
   const focusTab = (i: number) => {
-    const next = (i + TOUR_ORDER.length) % TOUR_ORDER.length;
+    const next = wrap(i);
     go(next, true);
     tabRefs.current[next]?.focus();
   };
 
+  const toggle = () => {
+    if (playing) {
+      setPlaying(false);
+      setStatus(t.autoplayOff);
+    } else {
+      // Pressing Play means "go on", whatever the pointer or focus is doing right now.
+      setPlaying(true);
+      setHover(false);
+      setFocusIn(false);
+      setStatus(t.autoplayOn);
+      // The scene already played to its end while autoplay was off: move on now.
+      if (progress() >= 1) go(index + 1, false);
+    }
+  };
+  const replay = () => {
+    setRun((r) => r + 1);
+    setEngaged(false);
+    setReplaying(true);
+  };
+  const interact = useCallback(() => {
+    setEngaged(true);
+    setPlaying(false);
+    setStatus(t.autoplayOff);
+  }, []);
+
+  // Arrow keys follow the list's direction: Up and Down in the column, Left and Right in the row.
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") focusTab(index + 1);
-    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") focusTab(index - 1);
+    const [prev, next] = wide ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+    if (e.key === next) focusTab(index + 1);
+    else if (e.key === prev) focusTab(index - 1);
     else if (e.key === "Home") focusTab(0);
-    else if (e.key === "End") focusTab(TOUR_ORDER.length - 1);
-    else if (e.key === " ") togglePlay();
+    else if (e.key === "End") focusTab(COUNT - 1);
     else return;
     e.preventDefault();
   };
 
-  // Keyboard focus arriving from outside stops the tour (a click doesn't: it isn't :focus-visible).
-  const onFocus = (e: React.FocusEvent) => {
-    const fromOutside = !rootRef.current?.contains(e.relatedTarget as Node | null);
-    if (fromOutside && (e.target as HTMLElement).matches(":focus-visible")) setPlaying(false);
-  };
-  // Space on a tab mustn't also click it (that happens on key up).
-  const onKeyUp = (e: React.KeyboardEvent) => {
-    if (e.key === " ") e.preventDefault();
+  const live: PanelLive = {
+    wide,
+    reduced,
+    playing,
+    clock: !still,
+    clockRef,
+    rowRef,
+    tabRef: (i, el) => void (tabRefs.current[i] = el),
+    onSelect: select,
+    onPrev: () => focusTab(index - 1),
+    onNext: () => focusTab(index + 1),
+    onToggle: toggle,
+    onReplay: replay,
+    onKeyDown,
+    announce,
+    status,
   };
 
-  const Scene = scene.Component;
-  const showPlay = !reduced;
-  const controlClass = "grid h-10 w-10 place-items-center rounded-full border border-border bg-card transition-colors hover:bg-subtle";
-
+  const Scene = entry.Component;
   return (
-    <div ref={rootRef} onFocus={onFocus}>
-      <TourShell
-        tabs={
-          <div role="tablist" aria-label={t.tablistLabel} className={tabsClass} onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
-            {TOUR_ORDER.map((tabId, i) => {
-              const active = i === index;
-              return (
-                <button
-                  key={tabId}
-                  ref={(el) => {
-                    tabRefs.current[i] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`tour-tab-${tabId}`}
-                  aria-selected={active}
-                  aria-controls="tour-panel"
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => go(i, true)}
-                  className={`${tabClass} ${active ? "border-border bg-card" : "border-transparent hover:bg-subtle"}`}
-                >
-                  <TabFace id={tabId} active={active} />
-                  {active && !still && (
-                    <span ref={clockRef} aria-hidden="true" className="absolute inset-x-3 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-foreground" />
-                  )}
-                </button>
-              );
-            })}
+    <TourPanel
+      index={index}
+      items={tourItems}
+      copy={tourCopy}
+      live={live}
+      sheetProps={{
+        ref: sheetRef,
+        onPointerEnter: (e) => e.pointerType === "mouse" && setHover(true),
+        onPointerLeave: () => setHover(false),
+        // Keyboard focus inside the sheet freezes autoplay; a tap or click that merely leaves focus on a button doesn't.
+        onFocus: (e) => {
+          if ((e.target as HTMLElement).matches(":focus-visible")) setFocusIn(true);
+        },
+        onBlur: (e) => {
+          if (!sheetRef.current?.contains(e.relatedTarget as Node | null)) setFocusIn(false);
+        },
+        // Swiping the row: frozen until the finger lifts and the row has settled. A new touch cancels a pending release.
+        onTouchStart: (e) => {
+          swipeTick.current++;
+          if (rowRef.current?.contains(e.target as Node)) setSwiping(true);
+        },
+        onTouchEnd: releaseSwipe,
+        onTouchCancel: releaseSwipe,
+        // Pressing on the stage: frozen while the pointer is down.
+        onPointerDown: (e) => {
+          if (!(e.target as HTMLElement).closest("#tour-panel")) return;
+          setPressed(true);
+          const release = () => setPressed(false);
+          window.addEventListener("pointerup", release, { once: true });
+          window.addEventListener("pointercancel", release, { once: true });
+        },
+      }}
+      stage={
+        // Everything in here runs on the scene's timeline.
+        <div ref={stageRef}>
+          {/* Only Core concepts can be used, so only it is exposed to screen readers; the others are pictures. */}
+          <div key={`${id}-${run}`} className="sc-stage tour-fade" aria-hidden={id === "concepts" ? undefined : true}>
+            <Scene t={tl} labels={text.labels} onInteract={interact} />
           </div>
-        }
-        stage={
-          <div
-            id="tour-panel"
-            role="tabpanel"
-            aria-labelledby={`tour-tab-${id}`}
-            tabIndex={0}
-            onKeyDown={onKeyDown}
-            onKeyUp={onKeyUp}
-            onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
-            onPointerLeave={() => setHover(false)}
-            className="rounded-2xl"
-          >
-            {/* Everything in here runs on the scene's timeline: the scene and its captions. */}
-            <div ref={stageRef}>
-              <div className="sc-stage" aria-hidden="true">
-                <Scene key={`${id}-${run}`} t={tl} labels={text.steps.map((s) => s.label)} />
-              </div>
-              <div className={`sc-captions ${captionClass}`} aria-hidden="true">
-                {text.steps.map((step, i) => {
-                  const next = tl.steps[i + 1];
-                  const anims: Anim[] = [i === 0 ? ["sc-in", 0, 1] : ["sc-in", tl.steps[i], 300]];
-                  if (next !== undefined) anims.push(["sc-out", next, 200]);
-                  const last = i === text.steps.length - 1;
-                  return (
-                    <p key={`${id}-${run}-${i}`} style={still ? (last ? undefined : { opacity: 0 }) : tl.play(...anims)}>
-                      <span className="font-semibold">{text.name}.</span> <span className="text-muted">{step.caption}</span>
-                    </p>
-                  );
-                })}
-              </div>
-            </div>
-            {/* For screen readers: announced when the visitor changes the feature, not while it plays by itself. */}
-            <p className="sr-only" aria-live={announce ? "polite" : "off"}>
-              {text.name}: {text.bullets.join(" ")}
-            </p>
-          </div>
-        }
-        controls={
-          <>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => focusTab(index - 1)} className={controlClass} aria-label={t.previous}>
-                <Icon name="prev" className="h-4 w-4" />
-              </button>
-              {showPlay && (
-                <button type="button" onClick={togglePlay} className={controlClass} aria-label={playing ? t.pause : t.play} aria-pressed={!playing}>
-                  <Icon name={playing ? "pause" : "play"} className="h-4 w-4" />
-                </button>
-              )}
-              <button type="button" onClick={() => focusTab(index + 1)} className={controlClass} aria-label={t.next}>
-                <Icon name="next" className="h-4 w-4" />
-              </button>
-              <button type="button" onClick={replay} className={controlClass} aria-label={t.replay}>
-                <Icon name="replay" className="h-4 w-4" />
-              </button>
-            </div>
-            <span className="text-xs text-muted" aria-hidden="true">
-              {index + 1} / {TOUR_ORDER.length}
-            </span>
-          </>
-        }
-      />
-    </div>
+        </div>
+      }
+    />
   );
 }

@@ -1,11 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { AFTER_LOGIN } from "@/lib/auth";
 import { BROWSE_PARAMS } from "@/lib/browse-filters";
-import { afterLoginFor } from "@/lib/plans";
 import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env";
 
 // Pages that need a signed-in user, and auth pages signed-in users should skip.
-const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library", "/early-access"];
+const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library", "/settings/account", "/settings/feedback"];
 const AUTH_ONLY = ["/login", "/signup"];
 /** Admin-only pages: outsiders get a 404, never a login prompt (the pages' existence isn't revealed). */
 const ADMIN = ["/admin"];
@@ -74,8 +74,8 @@ export async function proxy(request: NextRequest) {
   }
   if (signedIn && matches(pathname, AUTH_ONLY)) {
     const next = request.nextUrl.searchParams.get("next");
-    // Already signed in: the page they were heading to, or early access when they came from the Pro button.
-    return redirectTo(next && next.startsWith("/") && !next.startsWith("//") ? next : afterLoginFor(request.nextUrl.searchParams.get("plan")));
+    // Already signed in: the page they were heading to, or the usual place. Other query parameters are ignored.
+    return redirectTo(next && next.startsWith("/") && !next.startsWith("//") ? next : AFTER_LOGIN);
   }
   // Material pages: someone who can't see the material (deleted, someone else's private one,
   // hidden or removed by moderation, or a wrong link) gets a real 404 with the "no longer

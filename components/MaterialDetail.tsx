@@ -73,7 +73,7 @@ export default function MaterialDetail({
         },
       ];
 
-  // Until the student chooses, material pages open with the main sidebar closed (more room to read).
+  // Until the student chooses, material pages open with the main sidebar collapsed to icons (more room to read).
   useEffect(() => enterMaterialPage(), []);
 
   function select(tool: StudyTool) {

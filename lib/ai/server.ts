@@ -147,15 +147,28 @@ export async function generateCounted<T>(
   fn: () => Promise<T>,
   timer?: StepTimer,
 ): Promise<T> {
+  const counted = await claimCounted(ctx, tool, timer);
+  return counted(ctx.tool.signal, fn);
+}
+
+/**
+ * generateCounted in two steps, for answers that are streamed: the use is claimed first (so the
+ * daily limit is still a normal error, sent before the stream opens), then the returned function runs
+ * the generation with the same rule: if `signal` is aborted (the student cancelled) before a result
+ * exists, the use is given back; other failures still count.
+ */
+export async function claimCounted(ctx: Pick<AiRequestContext<unknown>, "supabase">, tool: AiTool, timer?: StepTimer) {
   const claim = () => claimAiCall(ctx.supabase, tool);
   const claimId = timer ? await timer.time("claim daily call", claim) : await claim();
   console.info(`[ai] AI call: ${tool}`);
-  try {
-    return await fn();
-  } catch (err) {
-    if (ctx.tool.signal?.aborted) await refundAiCall(claimId);
-    throw err;
-  }
+  return async <T>(signal: AbortSignal | undefined, fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (signal?.aborted) await refundAiCall(claimId);
+      throw err;
+    }
+  };
 }
 
 /** Uses left today for the signed-in user (null when unknown). */

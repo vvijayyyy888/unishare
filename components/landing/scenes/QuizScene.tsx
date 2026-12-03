@@ -18,7 +18,7 @@ export default function QuizScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.quiz.address}
-      active="browse"
+      active="Browse"
       labels={labels}
       top={
         <>

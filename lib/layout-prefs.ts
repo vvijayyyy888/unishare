@@ -1,4 +1,4 @@
-// Layout preferences: the main sidebar (open / closed) and, on material pages,
+// Layout preferences: the main sidebar (open / collapsed to icons) and, on material pages,
 // the file pane (shown / collapsed). Remembered per device in localStorage.
 //
 // The state lives on <html> as data-sidebar="closed" / data-file-pane="collapsed",
@@ -12,7 +12,7 @@ export const FILE_PANE_KEY = "unishare:file-pane";
 
 /**
  * Runs in <head> before first paint. No saved choice yet: the sidebar is open,
- * except on material pages, which start with it closed for a larger view.
+ * except on material pages, which start with it collapsed for a larger view.
  */
 export const layoutScript = `(function(){try{var r=document.documentElement,s=null,f=null;try{s=localStorage.getItem(${JSON.stringify(
   SIDEBAR_KEY,
@@ -52,7 +52,7 @@ export function isSidebarOpen(): boolean {
   return document.documentElement.dataset.sidebar !== "closed";
 }
 
-/** Open or close the main sidebar. `remember: false` is for page defaults, not the student's choice. */
+/** Open the main sidebar, or collapse it to icons. `remember: false` is for page defaults, not the student's choice. */
 export function setSidebarOpen(open: boolean, { remember = true } = {}) {
   const root = document.documentElement;
   if (open) delete root.dataset.sidebar;
@@ -65,7 +65,7 @@ export function toggleSidebar() {
   setSidebarOpen(!isSidebarOpen());
 }
 
-// Material pages start with the sidebar closed until the student has chosen.
+// Material pages start with the sidebar collapsed until the student has chosen.
 let materialPages = 0;
 
 /** Call when a material page appears; returns the function to call when it goes away. */

@@ -33,8 +33,11 @@ export interface ToolRun<T = unknown> {
     progress: string | null;
     partial: unknown;
   } | null;
-  error: { message: string; code?: AiErrorCode } | null;
+  /** `partial`: what was already on screen when a streamed generation failed (kept, shown as interrupted). */
+  error: { message: string; code?: AiErrorCode; partial?: unknown } | null;
   notice: string | null;
+  /** The options of a result generated just now, in this session (its panel says "Done"). */
+  finished: string | null;
   /** Lookups need a login: the tab says so instead of offering Generate. */
   loginRequired: boolean;
   version: number;
@@ -47,7 +50,7 @@ const keyOf = (materialId: string, tool: StudyToolId) => `${materialId}|${tool}`
 function getRun<T>(key: string): ToolRun<T> {
   let run = runs.get(key);
   if (!run) {
-    run = { shown: null, checked: new Map(), checking: null, running: null, error: null, notice: null, loginRequired: false, version: 0 };
+    run = { shown: null, checked: new Map(), checking: null, running: null, error: null, notice: null, finished: null, loginRequired: false, version: 0 };
     runs.set(key, run);
   }
   return run as ToolRun<T>;
@@ -141,6 +144,7 @@ export async function startGeneration<T>(
     running: { optionsId: options.optionsId, regenerate: options.regenerate, controller, progress: null, partial: null },
     error: null,
     notice: null,
+    finished: null,
   });
   const report = (u: { progress?: string | null; partial?: unknown }) => {
     const running = getRun<T>(key).running;
@@ -155,23 +159,47 @@ export async function startGeneration<T>(
     }
     const shown: Shown<T> = { result, optionsId: options.optionsId, saved: cached };
     if (options.remember !== false) getRun<T>(key).checked.set(options.optionsId, shown);
-    update<T>(key, { running: null, shown });
+    update<T>(key, { running: null, shown, finished: options.optionsId });
     options.onShow?.(shown);
   } catch (err) {
     if (controller.signal.aborted) {
       update<T>(key, { running: null, notice: "Cancelled. Nothing was generated, and it didn't count as a use." });
     } else {
+      // A streamed generation that stopped part-way keeps what is already on screen.
+      const partial = getRun<T>(key).running?.partial;
       update<T>(key, {
         running: null,
         error: {
           message: err instanceof AiError ? err.message : "Something went wrong with the AI. Please try again.",
           code: err instanceof AiError ? err.code : undefined,
+          ...(partial ? { partial } : {}),
         },
       });
     }
   } finally {
     void refreshAiUsage();
   }
+}
+
+/**
+ * `fn` at most once per animation frame, however often the returned function is called: streamed
+ * output updates the screen once per frame, not once per piece. `flush()` runs it at once instead.
+ */
+export function perFrame(fn: () => void): (() => void) & { flush: () => void } {
+  let frame: number | null = null;
+  const run = () => {
+    frame = null;
+    fn();
+  };
+  const schedule = () => {
+    if (frame === null) frame = requestAnimationFrame(run);
+  };
+  return Object.assign(schedule, {
+    flush() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      run();
+    },
+  });
 }
 
 export function cancelGeneration(materialId: string, tool: StudyToolId) {

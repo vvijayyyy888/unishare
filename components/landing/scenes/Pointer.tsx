@@ -11,7 +11,7 @@ import type { Timeline } from "./timeline";
  * drag: both axes share one easing (DRAG_EASE), so anything carried with sc-drag
  * and that easing stays under the pointer.
  */
-export type Waypoint = [at: number, target: string | [number, number], click?: boolean, straight?: boolean];
+type Waypoint = [at: number, target: string | [number, number], click?: boolean, straight?: boolean];
 
 /** The easing of drags; carried items use it too. */
 export const DRAG_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";

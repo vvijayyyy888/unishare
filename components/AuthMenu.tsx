@@ -44,7 +44,7 @@ function SignedOutLinks() {
       </Link>
       <Link
         href={`/signup${query}`}
-        className="btn-primary hidden px-4 py-1.5 min-[400px]:inline-flex"
+        className="topbar-signup btn-primary hidden px-4 py-1.5 @min-[23rem]:inline-flex md:inline-flex"
       >
         Sign up
       </Link>
@@ -143,7 +143,7 @@ function AvatarMenu({ name, email, isAdmin }: { name: string; email: string; isA
             <p className="truncate text-xs text-muted">{email}</p>
           </div>
           <div className="pt-1" role="none">
-            {[...MENU_ITEMS, ...(isAdmin ? [{ href: "/admin/reports", label: "Moderation" } as const] : [])].map((item) => (
+            {[...MENU_ITEMS, ...(isAdmin ? ([{ href: "/admin/reports", label: "Moderation" }, { href: "/admin/feedback", label: "Feedback" }] as const) : [])].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

@@ -40,6 +40,24 @@ function checkProvider() {
   });
 }
 
+/**
+ * Asks whether Google sign-in is on (once per page session) and resolves when the answer is in, or after `ms` at the
+ * latest. The landing page's log in pop-up waits for it before it opens by itself, so the button doesn't push it about.
+ */
+export function whenGoogleKnown(ms: number): Promise<void> {
+  checkProvider();
+  if (providerState !== "checking") return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      listeners.delete(done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, ms);
+    listeners.add(done);
+  });
+}
+
 function useGoogleProvider(): ProviderState {
   useEffect(checkProvider, []);
   return useSyncExternalStore(

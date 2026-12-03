@@ -1,0 +1,368 @@
+/* "See it up close": one large sheet with the feature list and the stage
+   (components/landing/scenes/TourPanel.tsx). One DOM for every width; CSS decides the
+   layout. Desktop (768px and up): the list on the left (about 40%), the stage on the
+   right (about 60%), each caption opening under its title. Phones: the stage first,
+   then one swipe row of pills, the active feature's caption and a line of dots.
+   Colours are the theme's tokens only. Only transform and opacity animate; the one
+   exception is a caption opening (grid-template-rows), inside the sheet, whose size
+   is already reserved so nothing outside it moves. */
+
+.tour-sheet {
+  --tour-row: 2.75rem;
+  --tour-gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--frame-shadow);
+  padding: 0.75rem;
+}
+@media (min-width: 768px) {
+  .tour-sheet {
+    border-radius: 32px;
+    padding: 2rem;
+  }
+}
+
+.tour-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (min-width: 768px) {
+  .tour-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 2rem;
+    align-items: center;
+  }
+}
+
+/* Phones: stage, row, caption, dots. Desktop: list (with its buttons), stage. */
+.tour-left {
+  order: 2;
+  min-width: 0;
+}
+.tour-stagecol {
+  order: 1;
+  min-width: 0;
+}
+.tour-phone-caption {
+  order: 3;
+}
+.tour-dots {
+  order: 4;
+}
+@media (min-width: 768px) {
+  .tour-left {
+    order: 0;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .tour-stagecol {
+    order: 0;
+  }
+}
+
+/* ---- Round buttons: up, down, play/pause (desktop only; phones have the dots line) ---- */
+
+.tour-buttons {
+  display: none;
+}
+@media (min-width: 768px) {
+  .tour-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: none;
+  }
+}
+.tour-round {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  transition: background-color 0.15s;
+}
+.tour-round:hover {
+  background: var(--subtle);
+}
+.tour-round svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+/* Play/pause is the small one. */
+.tour-round[data-small] {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: 0.25rem;
+}
+
+/* ---- The list ---- */
+
+.tour-list {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.tour-list > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+/* Phones: a swipe row. It runs to the sheet's edges; the next pill peeks in. */
+.tour-tabs {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.tour-tabs::-webkit-scrollbar {
+  display: none;
+}
+.tour-item {
+  display: contents;
+}
+@media (min-width: 768px) {
+  .tour-tabs {
+    flex-direction: column;
+    gap: var(--tour-gap);
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .tour-item {
+    display: block;
+  }
+}
+
+.tour-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--tour-row);
+  padding: 0 1rem 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  scroll-snap-align: center;
+  transition: background-color 0.15s;
+}
+.tour-tab:hover {
+  background: var(--subtle);
+}
+.tour-tab[aria-selected="true"] {
+  background: var(--subtle);
+  border-color: var(--field-border);
+}
+@media (min-width: 768px) {
+  .tour-tab {
+    display: flex;
+    width: 100%;
+    border-color: transparent;
+    font-size: 1.0625rem;
+  }
+  .tour-tab[aria-selected="true"] {
+    border-color: transparent;
+  }
+}
+
+/* The circled plus; it becomes a minus on the active feature. */
+.tour-ico {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.tour-v {
+  transform-origin: center;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.tour-tab[aria-selected="true"] .tour-v {
+  opacity: 0;
+  transform: scaleY(0);
+}
+
+/* The time left in the scene: a thin line along the bottom of the pill. */
+.tour-clock {
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--foreground);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* A caption opens under its title (desktop). Its space is reserved by .tour-ghost, so the sheet never changes height. */
+.tour-cap {
+  display: none;
+}
+@media (min-width: 768px) {
+  .tour-cap {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.25s ease,
+      visibility 0s linear 0.25s;
+  }
+  .tour-cap[data-open] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
+.tour-cap-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.tour-cap-text {
+  padding: 0.5rem 0.75rem 0.75rem 3rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.tour-cap-text b,
+.tour-phone-caption b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* The invisible twin of the list: every row, and all captions stacked, so the tallest one
+   decides the height. */
+.tour-ghost {
+  display: none;
+}
+@media (min-width: 768px) {
+  .tour-ghost {
+    display: block;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .tour-ghost-rows {
+    height: calc(10 * var(--tour-row) + 9 * var(--tour-gap));
+  }
+  .tour-ghost-captions {
+    display: grid;
+  }
+  .tour-ghost-captions > * {
+    grid-area: 1 / 1;
+  }
+}
+
+/* ---- The stage ---- */
+
+.tour-fade {
+  animation: tour-fade 0.25s ease-out;
+}
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Phones: the caption under the row, and the dots ---- */
+
+.tour-phone-caption {
+  display: grid;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.tour-phone-caption > p {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.tour-phone-caption > p[data-open] {
+  visibility: visible;
+}
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tour-dotrow {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+.tour-dot {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  max-width: 2rem;
+  min-width: 1.5rem;
+  min-height: 2.75rem;
+}
+.tour-dot i {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--field-border);
+  transition:
+    width 0.2s,
+    background-color 0.2s;
+}
+.tour-dot[aria-current="true"] i {
+  width: 1.25rem;
+  background: var(--foreground);
+}
+@media (min-width: 768px) {
+  .tour-phone-caption,
+  .tour-dots {
+    display: none;
+  }
+}
+.tour-dots .tour-round {
+  flex: none;
+}
+
+/* ---- Visible focus ---- */
+
+.tour-sheet :focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.tour-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Reduced motion: every change is instant ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-fade {
+    animation: none;
+  }
+  .tour-cap,
+  .tour-tab,
+  .tour-round,
+  .tour-v,
+  .tour-dot i {
+    transition: none;
+  }
+}

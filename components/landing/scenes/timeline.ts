@@ -20,6 +20,8 @@ export { frozen, stepAt, timeline, type Anim, type Timeline } from "./timeline-c
 export interface SceneProps {
   t: Timeline;
   labels: string[];
+  /** Called when the visitor uses the scene itself (only Core concepts can be used): autoplay stops and the scene is theirs. */
+  onInteract?: () => void;
 }
 
 interface Options {

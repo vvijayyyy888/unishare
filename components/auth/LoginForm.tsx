@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AFTER_LOGIN, authErrorMessage, emailProblem, reportAuthError, safeNext, type AuthErrorDetails } from "@/lib/auth";
-import { afterLoginFor } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, AuthCard, DevErrorDetails, Field, fieldProps } from "./AuthUI";
 import GoogleButton from "./GoogleButton";
@@ -19,11 +18,12 @@ const NOTICES: Record<string, { tone: "error" | "success" | "info"; text: string
   "password-updated": { tone: "success", text: "Your password was updated. Log in with your new password." },
 };
 
-export default function LoginForm() {
+/** The log in form: the /login page, or (embedded) the log in pop-up of the landing page, without a heading and frame of its own. */
+export default function LoginForm({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
-  // ?plan=pro (from the pricing section) leads to the early-access page after logging in.
-  const next = safeNext(params.get("next"), afterLoginFor(params.get("plan")));
+  // Other query parameters (an old ?plan=pro link, for one) are ignored.
+  const next = safeNext(params.get("next"));
   const notice = NOTICES[params.get("error") ?? params.get("message") ?? ""];
   const providerError = params.get("error_description");
 
@@ -94,6 +94,7 @@ export default function LoginForm() {
 
   return (
     <AuthCard
+      bare={embedded}
       title="Log in"
       subtitle={next === "/upload" ? "Log in to upload study materials." : "Welcome back to UniShare."}
       footer={

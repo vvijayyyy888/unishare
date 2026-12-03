@@ -15,7 +15,7 @@ export default function TutorScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.tutor.address}
-      active="browse"
+      active="Browse"
       labels={labels}
       top={
         <>

@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { AiError } from "@/lib/ai/errors";
 import { aiActionSchema, aiErrorResponse, aiJson, claimInFlight, inFlightKey, startAiRequest } from "@/lib/ai/server";
-import { savedSummary, summaryFor, summaryOptionsKey } from "@/lib/ai/summary-service";
-import { followSummaryJob } from "@/lib/ai/summary-jobs";
+import { savedSummary, streamSummary, summaryFor, summaryOptionsKey, type SummarySource } from "@/lib/ai/summary-service";
 import { StepTimer } from "@/lib/ai/timing";
 import { DEFAULT_SUMMARY_STYLE, SUMMARY_FORMATS, SUMMARY_LENGTHS } from "@/lib/study-options";
 
@@ -25,17 +23,16 @@ const bodySchema = z.object({
  * action "lookup": the saved summary for these options as JSON ({ summary } or
  * { summary: null }). Never calls the AI.
  *
- * action "generate" / "regenerate": the summary as a stream of NDJSON lines:
- *   {"type":"progress","message":"Reading section 2 of 5…", ...}   what is happening
- *   {"type":"partial","summary":{...}}                             the summary so far, as it is written
- *   {"type":"done","summary":{...},"cached":false}                 the finished, checked summary
- *   {"type":"error","message":"...","code":"busy"}
+ * action "generate" / "regenerate": a saved summary (generate only) as JSON ({ summary, cached: true }),
+ * at once and free. Otherwise the summary as it is written, streamed (lib/ai/stream.ts): "start" at
+ * once, "progress" (what it is doing), "text" (each piece of the model's answer as it arrives), then
+ * "done" with the finished, checked summary (exactly what is saved) or "error".
  * Problems found before streaming starts (login, limits, access, duplicates) are normal JSON errors.
  * Closing the stream (Cancel) stops the generation; with no result, it doesn't count.
  */
 export async function POST(request: Request) {
   const timer = new StepTimer("summary", crypto.randomUUID());
-  let source;
+  let source: SummarySource;
   let fileName = "";
   let release: (() => void) | undefined;
   try {
@@ -56,56 +53,11 @@ export async function POST(request: Request) {
     return aiErrorResponse(err);
   }
 
-  const encoder = new TextEncoder();
-  let unfollow: (() => void) | undefined;
-  const stop = () => {
-    unfollow?.();
+  if (source.kind === "cached") {
     release?.();
-  };
-  // Some runtimes signal a closed connection on the request rather than by cancelling the stream.
-  request.signal.addEventListener("abort", stop, { once: true });
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const send = (event: object) => {
-        try {
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-        } catch {
-          // The viewer left.
-        }
-      };
-      if (source.kind === "cached") {
-        timer.finish("cached");
-        send({ type: "done", summary: source.summary, cached: true, fileName, timings: timer.forResponse() });
-        stop();
-        controller.close();
-        return;
-      }
-      if (source.joined) send({ type: "progress", stage: "writing", message: "This summary is already being written, joining in…" });
-      unfollow = followSummaryJob(source.job, send);
-      try {
-        const summary = await source.job.done;
-        send({ type: "done", summary, cached: false, fileName, timings: timer.forResponse() });
-      } catch (err) {
-        const e = err instanceof AiError ? err : new AiError("failed");
-        if (!(err instanceof AiError) && !(err instanceof Error && err.name === "AbortError")) console.error("[ai] summary failed", err);
-        timer.finish(`error: ${e.code}`);
-        send({ type: "error", message: e.message, code: e.code });
-      } finally {
-        stop();
-        try {
-          controller.close();
-        } catch {
-          // already closed
-        }
-      }
-    },
-    // The viewer cancelled or left: stop following (the job stops when nobody follows it).
-    cancel() {
-      stop();
-    },
-  });
+    timer.finish("cached");
+    return aiJson({ summary: source.summary, cached: true, fileName, timings: timer.forResponse() });
+  }
 
-  return new Response(stream, {
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
-  });
+  return streamSummary(request, source, { fileName, timer, onClose: () => release?.() });
 }

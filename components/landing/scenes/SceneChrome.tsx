@@ -1,14 +1,7 @@
 import { landing } from "@/lib/landing";
 import AppFrame from "../AppFrame";
-import Icon, { type IconName } from "../Icon";
+import { NAV, type NavLabel } from "./nav";
 import type { Anim, Timeline } from "./timeline";
-
-const NAV: { id: IconName; label: string }[] = [
-  { id: "browse", label: "Browse" },
-  { id: "library", label: "Library" },
-  { id: "upload", label: "Upload" },
-  { id: "convert", label: "Convert" },
-];
 
 /** The floating step label ("1 Upload"), changing with the story. */
 export function StepLabels({ t, labels }: { t: Timeline; labels: string[] }) {
@@ -30,9 +23,10 @@ export function StepLabels({ t, labels }: { t: Timeline; labels: string[] }) {
 }
 
 /**
- * A scene's window: the address bar, the app's sidebar stub (with the active
- * section), a top bar and the content, plus the step label, the sample notice and
- * an overlay (the pointer) on top. Sized in em of the canvas (scenes.css).
+ * A scene's window: the address bar, the app's sidebar stub (the real sidebar's items,
+ * nav.tsx, with the scene's own item highlighted), a top bar and the content, plus
+ * the step label, the sample notice and an overlay (the pointer) on top. Sized in em of
+ * the canvas (scenes.css).
  */
 export default function SceneChrome({
   t,
@@ -45,7 +39,8 @@ export default function SceneChrome({
 }: {
   t: Timeline;
   address: string;
-  active?: IconName;
+  /** The sidebar item this scene belongs to (as the real sidebar would highlight it). */
+  active?: NavLabel;
   labels: string[];
   top: React.ReactNode;
   overlay?: React.ReactNode;
@@ -54,19 +49,25 @@ export default function SceneChrome({
   return (
     <AppFrame address={address}>
       <div className="sc-canvas">
-        <aside className="sc-side">
+        <aside className="sc-side" aria-hidden="true">
           <span className="sc-logo">UniShare</span>
-          {NAV.map((n) => (
-            <span key={n.id} className="sc-nav" {...(n.id === active ? { "data-active": "" } : {})}>
-              <Icon name={n.id} className="" />
-              {n.label}
+          {NAV.map((item) => (
+            <span key={item.label} className="sc-nav" {...(item.label === active ? { "data-active": "" } : {})}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                {item.icon}
+              </svg>
+              {item.label}
             </span>
           ))}
         </aside>
-        <div className="sc-top">{top}</div>
+        <div className="sc-top" aria-hidden="true">
+          {top}
+        </div>
         <div className="sc-main">{children}</div>
         <StepLabels t={t} labels={labels} />
-        <span className="sc-sample">{landing.motion.sample}</span>
+        <span className="sc-sample" aria-hidden="true">
+          {landing.motion.sample}
+        </span>
         {overlay}
       </div>
     </AppFrame>

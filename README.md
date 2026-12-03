@@ -66,10 +66,16 @@ safe to run again.
 17. `add_browse_search.sql`
 18. `harden_mind_maps.sql`
 19. `fix_text_key_spaces.sql`
-20. `add_plan_interest.sql` (the Pro early-access list; until it's run, "Get early access" shows a friendly message instead)
+20. `add_plan_interest.sql` (a table for the Pro early-access list, which was removed; nothing uses the table now, see the note below)
+21. `add_settings_feedback.sql` (Settings: appearance saved to the account, feedback, account deletion)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.
+
+Pro plan removed on 2026-12-01; `plan_interest` table kept but unused. UniShare is
+simply free for now. `supabase/maintenance/drop_plan_interest.sql` is for review
+only (it is not a migration and nothing runs it): it counts the table's rows and
+has the `DROP TABLE` commented out, for when you decide what to do with it.
 
 ## Tests
 
@@ -77,7 +83,7 @@ Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 | --- | --- | --- |
 | `npm test` | Unit tests, plus every migration applied in order to an in-memory Postgres ([PGlite](https://pglite.dev)), with row-level security, search keys and `supabase/tests/*.sql` checked there | Nothing (runs in CI) |
 | `npm run test:db` | The same SQL checks, then the database rules on your Supabase project, through its API with signed-in test accounts | The three Supabase variables |
-| `npm run test:e2e` | Browser and HTTP checks against the running app: the landing and legal pages (routes, redirects, the feature tour, in-page links, early access), uploads, Browse, Books, 404s, security headers, moderation, the AI routes | The app running (`npm run dev`), the three Supabase variables, Edge or Chrome |
+| `npm run test:e2e` | Browser and HTTP checks against the running app: the landing and legal pages (routes, redirects, the feature tour, in-page links), uploads, Browse, Books, 404s, security headers, moderation, the AI routes | The app running (`npm run dev`), the three Supabase variables, Edge or Chrome |
 
 `test:db` and `test:e2e` read the Supabase variables from the environment or
 `.env.local`. They create temporary `unishare-test-…@example.com` accounts
@@ -132,9 +138,9 @@ every page render on each request.
 
 - The text of the landing page, its feature tour and the footer is all in
   `lib/landing.ts`; the sections are in `components/landing/`, the tour's
-  animated examples in `components/landing/scenes/` (one file per feature), and
-  the hero's animated story in `components/landing/hero/` (its captions, sample
-  content and chapter lengths are under `hero.story` in `lib/landing.ts`).
+  animated examples in `components/landing/scenes/` (one file per feature). The
+  hero is text only: the headline, one sentence and the buttons, sized in
+  `landing.css` (`.lp-hero-title`, `.lp-cta`).
 - The legal pages' text is in `lib/policy-text.ts`. The privacy policy and terms
   are drafts for legal review: their "TODO" paragraphs are highlighted on the page.
 - `/licenses` lists the packages UniShare ships. `npm run build` regenerates the
@@ -152,6 +158,7 @@ every page render on each request.
   `/browse` (and old `/?q=…` links there too), and sends a real 404 for materials
   a visitor can't see.
 - `components/`, `lib/`: UI and shared code. `lib/supabase/` has the database clients.
-- `supabase/`: `schema.sql`, `migrations/` and SQL tests (`tests/`).
+- `supabase/`: `schema.sql`, `migrations/`, SQL tests (`tests/`) and `maintenance/`
+  (scripts for review only: not migrations, nothing runs them).
 - `tests/`: `unit/` and `db/` (`npm test`), `live/` (`npm run test:db`), `e2e/`
   (`npm run test:e2e`), and `support/` (shared helpers).

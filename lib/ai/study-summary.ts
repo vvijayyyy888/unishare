@@ -17,10 +17,13 @@ import type { ToolContext } from "./tools";
 /** Below this much extracted text, a PDF is treated as scanned (images only). */
 const MIN_REAL_TEXT = 200;
 
-/** What the summary is doing, for the live progress line, and the summary as it is written. */
+/**
+ * What the summary is doing, for the live progress line, and the summary as it is written: each
+ * piece of the model's JSON as it arrives (the page parses what it has so far).
+ */
 export type SummaryEvent =
   | { type: "progress"; stage: "reading" | "sections" | "writing" | "waiting"; message: string; done?: number; total?: number }
-  | { type: "partial"; summary: unknown };
+  | { type: "text"; text: string };
 
 /**
  * The original PDF, for providers that read files: the model then also sees
@@ -79,12 +82,15 @@ export async function studySummary(
     onWait: ({ seconds }: { seconds: number }) =>
       emit({ type: "progress", stage: "waiting", message: `The AI is busy right now, trying again in ${seconds} s…` }),
   };
+  // Whether any of the summary has been sent to the page yet.
+  let wrote = false;
   const writeSummary = (step: string, system: string, messages: AiMessage[]) => {
     emit({ type: "progress", stage: "writing", message: "Writing your summary…" });
     return t(step, () =>
-      streamJson(studySummarySchema, { ...common, tier: "quality", maxOutputTokens: settings.maxLongOutputTokens, system, messages }, (partial) =>
-        emit({ type: "partial", summary: partial }),
-      ),
+      streamJson(studySummarySchema, { ...common, tier: "quality", maxOutputTokens: settings.maxLongOutputTokens, system, messages }, (text) => {
+        wrote = true;
+        emit({ type: "text", text });
+      }),
     );
   };
 
@@ -97,8 +103,10 @@ export async function studySummary(
         { role: "user", content: `${header}\n\nThe document is attached as a PDF. Summarise all of it.`, files: [pdf] },
       ]);
     } catch (err) {
-      // A PDF the provider can't open still has its extracted text to fall back on.
-      if (!(err instanceof AiError) || err.code === "busy" || err.code === "not_configured" || !hasRealText) throw err;
+      // A PDF the provider can't open still has its extracted text to fall back on. Not once part of
+      // the summary is on the page: then it stops there (the page keeps what it has and says it was
+      // interrupted) instead of starting over.
+      if (wrote || !(err instanceof AiError) || err.code === "busy" || err.code === "not_configured" || !hasRealText) throw err;
       console.warn(`[ai] PDF input failed (${err.code}); summarising the extracted text instead.`);
     }
   }

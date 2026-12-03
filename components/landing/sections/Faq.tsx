@@ -7,9 +7,9 @@ import { estimatedHeight } from "../section-size";
 export default function Faq() {
   const t = landing.faq;
   return (
-    <section id={t.id} aria-labelledby={`${t.id}-title`} className="scroll-mt-16 border-t border-border lp-section" style={estimatedHeight(670, 740, 740)}>
-      <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-28">
-        <SectionHeading id={`${t.id}-title`} eyebrow={t.eyebrow} title={t.title} center />
+    <section id={t.id} aria-labelledby={`${t.id}-title`} className="scroll-mt-16 border-t border-border lp-section" style={estimatedHeight([625, 603], 750, 753)}>
+      <div className="lp-pad mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-28">
+        <SectionHeading id={`${t.id}-title`} eyebrow={t.eyebrow} title={t.title} />
         <div className="mt-12 divide-y divide-border rounded-3xl border border-border bg-card" data-reveal="">
           {t.items.map((item) => (
             <details key={item.q} name="faq" className="group">

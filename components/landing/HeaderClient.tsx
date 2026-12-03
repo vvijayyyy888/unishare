@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "./Icon";
 import IntentLink from "./IntentLink";
 
@@ -12,6 +14,7 @@ export interface HeaderText {
   openApp: string;
   menu: string;
   closeMenu: string;
+  theme: string;
   links: readonly { label: string; href: string }[];
 }
 
@@ -24,21 +27,29 @@ const noSubscription = () => () => {};
 const hasSessionCookie = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie);
 const useLikelySignedIn = () => useSyncExternalStore(noSubscription, hasSessionCookie, () => false);
 
+/**
+ * Log in and Start free, or Open UniShare when someone is probably signed in. On the landing page there is no
+ * separate Log in button: Start free (marked data-auth) opens the log in pop-up there (AuthDialogHost). The other
+ * pages keep both buttons, and without JavaScript the link goes to its page.
+ */
 export function HeaderAuth({ t }: { t: HeaderText }) {
   const signedIn = useLikelySignedIn();
+  const onLanding = usePathname() === "/";
   if (signedIn) {
     return (
-      <IntentLink href="/browse" className="btn-primary" data-magnetic="">
+      <IntentLink href="/browse" className="btn-primary max-md:min-h-11" data-magnetic="">
         {t.openApp}
       </IntentLink>
     );
   }
   return (
     <>
-      <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
-        {t.login}
-      </IntentLink>
-      <IntentLink href="/signup" className="btn-primary" data-magnetic="">
+      {!onLanding && (
+        <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
+          {t.login}
+        </IntentLink>
+      )}
+      <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="" data-auth="login">
         {t.start}
       </IntentLink>
     </>
@@ -82,7 +93,7 @@ export function HeaderMenu({ t }: { t: HeaderText }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-10 w-10 place-items-center rounded-full hover:bg-subtle"
+        className="grid h-11 w-11 place-items-center rounded-full hover:bg-subtle"
       >
         <Icon name={open ? "close" : "menu"} />
         <span className="sr-only">{open ? t.closeMenu : t.menu}</span>
@@ -93,7 +104,12 @@ export function HeaderMenu({ t }: { t: HeaderText }) {
         hidden={!open}
         className="absolute inset-x-0 top-full border-b border-border bg-background px-4 pb-5 pt-2 shadow-sm"
       >
-        <nav aria-label="Main">
+        {/* The colour theme comes first: the top bar has no room for three 44px buttons on a phone. */}
+        <div className="lp-menu-theme flex items-center justify-between gap-3 border-b border-border pb-3 pt-1">
+          <span className="text-sm font-medium text-muted">{t.theme}</span>
+          <ThemeToggle />
+        </div>
+        <nav aria-label="Main" className="mt-2">
           <ul className="space-y-1">
             {t.links.map((link) => (
               <li key={link.href}>
@@ -106,11 +122,11 @@ export function HeaderMenu({ t }: { t: HeaderText }) {
         </nav>
         <div className="mt-3 border-t border-border pt-4">
           {signedIn ? (
-            <IntentLink href="/browse" onClick={() => setOpen(false)} className="btn-primary w-full">
+            <IntentLink href="/browse" onClick={() => setOpen(false)} className="btn-primary min-h-11 w-full">
               {t.openApp}
             </IntentLink>
           ) : (
-            <IntentLink href="/login" onClick={() => setOpen(false)} className="btn-secondary w-full">
+            <IntentLink href="/login" data-auth="login" onClick={() => setOpen(false)} className="btn-secondary min-h-11 w-full">
               {t.login}
             </IntentLink>
           )}

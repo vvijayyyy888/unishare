@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import InlineScript from "@/components/InlineScript";
+import AuthDialogHost from "@/components/landing/AuthDialogHost";
 import LandingMotion from "@/components/landing/LandingMotion";
 import { landingScript } from "@/components/landing/landing-script";
 import SiteFooter from "@/components/landing/SiteFooter";
@@ -9,7 +10,6 @@ import Features from "@/components/landing/sections/Features";
 import FeatureTour from "@/components/landing/sections/FeatureTour";
 import Hero from "@/components/landing/sections/Hero";
 import HowItWorks from "@/components/landing/sections/HowItWorks";
-import Pricing from "@/components/landing/sections/Pricing";
 import Showcase from "@/components/landing/sections/Showcase";
 import { landing } from "@/lib/landing";
 import "@/components/landing/landing.css";
@@ -37,12 +37,12 @@ export default function LandingPage() {
         <HowItWorks />
         <FeatureTour />
         <Showcase />
-        <Pricing />
         <Faq />
         <CtaBand />
       </main>
       <SiteFooter />
       <LandingMotion />
+      <AuthDialogHost />
     </>
   );
 }

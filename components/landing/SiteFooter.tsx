@@ -1,7 +1,6 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import IntentLink from "./IntentLink";
-import ThemeToggle from "@/components/ThemeToggle";
 import { fill, landing } from "@/lib/landing";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/site";
 import InlineText from "./InlineText";
@@ -85,33 +84,31 @@ async function BottomBar() {
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted">
-          {OPERATOR_NAME ? fill(t.rights, { year, operator: OPERATOR_NAME }) : (
-            <>
-              {fill(t.rights, { year, operator: "" }).replace(" .", ".")} <Todo>{t.todoOperator}</Todo>
-            </>
-          )}
-        </p>
-        <div className="flex items-center gap-2 text-xs text-muted">
-          <span>{t.theme}</span>
-          <ThemeToggle />
-        </div>
-      </div>
+      <p className="text-xs text-muted">
+        {OPERATOR_NAME ? fill(t.rights, { year, operator: OPERATOR_NAME }) : (
+          <>
+            {fill(t.rights, { year, operator: "" }).replace(" .", ".")} <Todo>{t.todoOperator}</Todo>
+          </>
+        )}
+      </p>
     </div>
   );
 }
 
-/** Full footer (landing page): four columns and the bottom bar. Slim (legal pages): one row of links and the bottom bar. */
+/**
+ * Full footer (landing page): the brand, then Product, Legal and Support side by side in one row at every width
+ * (three narrow columns on a phone; from 1024px the brand sits beside them), and the bottom bar.
+ * Slim (legal pages): one row of links and the bottom bar.
+ */
 export default function SiteFooter({ variant = "full" }: { variant?: "full" | "slim" }) {
   const c = t.columns;
   return (
-    <footer className="border-t border-border">
+    <footer className={`border-t border-border${variant === "full" ? " lp-footer" : ""}`}>
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         {variant === "full" ? (
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
-            <div className="max-w-xs">
-              <Link href="/" className="rounded-full text-xl font-bold tracking-tight">
+          <div className="grid grid-cols-3 gap-x-3 gap-y-10 sm:gap-x-8 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-x-10">
+            <div className="col-span-3 max-w-xs lg:col-span-1">
+              <Link href="/" className="lp-foot-logo rounded-full text-xl font-bold tracking-tight">
                 UniShare
               </Link>
               <p className="mt-3 text-sm leading-relaxed text-muted">{t.about}</p>

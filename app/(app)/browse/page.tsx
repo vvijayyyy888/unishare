@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 export default function BrowsePage() {
   return (
     <>
-      <section className="pb-10 pt-6 sm:pb-14 sm:pt-12">
-        <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
+      <section className="@container pb-10 pt-6 sm:pb-14 sm:pt-12">
+        <h1 className="max-w-3xl text-4xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:@sm:text-6xl">
           Study smarter, together.
         </h1>
         <p className="mt-4 max-w-xl text-base text-muted sm:text-lg">

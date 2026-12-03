@@ -21,7 +21,7 @@ export default function BrowseScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.browse.address}
-      active="browse"
+      active="Browse"
       labels={labels}
       top={
         <div className="sc-input" style={{ width: "21em" }} data-t="search">

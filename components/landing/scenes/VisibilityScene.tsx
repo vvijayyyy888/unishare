@@ -18,7 +18,7 @@ export default function VisibilityScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.visibility.address}
-      active="browse"
+      active="Browse"
       labels={labels}
       top={<span className="sc-sm font-semibold">{S.course}</span>}
       overlay={

@@ -25,7 +25,7 @@ export default function UploadScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.upload.address}
-      active="upload"
+      active="Upload"
       labels={labels}
       top={<span className="sc-h">{u.title}</span>}
       overlay={

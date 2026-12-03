@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/auth/", "/admin", "/upload", "/profile", "/library", "/my-uploads", "/early-access", "/material-unavailable"],
+      disallow: ["/api/", "/auth/", "/admin", "/upload", "/profile", "/library", "/my-uploads", "/material-unavailable"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

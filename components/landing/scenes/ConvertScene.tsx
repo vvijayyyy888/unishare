@@ -17,7 +17,7 @@ export default function ConvertScene({ t, labels }: SceneProps) {
     <SceneChrome
       t={t}
       address={landing.motion.scenes.convert.address}
-      active="convert"
+      active="Convert files"
       labels={labels}
       top={<span className="sc-h">{c.title}</span>}
       overlay={

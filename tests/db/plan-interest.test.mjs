@@ -1,6 +1,11 @@
 // add_plan_interest.sql: signed-in users record interest in a plan for themselves
 // only; unknown plans and logged-out visitors are refused; repeats are harmless;
 // nobody can change or delete rows through the API.
+//
+// DORMANT: the Pro plan was removed on 2026-12-01 and nothing in the app uses this
+// table any more. The migration is part of the history (it is already applied on the
+// live project), so it stays in the build order and these checks stay valid. To drop
+// the table later see supabase/maintenance/drop_plan_interest.sql (review only).
 export const title = "Early-access interest (add_plan_interest.sql)";
 
 const A = "11111111-1111-4111-8111-111111111111";

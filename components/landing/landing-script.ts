@@ -6,7 +6,7 @@
 //    LandingMotion.tsx does the revealing and sets window.__lpMotion; if it still
 //    hasn't started 3 s after the page loaded (its script failed or was
 //    blocked), this shows everything instead.
-// 2. In-page links (#pricing and so on): sections the browser hasn't drawn yet
+// 2. In-page links (#faq and so on): sections the browser hasn't drawn yet
 //    only have an estimated height (see .lp-section in landing.css), so a click
 //    on one draws them all first (html[data-lp-all]: on <html>, which may differ
 //    from the server's markup, as the click can come before hydration) and the

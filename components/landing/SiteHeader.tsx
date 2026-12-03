@@ -1,10 +1,11 @@
 import Link from "next/link";
+import ThemeToggle from "@/components/ThemeToggle";
 import { landing } from "@/lib/landing";
 import { HeaderAuth, HeaderMenu, ScrollWatcher } from "./HeaderClient";
 
 const HEADER_ID = "site-header";
 
-/** The landing and legal pages' top bar: logo, section links, Log in and Start free, and a menu on phones. */
+/** The landing and legal pages' top bar: logo, section links, the colour theme switch, Log in and Start free (no separate Log in on the landing page: Start free opens the log in pop-up there), and a menu on phones (with the theme switch at its top). */
 export default function SiteHeader() {
   const t = landing.nav;
   return (
@@ -12,7 +13,7 @@ export default function SiteHeader() {
       <ScrollWatcher headerId={HEADER_ID} />
       <header id={HEADER_ID} className="site-header sticky top-0 z-40">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <Link href="/" aria-label={t.home} className="rounded-full text-xl font-bold tracking-tight">
+          <Link href="/" aria-label={t.home} className="rounded-full text-xl font-bold tracking-tight max-md:flex max-md:min-h-11 max-md:items-center">
             UniShare
           </Link>
           <nav aria-label="Main" className="hidden md:block">
@@ -27,6 +28,9 @@ export default function SiteHeader() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
+            <div className="mr-2 hidden md:block">
+              <ThemeToggle />
+            </div>
             <HeaderAuth t={t} />
             <HeaderMenu t={t} />
           </div>
