@@ -1,9 +1,12 @@
 import Link from "next/link";
 import AuthProvider from "@/components/AuthProvider";
+import { SettingsShortcut } from "@/components/SettingsLink";
+import SettingsSync from "@/components/SettingsSync";
 import Sidebar from "@/components/Sidebar";
 import SidebarToggle from "@/components/SidebarToggle";
 import TopBar from "@/components/TopBar";
 import UploadManagerProvider from "@/components/UploadManager";
+import { appFontVariables } from "./fonts";
 
 const FOOTER_LINKS = [
   { href: "/rules", label: "Community rules" },
@@ -13,12 +16,19 @@ const FOOTER_LINKS = [
   { href: "/licenses", label: "Licenses" },
 ];
 
-/** The app: sidebar, top bar, the upload panel, and a small footer with the legal pages. */
+/**
+ * The app: sidebar, top bar, the upload panel, and a small footer with the legal pages. Everything is
+ * inside [data-app], where the text size and font from Settings apply (globals.css); its classes
+ * define the fonts Settings offers.
+ */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
+    <div data-app="" className={`contents ${appFontVariables}`}>
     <AuthProvider>
+      <SettingsSync />
       <UploadManagerProvider>
         <SidebarToggle />
+        <SettingsShortcut />
         <div className="flex min-h-screen">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -39,5 +49,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </UploadManagerProvider>
     </AuthProvider>
+    </div>
   );
 }

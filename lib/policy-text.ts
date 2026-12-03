@@ -166,6 +166,8 @@ export const PRIVACY: PolicyPage = {
         "- Your profile: your university, your role (student or professor) and the courses you save to My courses.",
         "- What you upload: the files, the text read from them (including text read from images and scanned PDFs), and the details you add: title, description, course, professor, year, term, language and visibility.",
         "- What you make in the app: your Library folders and saved materials, and the mind maps you save.",
+        "- Your settings: the theme, text size and font you choose in Settings, saved with your account when you are signed in.",
+        "- Feedback you send from Settings: your message, its topic, and whether you want a reply (if so, we answer at your account's email address).",
         "- Usage records: which AI tool you used and when (for the daily limit), and when you used server conversions and file previews (for their daily limits).",
         "- Reports and appeals: the reason and details you give. A copyright notice also includes the rights holder's name, contact email and the original work. For reports we store a salted hash of the sender's IP address, never the address itself, to limit abuse.",
         "- Moderation records: the decisions taken about a material or an account, such as strikes and upload blocks.",
@@ -207,6 +209,7 @@ export const PRIVACY: PolicyPage = {
       heading: "Cookies and storage on your device",
       body: [
         "We use cookies only to keep you signed in. The app also remembers a few settings in your browser's storage: the theme, whether the sidebar is open, and how the material view is laid out. These stay on your device.",
+        "The theme, text size and font you choose in Settings are kept in your browser's storage too. When you are signed in, they are also saved with your account, so they follow you to your other devices.",
       ],
     },
     {
@@ -223,7 +226,8 @@ export const PRIVACY: PolicyPage = {
       heading: "Your choices and rights",
       body: [
         "- You can edit your profile, change a material's visibility, or delete your materials at any time.",
-        "- To get a copy of your data, correct it, or delete your account, contact us. Deleting an account isn't available in the app yet.",
+        "- You can delete your account yourself in Settings → Account. That deletes your materials and their files, your Library, your settings and feedback, and your profile. Reports you filed and moderation records are kept without your name.",
+        "- To get a copy of your data or correct it, contact us.",
         "TODO: list the rights your privacy law gives, how requests are answered, and how quickly.",
       ],
     },
@@ -313,7 +317,7 @@ export const TERMS: PolicyPage = {
     {
       id: "ending",
       heading: "Ending your use",
-      body: ["You can stop using UniShare at any time; to delete your account, contact us. We can suspend or close accounts that break these terms or the community rules."],
+      body: ["You can stop using UniShare at any time, and delete your account in Settings → Account. We can suspend or close accounts that break these terms or the community rules."],
     },
     {
       id: "law",

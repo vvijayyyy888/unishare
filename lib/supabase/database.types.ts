@@ -134,6 +134,20 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      /** Appearance saved to the account (add_settings_feedback.sql): own row only, no delete. */
+      user_settings: {
+        Row: { user_id: string; settings: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string }; updated_at: string };
+        Insert: { user_id?: string; settings: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string } };
+        Update: { settings?: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string } };
+        Relationships: [];
+      };
+      /** Settings → Feedback (add_settings_feedback.sql): users add their own, only admins read. */
+      feedback: {
+        Row: { id: string; user_id: string; category: "bug" | "idea" | "content" | "other"; message: string; contact_ok: boolean; created_at: string };
+        Insert: { user_id?: string; category: "bug" | "idea" | "content" | "other"; message: string; contact_ok?: boolean };
+        Update: never;
+        Relationships: [];
+      };
       conversions: {
         Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
         Insert: never;
@@ -419,6 +433,10 @@ export type Database = {
       refund_conversion: { Args: { conversion_id: string }; Returns: undefined };
       claim_preview_conversion: { Args: Record<string, never>; Returns: string | null };
       is_admin: { Args: Record<string, never>; Returns: boolean };
+      /** Service role only (add_settings_feedback.sql): records an account deletion attempt, returns this hour's count. */
+      note_account_deletion_attempt: { Args: { p_user: string }; Returns: number };
+      /** Service role only: removes one user's data in one transaction; returns counts per table. */
+      delete_account_data: { Args: { p_user: string }; Returns: Record<string, number> };
       known_universities: { Args: { scope?: "public" | "mine" }; Returns: { name: string; materials: number }[] };
       search_universities: {
         Args: { p_query?: string; p_limit?: number };

@@ -458,6 +458,85 @@ dialog.sheet[open]::backdrop {
   }
 }
 
+/* Settings while the sidebar is closed: a gear at the bottom left (components/SettingsLink.tsx). */
+@media (min-width: 48rem) {
+  html[data-sidebar="closed"] .settings-shortcut {
+    display: block;
+  }
+}
+
+/* ---- Appearance (Settings → General): text size and font, inside the app only ----
+   lib/settings.ts puts data-text-size / data-font on <html> before the first paint. They take effect
+   only where the app is ([data-app], app/(app)/layout.tsx), so the landing and legal pages keep their
+   own design. The text size scales the root font size, so everything sized in rem follows (the PDF
+   pages and the mind map's canvas keep their own sizes; their toolbars follow). */
+html[data-text-size="xs"]:has([data-app]) {
+  font-size: 85%;
+}
+html[data-text-size="s"]:has([data-app]) {
+  font-size: 92%;
+}
+html[data-text-size="l"]:has([data-app]) {
+  font-size: 112%;
+}
+html[data-text-size="xl"]:has([data-app]) {
+  font-size: 125%;
+}
+
+/* Korean: every font falls back to these for the Hangul it doesn't have. */
+[data-app] {
+  --font-kr: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", "Nanum Gothic";
+  --font-kr-serif: "AppleMyungjo", "Batang", "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo";
+}
+html[data-font="system"] [data-app] {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, var(--font-kr), sans-serif;
+}
+html[data-font="inter"] [data-app] {
+  font-family: var(--font-inter), var(--font-kr), sans-serif;
+}
+html[data-font="dm-sans"] [data-app] {
+  font-family: var(--font-dm-sans), var(--font-kr), sans-serif;
+}
+html[data-font="jakarta"] [data-app] {
+  font-family: var(--font-jakarta), var(--font-kr), sans-serif;
+}
+html[data-font="atkinson"] [data-app] {
+  font-family: var(--font-atkinson), var(--font-kr), sans-serif;
+}
+html[data-font="lora"] [data-app] {
+  font-family: var(--font-lora), var(--font-kr-serif), serif;
+}
+html[data-font="mono"] [data-app] {
+  font-family: var(--font-jetbrains), var(--font-kr), ui-monospace, monospace;
+}
+
+/* The top bar on a phone (components/TopBar.tsx) at another text size or font: its theme switch (also in
+   Settings) steps aside before anything spills off the screen or "Log in" wraps. Room is counted in rem
+   inside the bar's padding: the switch needs 19.25rem beside Log in (20.25rem in JetBrains Mono), and
+   24.75rem (26.25rem) once Sign up shows, from 23rem. The default size and font keep the bar as it was. */
+@media (width < 48rem) {
+  @container (width < 19.25rem) {
+    html:is([data-text-size], [data-font]) .topbar-theme {
+      display: none;
+    }
+  }
+  @container (23rem <= width < 24.75rem) {
+    html:is([data-text-size], [data-font]) .app-topbar:has(.topbar-signup) .topbar-theme {
+      display: none;
+    }
+  }
+  @container (width < 20.25rem) {
+    html[data-font="mono"] .topbar-theme {
+      display: none;
+    }
+  }
+  @container (23rem <= width < 26.25rem) {
+    html[data-font="mono"] .app-topbar:has(.topbar-signup) .topbar-theme {
+      display: none;
+    }
+  }
+}
+
 /* ---- Material page: the file pane collapsed to a slim strip (data-file-pane on <html>) ---- */
 @media (min-width: 80rem) {
   .file-pane {

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import InlineScript from "@/components/InlineScript";
 import ThemeProvider from "@/components/ThemeProvider";
 import { layoutScript } from "@/lib/layout-prefs";
+import { appearanceScript } from "@/lib/settings";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -41,6 +42,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InlineScript html={themeScript} />
         {/* The remembered sidebar / file pane layout, applied before first paint. */}
         <InlineScript html={layoutScript} />
+        {/* The text size and font from Settings (they apply inside the app only, see globals.css). */}
+        <InlineScript html={appearanceScript} />
       </head>
       <body className="min-h-full font-sans">
         <ThemeProvider>{children}</ThemeProvider>

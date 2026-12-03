@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import IntentLink from "./landing/IntentLink";
+import { SettingsNavItem, StaticSettingsNavItem } from "./SettingsLink";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 import { MENU_TOGGLE_EVENT } from "./SidebarToggle";
 
@@ -58,27 +59,35 @@ export default function MobileNav() {
         }}
         className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar p-0 text-foreground backdrop:bg-scrim/80 md:hidden"
       >
-        <div className="flex h-14 items-center justify-between px-5">
-          {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
-          <IntentLink href="/" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
-            UniShare
-          </IntentLink>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close menu"
-            className="grid h-9 w-9 place-items-center rounded-full hover:bg-subtle"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
+        {/* A column, so Settings sits at the bottom of the menu. */}
+        <div className="flex h-full flex-col">
+          <div className="flex h-14 items-center justify-between px-5">
+            {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
+            <IntentLink href="/" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
+              UniShare
+            </IntentLink>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close menu"
+              className="grid h-9 w-9 place-items-center rounded-full hover:bg-subtle"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <nav aria-label="Main" className="px-3 py-4">
+            <Suspense fallback={<StaticSidebarNav onNavigate={close} />}>
+              <SidebarNav onNavigate={close} />
+            </Suspense>
+          </nav>
+          <div className="mt-auto border-t border-sidebar-border px-3 py-3">
+            <Suspense fallback={<StaticSettingsNavItem onNavigate={close} />}>
+              <SettingsNavItem onNavigate={close} />
+            </Suspense>
+          </div>
         </div>
-        <nav aria-label="Main" className="px-3 py-4">
-          <Suspense fallback={<StaticSidebarNav onNavigate={close} />}>
-            <SidebarNav onNavigate={close} />
-          </Suspense>
-        </nav>
       </dialog>
     </>
   );

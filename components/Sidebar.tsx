@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import IntentLink from "./landing/IntentLink";
+import { SettingsNavItem, StaticSettingsNavItem } from "./SettingsLink";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 
 /**
@@ -27,6 +28,12 @@ export default function Sidebar() {
           <SidebarNav />
         </Suspense>
       </nav>
+      {/* Settings, at the bottom left. */}
+      <div className="mt-auto border-t border-sidebar-border px-3 py-3">
+        <Suspense fallback={<StaticSettingsNavItem />}>
+          <SettingsNavItem />
+        </Suspense>
+      </div>
     </aside>
   );
 }
