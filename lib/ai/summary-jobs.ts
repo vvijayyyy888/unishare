@@ -18,7 +18,8 @@ interface Job {
   done: Promise<StudySummary>;
   listeners: Set<(event: SummaryEvent) => void>;
   lastProgress?: SummaryEvent;
-  lastPartial?: SummaryEvent;
+  /** The summary's text so far, for viewers who join while it is written. */
+  text: string;
   controller: AbortController;
   settled: boolean;
   abortTimer?: ReturnType<typeof setTimeout>;
@@ -42,11 +43,12 @@ export function startSummaryJob(
   const job: Job = {
     done: Promise.resolve(null as unknown as StudySummary),
     listeners: new Set(),
+    text: "",
     controller: new AbortController(),
     settled: false,
   };
   const emit = (event: SummaryEvent) => {
-    if (event.type === "partial") job.lastPartial = event;
+    if (event.type === "text") job.text += event.text;
     else job.lastProgress = event;
     job.listeners.forEach((l) => l(event));
   };
@@ -62,13 +64,13 @@ export function startSummaryJob(
 }
 
 /**
- * Follow a job's events; the latest progress and partial summary are replayed
+ * Follow a job's events; the latest progress and the text so far are replayed
  * first. The returned function stops following; when the last viewer stops,
  * the job is aborted after a short grace period.
  */
 export function followSummaryJob(job: Job, listener: (event: SummaryEvent) => void): () => void {
   if (job.lastProgress) listener(job.lastProgress);
-  if (job.lastPartial) listener(job.lastPartial);
+  if (job.text) listener({ type: "text", text: job.text });
   job.listeners.add(listener);
   clearTimeout(job.abortTimer);
   let following = true;

@@ -85,8 +85,14 @@ try {
     check("the running quiz had claimed one use", during === before + 1, `during ${during - before}`);
     check("Cancel gave the use back", (await calls()) === before, `calls ${before} → ${await calls()}`);
     r = await post("quiz", quiz);
-    d = await r.json();
-    check("a new quiz after Cancel works", r.ok && d.questions?.length === 5, `${r.status} ${d.error ?? ""}`);
+    // A new quiz is streamed: a "question" event for each question as it is written, then "done" with the quiz.
+    const quizEvents = (await r.text()).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    d = quizEvents.at(-1) ?? {};
+    check(
+      "a new quiz after Cancel works, streamed question by question",
+      r.ok && d.type === "done" && d.questions?.length === 5 && quizEvents.some((e) => e.type === "question"),
+      `${r.status} ${d.error ?? d.message ?? ""}`,
+    );
 
     // ---- Cancel a streamed summary ----
     before = await calls();

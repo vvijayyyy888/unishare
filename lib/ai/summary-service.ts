@@ -3,8 +3,9 @@ import { after } from "next/server";
 import { isDefaultSummaryStyle, type SummaryStyle } from "../study-options";
 import type { StudySummary } from "./schemas";
 import { claimAiCall, optionsKey, readCache, refundAiCall, writeCache, type AiRequestContext } from "./server";
+import { errorEvent, ndjsonResponse } from "./stream";
 import { loadPdfForAi, shouldReadPdfFile, studySummary } from "./study-summary";
-import { runningSummary, startSummaryJob, summaryCacheKey } from "./summary-jobs";
+import { followSummaryJob, runningSummary, startSummaryJob, summaryCacheKey } from "./summary-jobs";
 import type { StepTimer } from "./timing";
 import { studySummarySchema } from "./schemas";
 
@@ -72,4 +73,36 @@ export async function summaryFor(
   // Hosting platforms that stop work after the response: keep the job alive until it ends.
   after(() => job.done.catch(() => {}));
   return { kind: "job", job, joined: false };
+}
+
+/**
+ * A summary being written, streamed to one viewer (lib/ai/stream.ts): its progress and each piece
+ * of its text as it arrives (what was written before they joined comes first), then the finished
+ * summary or an error. When the viewer cancels or leaves, they stop following; the job stops when
+ * nobody follows it. `onClose` runs once at the end.
+ */
+export function streamSummary(
+  request: Request,
+  source: Extract<SummarySource, { kind: "job" }>,
+  { fileName, timer, onClose }: { fileName: string; timer: StepTimer; onClose?: () => void },
+): Response {
+  return ndjsonResponse(
+    request,
+    async (send, signal) => {
+      if (source.joined) send({ type: "progress", stage: "writing", message: "This summary is already being written, joining in…" });
+      const unfollow = followSummaryJob(source.job, send);
+      signal.addEventListener("abort", unfollow, { once: true });
+      try {
+        const summary = await source.job.done;
+        send({ type: "done", summary, cached: false, fileName, timings: timer.forResponse() });
+      } catch (err) {
+        const event = errorEvent(err, "summary");
+        timer.finish(`error: ${event.code}`);
+        send(event);
+      } finally {
+        unfollow();
+      }
+    },
+    onClose,
+  );
 }

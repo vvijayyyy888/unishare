@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { generateSummary, lookupSummary, type StudySummary } from "@/lib/ai";
+import { parsePartialJson } from "@/lib/ai/partial-json";
 import { studySummaryToMarkdown } from "@/lib/study-summary-text";
 import {
   DEFAULT_SUMMARY_STYLE,
@@ -10,8 +11,10 @@ import {
   summaryStyleId,
   type SummaryStyle,
 } from "@/lib/study-options";
-import { cancelGeneration, lookupSaved, startGeneration, useToolRun } from "@/lib/study-tools";
+import { cancelGeneration, lookupSaved, perFrame, startGeneration, useToolRun } from "@/lib/study-tools";
+import FollowLatest from "./FollowLatest";
 import GenerateBar, { Choice } from "./GenerateBar";
+import GenerationStatus, { type GenerationState } from "./GenerationStatus";
 import StudySummaryView, { SUMMARY_PARTS } from "./StudySummaryView";
 
 interface Props {
@@ -64,16 +67,28 @@ export default function SummaryPanel({ materialId, fileName }: Props) {
       optionsId,
       regenerate,
       run: async (signal, report) => {
-        const { summary, cached } = await generateSummary(materialId, {
-          action: regenerate ? "regenerate" : "generate",
-          style,
-          signal,
-          onEvent: (event) => {
-            if (event.type === "progress") report({ progress: event.message });
-            if (event.type === "partial") report({ partial: event.summary });
-          },
-        });
-        return { result: summary, cached };
+        // The summary's JSON as it arrives, shown parsed so far, at most once per frame.
+        let text = "";
+        const show = perFrame(() => report({ partial: parsePartialJson(text) ?? null }));
+        try {
+          const { summary, cached } = await generateSummary(materialId, {
+            action: regenerate ? "regenerate" : "generate",
+            style,
+            signal,
+            onEvent: (event) => {
+              if (event.type === "progress") report({ progress: event.message });
+              if (event.type === "text") {
+                text += event.text;
+                show();
+              }
+            },
+          });
+          return { result: summary, cached };
+        } catch (err) {
+          // Everything that arrived stays on screen with the error.
+          if (text) show.flush();
+          throw err;
+        }
       },
     });
   }
@@ -103,6 +118,20 @@ export default function SummaryPanel({ materialId, fileName }: Props) {
   }
 
   const live = busy ? (run.running?.partial as Partial<StudySummary> | null) : null;
+  // Stopped part-way: what was written stays, marked as interrupted.
+  const interrupted = !busy ? ((run.error?.partial as Partial<StudySummary> | undefined) ?? null) : null;
+  const progress = run.running?.progress ?? null;
+  const status: GenerationState | null = busy
+    ? live
+      ? "writing"
+      : "starting"
+    : interrupted
+      ? "interrupted"
+      : run.finished === optionsId && run.shown?.optionsId === optionsId
+        ? "done"
+        : null;
+  // Read out once at the start and once at the end, never per piece.
+  const announcement = notice ?? run.notice ?? (busy ? "Generating the summary…" : status === "done" ? "Summary ready." : "");
 
   return (
     <div className="space-y-6">
@@ -137,21 +166,29 @@ export default function SummaryPanel({ materialId, fileName }: Props) {
       </GenerateBar>
 
       <p role="status" className="sr-only">
-        {notice ?? run.notice ?? ""}
+        {announcement}
       </p>
       {(notice || run.notice) && !busy && <p className="-mt-3 text-sm text-muted">{notice ?? run.notice}</p>}
 
       {run.error && !busy && (
         <div role="alert" className="rounded-2xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-sm">
+          {interrupted && "Generation was interrupted. "}
           {run.error.message}
         </div>
       )}
 
-      {busy && <Progress message={run.running?.progress ?? null} regenerating={!!run.running?.regenerate} />}
+      {status && (
+        <GenerationStatus
+          state={status}
+          detail={busy && !live ? (progress ?? (run.running?.regenerate ? "Starting a fresh summary…" : null)) : null}
+          warn={busy && !!progress?.startsWith("The AI is busy")}
+        />
+      )}
 
-      {live ? <LiveSummary partial={live} /> : busy && !summary && <SummarySkeleton />}
+      {live || interrupted ? <LiveSummary partial={(live ?? interrupted)!} writing={busy} /> : busy && !summary && <SummarySkeleton />}
+      {busy && <FollowLatest version={live} />}
 
-      {summary && !live && (
+      {summary && !live && !interrupted && (
         <article aria-busy={busy} className={busy ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"}>
           {run.shown && run.shown.optionsId !== optionsId && !busy && (
             <p className="mb-4 rounded-xl bg-subtle px-3 py-2 text-sm text-muted">
@@ -192,39 +229,72 @@ export default function SummaryPanel({ materialId, fileName }: Props) {
   );
 }
 
-/** What the server says it is doing ("Reading section 2 of 5…", "The AI is busy…"). */
-function Progress({ message, regenerating }: { message: string | null; regenerating: boolean }) {
-  const waiting = message?.startsWith("The AI is busy");
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${waiting ? "border-danger-border bg-danger-soft" : "border-border"}`}
-    >
-      <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground" />
-      <span className="font-medium">{message ?? (regenerating ? "Starting a fresh summary…" : "Starting…")}</span>
-    </div>
-  );
-}
+type LivePart = Partial<StudySummary["sections"][number]>;
 
-/** The summary as it is being written: whatever parts have arrived so far. */
-function LiveSummary({ partial }: { partial: Partial<StudySummary> }) {
-  const sections = (partial.sections ?? []).filter((s) => s && (s.heading || s.explanation));
+/** Only text is shown: a half-written answer can hold anything where text belongs. */
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+const sameList = (a: unknown, b: unknown) => (Array.isArray(a) ? a.join("\n") : "") === (Array.isArray(b) ? b.join("\n") : "");
+
+/**
+ * One section of the summary being written. Each update parses the text so far into new objects,
+ * so sections are compared by content: only the one still being written renders again.
+ */
+const LiveSection = memo(
+  function LiveSection({ index, section }: { index: number; section: LivePart }) {
+    const heading = str(section.heading);
+    const explanation = str(section.explanation);
+    return (
+      <li className="rounded-2xl border border-border p-5">
+        {heading && (
+          <p className="font-semibold">
+            <span className="mr-2 text-muted tabular-nums">{index + 1}.</span>
+            {heading}
+          </p>
+        )}
+        {explanation && <p className="mt-2 leading-relaxed">{explanation}</p>}
+        {Array.isArray(section.keyPoints) && section.keyPoints.length > 0 && (
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+            {section.keyPoints.filter((point) => typeof point === "string" && point).map((point, j) => (
+              <li key={j}>{point}</li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  },
+  (a, b) =>
+    a.index === b.index &&
+    a.section.heading === b.section.heading &&
+    a.section.explanation === b.section.explanation &&
+    sameList(a.section.keyPoints, b.section.keyPoints),
+);
+
+/**
+ * The summary as it is being written (`writing`), or as far as it got before it was interrupted:
+ * whatever parts have arrived. Everything is plain text (the model's words are never read as HTML or
+ * markdown), so a half-written phrase can't break the page.
+ */
+export function LiveSummary({ partial, writing }: { partial: Partial<StudySummary>; writing: boolean }) {
+  const sections = (Array.isArray(partial.sections) ? partial.sections : []).filter((s) => s && (str(s.heading) || str(s.explanation)));
+  const title = str(partial.title);
+  const topic = str(partial.overview?.topic);
+  const purpose = str(partial.overview?.purpose);
   return (
-    <article aria-busy="true" aria-label="Summary being written" className="space-y-6">
-      {partial.title && <h4 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{partial.title}</h4>}
-      {(partial.overview?.topic || partial.overview?.purpose) && (
+    <article aria-busy={writing} aria-label={writing ? "Summary being written" : "Summary, interrupted"} className="space-y-6">
+      {title && <h4 className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{title}</h4>}
+      {(topic || purpose) && (
         <div className="grid gap-4 md:grid-cols-2">
-          {partial.overview?.topic && (
+          {topic && (
             <div className="rounded-2xl bg-subtle p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">What it&apos;s about</p>
-              <p className="mt-2 leading-relaxed">{partial.overview.topic}</p>
+              <p className="mt-2 leading-relaxed">{topic}</p>
             </div>
           )}
-          {partial.overview?.purpose && (
+          {purpose && (
             <div className="rounded-2xl bg-subtle p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">Purpose</p>
-              <p className="mt-2 leading-relaxed">{partial.overview.purpose}</p>
+              <p className="mt-2 leading-relaxed">{purpose}</p>
             </div>
           )}
         </div>
@@ -232,29 +302,16 @@ function LiveSummary({ partial }: { partial: Partial<StudySummary> }) {
       {sections.length > 0 && (
         <ol className="space-y-4">
           {sections.map((s, i) => (
-            <li key={i} className="rounded-2xl border border-border p-5">
-              {s.heading && (
-                <p className="font-semibold">
-                  <span className="mr-2 text-muted tabular-nums">{i + 1}.</span>
-                  {s.heading}
-                </p>
-              )}
-              {s.explanation && <p className="mt-2 leading-relaxed">{s.explanation}</p>}
-              {Array.isArray(s.keyPoints) && s.keyPoints.length > 0 && (
-                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
-                  {s.keyPoints.filter(Boolean).map((point, j) => (
-                    <li key={j}>{point}</li>
-                  ))}
-                </ul>
-              )}
-            </li>
+            <LiveSection key={i} index={i} section={s} />
           ))}
         </ol>
       )}
-      <p className="flex items-center gap-2 text-sm text-muted">
-        <span aria-hidden="true" className="inline-block h-4 w-1.5 animate-pulse rounded-sm bg-foreground" />
-        Still writing: key information, results and exam questions follow.
-      </p>
+      {writing && (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <span aria-hidden="true" className="inline-block h-4 w-1.5 rounded-sm bg-foreground motion-safe:animate-pulse" />
+          Still writing: key information, results and exam questions follow.
+        </p>
+      )}
     </article>
   );
 }
@@ -262,12 +319,12 @@ function LiveSummary({ partial }: { partial: Partial<StudySummary> }) {
 function SummarySkeleton() {
   return (
     <div aria-hidden="true" className="space-y-3">
-      <div className="h-7 w-2/3 animate-pulse rounded-lg bg-subtle" />
+      <div className="h-7 w-2/3 rounded-lg bg-subtle motion-safe:animate-pulse" />
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="h-24 animate-pulse rounded-2xl bg-subtle" />
-        <div className="h-24 animate-pulse rounded-2xl bg-subtle" />
+        <div className="h-24 rounded-2xl bg-subtle motion-safe:animate-pulse" />
+        <div className="h-24 rounded-2xl bg-subtle motion-safe:animate-pulse" />
       </div>
-      <div className="h-32 animate-pulse rounded-2xl bg-subtle" />
+      <div className="h-32 rounded-2xl bg-subtle motion-safe:animate-pulse" />
     </div>
   );
 }

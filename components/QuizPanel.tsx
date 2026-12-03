@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { generateQuiz, type QuizResult } from "@/lib/ai";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { generateQuiz, type QuizOptions, type QuizResult } from "@/lib/ai";
 import { getQuizSession, recordQuiz, startOver, subscribeQuiz } from "@/lib/quiz-session";
 import {
   DEFAULT_QUIZ_SETTINGS,
@@ -11,14 +11,48 @@ import {
   quizSettingsId,
   type QuizSettings,
 } from "@/lib/study-options";
-import { cancelGeneration, lookupSaved, startGeneration, useToolRun, type Shown } from "@/lib/study-tools";
+import { cancelGeneration, lookupSaved, perFrame, startGeneration, useToolRun, type Shown } from "@/lib/study-tools";
+import type { QuizQuestion } from "@/lib/types";
+import FollowLatest from "./FollowLatest";
 import GenerateBar, { Choice } from "./GenerateBar";
+import GenerationStatus, { type GenerationState } from "./GenerationStatus";
 import QuizView, { QuizCountPicker } from "./QuizView";
 
 /** The settings last chosen per material, kept while switching tabs. */
 const chosenSettings = new Map<string, QuizSettings>();
 
 const COUNT_OPTIONS = QUIZ_COUNTS.map((n) => ({ id: n, label: String(n) }));
+
+/**
+ * Where a quiz being written shows, per material: in place of the current quiz (Generate and
+ * Regenerate, started at the top), or under it ("New quiz on different concepts", started from the
+ * results at the bottom: nothing above the reader moves, and the button keeps its focus).
+ */
+const liveSpots = new Map<string, "instead" | "below">();
+
+/**
+ * A quiz generation that passes each question on as it is written, at most once per frame. If it
+ * stops part-way, the questions written so far stay on screen with the error.
+ */
+function streamed(materialId: string, options: Omit<QuizOptions, "signal">) {
+  return async (signal: AbortSignal, report: (update: { partial?: unknown }) => void) => {
+    const questions: QuizQuestion[] = [];
+    const show = perFrame(() => report({ partial: [...questions] }));
+    try {
+      return await generateQuiz(materialId, {
+        ...options,
+        signal,
+        onQuestion: (question) => {
+          questions.push(question);
+          show();
+        },
+      });
+    } catch (err) {
+      if (questions.length) show.flush();
+      throw err;
+    }
+  };
+}
 
 /**
  * The quiz tab. Opens ready to generate with its options; shows a saved quiz
@@ -84,11 +118,12 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
     setNotice(null);
     const regenerate = action === "regenerate";
     const requested = settings.count;
+    liveSpots.set(materialId, "instead");
     void startGeneration<QuizResult>(materialId, "quiz", {
       optionsId,
       regenerate,
-      run: async (signal) => {
-        const result = await generateQuiz(materialId, { action: regenerate ? "regenerate" : "generate", count: requested, types: settings.types, signal });
+      run: async (signal, report) => {
+        const result = await streamed(materialId, { action: regenerate ? "regenerate" : "generate", count: requested, types: settings.types })(signal, report);
         return { result: result?.questions.length ? result : null, cached: !!result?.cached };
       },
       onShow: (shown) => {
@@ -104,19 +139,19 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
     setExhausted(null);
     setNotice(null);
     const requested = settings.count;
+    liveSpots.set(materialId, "below");
     void startGeneration<QuizResult>(materialId, "quiz", {
       optionsId,
       regenerate: false,
       remember: false,
-      run: async (signal) => {
-        const result = await generateQuiz(materialId, {
+      run: async (signal, report) => {
+        const result = await streamed(materialId, {
           action: "generate",
           count: requested,
           types: settings.types,
           excludeTopics: coveredTopics,
           previousQuestions: askedQuestions,
-          signal,
-        });
+        })(signal, report);
         return { result: result?.questions.length ? result : null, cached: false };
       },
       onShow: (shown) => {
@@ -136,6 +171,34 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
   const coverage =
     estimatedTopics && coveredTopics.length ? `${Math.min(coveredTopics.length, estimatedTopics)} of ~${estimatedTopics} topics covered` : null;
 
+  // The quiz being written (or as far as it got before it stopped), and the status line.
+  const live = busy ? ((run.running?.partial as QuizQuestion[] | null) ?? null) : null;
+  const interrupted = !busy ? ((run.error?.partial as QuizQuestion[] | undefined) ?? null) : null;
+  const written = live?.length ? live : interrupted;
+  const spot = liveSpots.get(materialId) ?? "instead";
+  const status: GenerationState | null = busy
+    ? live?.length
+      ? "writing"
+      : "starting"
+    : interrupted
+      ? "interrupted"
+      : run.finished === optionsId && current?.optionsId === optionsId
+        ? "done"
+        : null;
+  // Read out once at the start and once at the end, never per question.
+  const announcement = busy ? "Generating the quiz…" : status === "done" ? "Quiz ready." : "";
+  const liveBlock = status && status !== "done" && (
+    <div className="space-y-4">
+      <GenerationStatus
+        state={status}
+        label={status === "writing" ? "Writing questions…" : undefined}
+        detail={status === "writing" ? `${live!.length} so far` : status === "interrupted" ? `${interrupted!.length} written before it stopped` : null}
+      />
+      {written && <LiveQuiz questions={written} writing={busy} />}
+      {busy && <FollowLatest version={live?.length ?? 0} />}
+    </div>
+  );
+
   const messages = (
     <>
       {run.notice && !busy && (
@@ -145,6 +208,7 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
       )}
       {run.error && !busy && (
         <div role="alert" className="rounded-2xl border-l-4 border-danger-border bg-danger-soft px-4 py-3 text-left text-sm text-foreground">
+          {run.error.partial ? "Generation was interrupted. " : null}
           {run.error.message}
         </div>
       )}
@@ -182,14 +246,13 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
 
       {messages}
 
-      {busy && !current && (
-        <div className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3 text-sm" role="status">
-          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground" />
-          Writing your questions…
-        </div>
-      )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {status === "done" && current && <GenerationStatus state="done" detail={`${current.questions.length} questions`} />}
+      {spot === "instead" && liveBlock}
 
-      {current && (
+      {current && !(spot === "instead" && written) && (
         <div aria-busy={busy} className={busy ? "space-y-4 opacity-60 transition-opacity" : "space-y-4 transition-opacity"}>
           <div
             ref={topRef}
@@ -263,6 +326,43 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
           />
         </div>
       )}
+      {spot === "below" && liveBlock}
     </div>
   );
 }
+
+const LETTERS = ["A", "B", "C", "D"];
+
+/**
+ * The questions written so far: read-only, with their options but never their answers or
+ * explanations (those come with the finished quiz, which is the one to take). Plain text only.
+ */
+export function LiveQuiz({ questions, writing }: { questions: QuizQuestion[]; writing: boolean }) {
+  return (
+    <ol aria-busy={writing} aria-label={writing ? "Questions being written" : "Questions written before it stopped"} className="space-y-5">
+      {questions.map((question, i) => (
+        <LiveQuestion key={i} index={i} question={question} />
+      ))}
+    </ol>
+  );
+}
+
+/** A question doesn't change once written, so each one renders once. */
+const LiveQuestion = memo(function LiveQuestion({ index, question }: { index: number; question: QuizQuestion }) {
+  return (
+    <li className="rounded-2xl border border-border p-5">
+      <p className="font-semibold leading-snug">
+        <span className="text-muted">{index + 1}.</span> {question.question}
+      </p>
+      <p className="mt-1 text-xs uppercase tracking-wide text-muted">{question.difficulty}</p>
+      <ul className="mt-3 grid gap-2">
+        {question.options.map((option, oi) => (
+          <li key={oi} className="flex items-start gap-3 rounded-2xl border border-border bg-field px-4 py-3 text-sm">
+            <span className="mt-px font-bold">{LETTERS[oi]}</span>
+            <span className="flex-1">{option}</span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+});

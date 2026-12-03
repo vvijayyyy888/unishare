@@ -65,17 +65,69 @@ export async function lookupSummary(materialId: string, style: SummaryStyle, sig
   return data.summary;
 }
 
-/** What the summary route reports while it works. */
-export type SummaryStreamEvent =
+/** POST JSON; a JSON error answer becomes AiError. */
+async function request(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new AiError("failed", "We couldn't reach the server. Check your connection and try again.");
+  }
+  if (!res.ok || !res.body) throw await errorFrom(res);
+  return res;
+}
+
+/** A plain JSON answer (a saved result) rather than a stream. */
+const isJson = (res: Response) => (res.headers.get("Content-Type") ?? "").includes("application/json");
+
+/** Events of a streamed answer before its result (lib/ai/stream.ts, version 1). Unknown events are ignored. */
+type StreamEvent =
+  | { type: "start"; v: number }
   | { type: "progress"; stage: "reading" | "sections" | "writing" | "waiting"; message: string; done?: number; total?: number }
-  | { type: "partial"; summary: Partial<StudySummary> }
-  | { type: "done"; summary: StudySummary; cached: boolean };
+  | { type: "text"; text: string }
+  | { type: "question"; question: QuizQuestion };
 
 /**
- * The structured study summary of a material, streamed: `onEvent` gets the
- * progress ("Reading section 2 of 5…") and the summary as it is written; the
- * promise resolves with the finished summary. "regenerate" writes a new one
- * instead of using the saved one. Aborting `signal` cancels it on the server too.
+ * Read a streamed answer line by line, passing each event on as soon as its line has arrived.
+ * Resolves with the "done" event's result. An "error" event, or the stream ending or dropping
+ * before "done", throws AiError: whatever was already passed on stays with the caller.
+ */
+async function readStream<T>(res: Response, onEvent: (event: StreamEvent) => void, stopped: string, signal?: AbortSignal): Promise<T> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    let chunk: ReadableStreamReadResult<string>;
+    try {
+      chunk = await reader.read();
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      throw new AiError("failed", stopped);
+    }
+    if (chunk.done) break;
+    buffer += chunk.value;
+    let newline: number;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (!line) continue;
+      const event = JSON.parse(line) as StreamEvent | { type: "done" } | { type: "error"; message: string; code: AiErrorCode };
+      if (event.type === "error") throw new AiError(event.code, event.message);
+      if (event.type === "done") return event as T;
+      onEvent(event);
+    }
+  }
+  throw new AiError("failed", stopped);
+}
+
+/** What the summary route reports while it works: progress ("Reading section 2 of 5…") and each piece of the summary's JSON. */
+export type SummaryStreamEvent = Extract<StreamEvent, { type: "start" | "progress" | "text" }>;
+
+/**
+ * The structured study summary of a material. A saved one comes back at once; a new one is
+ * streamed: `onEvent` gets the progress and the summary's text as it is written (parse it with
+ * lib/ai/partial-json), and the promise resolves with the finished, checked summary. "regenerate"
+ * writes a new one instead of using the saved one. Aborting `signal` cancels it on the server too.
  */
 export async function generateSummary(
   materialId: string,
@@ -86,38 +138,18 @@ export async function generateSummary(
     onEvent?: (event: SummaryStreamEvent) => void;
   },
 ): Promise<{ summary: StudySummary; cached: boolean }> {
-  let res: Response;
-  try {
-    res = await fetch("/api/ai/summary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ materialId, action: options.action, style: options.style ?? DEFAULT_SUMMARY_STYLE }),
-      signal: options.signal,
-    });
-  } catch (err) {
-    if (options.signal?.aborted) throw err;
-    throw new AiError("failed", "We couldn't reach the server. Check your connection and try again.");
-  }
-  if (!res.ok || !res.body) throw await errorFrom(res);
-
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    let newline: number;
-    while ((newline = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newline).trim();
-      buffer = buffer.slice(newline + 1);
-      if (!line) continue;
-      const event = JSON.parse(line) as SummaryStreamEvent | { type: "error"; message: string; code: AiErrorCode };
-      if (event.type === "error") throw new AiError(event.code, event.message);
-      options.onEvent?.(event);
-      if (event.type === "done") return { summary: event.summary, cached: event.cached };
-    }
-  }
-  throw new AiError("failed", "The summary stopped before it was finished. Please try again.");
+  const res = await request("/api/ai/summary", { materialId, action: options.action, style: options.style ?? DEFAULT_SUMMARY_STYLE }, options.signal);
+  const result = isJson(res)
+    ? ((await res.json()) as { summary: StudySummary; cached?: boolean })
+    : await readStream<{ summary: StudySummary; cached?: boolean }>(
+        res,
+        (event) => {
+          if (event.type !== "question") options.onEvent?.(event);
+        },
+        "The summary stopped before it was finished. Please try again.",
+        options.signal,
+      );
+  return { summary: result.summary, cached: Boolean(result.cached) };
 }
 
 export interface QuizOptions {
@@ -143,10 +175,14 @@ export interface QuizResult {
 
 /**
  * A quiz. With earlier topics and questions it avoids them (never saved).
- * "lookup" returns the saved quiz for these options, or null, without an AI call.
+ * "lookup" returns the saved quiz for these options, or null, without an AI call;
+ * so does "generate" when a saved quiz exists. A new quiz is streamed: `onQuestion`
+ * gets each question as soon as it is written (for showing only: the finished quiz,
+ * returned at the end, is the one to take).
  */
-export async function generateQuiz(materialId: string, options: QuizOptions): Promise<QuizResult | null> {
-  const data = await post<Omit<QuizResult, "questions"> & { questions: QuizQuestion[] | null }>(
+export async function generateQuiz(materialId: string, options: QuizOptions & { onQuestion?: (question: QuizQuestion) => void }): Promise<QuizResult | null> {
+  type Answer = Omit<QuizResult, "questions"> & { questions: QuizQuestion[] | null };
+  const res = await request(
     "/api/ai/quiz",
     {
       materialId,
@@ -158,6 +194,16 @@ export async function generateQuiz(materialId: string, options: QuizOptions): Pr
     },
     options.signal,
   );
+  const data = isJson(res)
+    ? ((await res.json()) as Answer)
+    : await readStream<Answer>(
+        res,
+        (event) => {
+          if (event.type === "question") options.onQuestion?.(event.question);
+        },
+        "The quiz stopped before it was finished. Please try again.",
+        options.signal,
+      );
   return data.questions ? { questions: data.questions, estimatedTopics: data.estimatedTopics, cached: data.cached } : null;
 }
 
