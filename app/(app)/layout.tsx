@@ -1,6 +1,5 @@
 import Link from "next/link";
 import AuthProvider from "@/components/AuthProvider";
-import { SettingsShortcut } from "@/components/SettingsLink";
 import SettingsSync from "@/components/SettingsSync";
 import Sidebar from "@/components/Sidebar";
 import SidebarToggle from "@/components/SidebarToggle";
@@ -28,7 +27,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <SettingsSync />
       <UploadManagerProvider>
         <SidebarToggle />
-        <SettingsShortcut />
         <div className="flex min-h-screen">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">

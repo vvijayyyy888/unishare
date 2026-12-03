@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { setSidebarOpen, toggleSidebar } from "@/lib/layout-prefs";
+import { toggleSidebar } from "@/lib/layout-prefs";
 import { useModKey, useSidebarOpen } from "@/lib/use-layout";
 
 /** Opens or closes the phone menu drawer (MobileNav listens). */
@@ -12,14 +12,13 @@ const WIDE = "(min-width: 768px)";
 /**
  * The main sidebar's toggle on wide screens. Fixed at the top-left, so it
  * stays in the same spot whether the sidebar is open (it sits in the sidebar's
- * header) or closed (at the far left of the top bar). Ctrl+B / ⌘B toggles it;
- * on phones the same keys open the menu drawer. With the sidebar closed,
- * hovering the left screen edge shows a small button to bring it back.
+ * header) or collapsed to a rail of icons (it sits at the top of the rail).
+ * Ctrl+B / ⌘B toggles it; on phones the same keys open the menu drawer.
  */
 export default function SidebarToggle() {
   const open = useSidebarOpen();
   const mod = useModKey();
-  const label = open ? "Hide sidebar" : "Show sidebar";
+  const label = open ? "Collapse sidebar" : "Expand sidebar";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,40 +32,23 @@ export default function SidebarToggle() {
   }, []);
 
   return (
-    <>
-      <div className="group fixed left-3 top-2.5 z-30 hidden md:block">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={label}
-          aria-expanded={open}
-          aria-controls="app-sidebar"
-          aria-keyshortcuts="Control+B Meta+B"
-          className="grid h-9 w-9 place-items-center rounded-full text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
-        >
-          <SidebarIcon open={open} />
-        </button>
-        <Tooltip>
-          {label} <Kbd>{mod}</Kbd>
-          <Kbd>B</Kbd>
-        </Tooltip>
-      </div>
-
-      {/* Closed: a hover zone along the left edge reveals a small "show sidebar" button. */}
-      <div aria-hidden="true" className="sidebar-peek group/peek fixed bottom-0 left-0 top-14 z-30 hidden w-3">
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => setSidebarOpen(true)}
-          title={`Show sidebar (${mod}+B)`}
-          className="absolute left-0 top-1/2 grid h-14 w-6 -translate-x-full -translate-y-1/2 place-items-center rounded-r-xl border border-l-0 border-border bg-card text-muted opacity-0 shadow-md transition-[transform,opacity] duration-150 hover:text-foreground group-hover/peek:translate-x-0 group-hover/peek:opacity-100 motion-reduce:transition-opacity"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m9 6 6 6-6 6" />
-          </svg>
-        </button>
-      </div>
-    </>
+    <div className="group fixed left-3 top-2.5 z-30 hidden md:block">
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls="app-sidebar"
+        aria-keyshortcuts="Control+B Meta+B"
+        className="grid h-9 w-9 place-items-center rounded-full text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
+      >
+        <SidebarIcon open={open} />
+      </button>
+      <Tooltip>
+        {label} <Kbd>{mod}</Kbd>
+        <Kbd>B</Kbd>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -81,14 +63,28 @@ function SidebarIcon({ open }: { open: boolean }) {
   );
 }
 
-/** A small tooltip under its button, shown on hover and keyboard focus. */
-export function Tooltip({ children, side = "bottom" }: { children: React.ReactNode; side?: "bottom" | "right" }) {
+/**
+ * A small tooltip under its control (or to its right), shown on hover and keyboard focus. `decorative`
+ * when it only repeats the control's own name, so screen readers don't read the name twice.
+ */
+export function Tooltip({
+  children,
+  side = "bottom",
+  className = "",
+  decorative = false,
+}: {
+  children: React.ReactNode;
+  side?: "bottom" | "right";
+  className?: string;
+  decorative?: boolean;
+}) {
   return (
     <span
-      role="tooltip"
+      role={decorative ? undefined : "tooltip"}
+      aria-hidden={decorative || undefined}
       className={`pointer-events-none absolute z-50 flex items-center gap-1 whitespace-nowrap rounded-lg bg-foreground px-2 py-1 text-xs font-medium text-background opacity-0 shadow-lg transition-opacity delay-300 duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:delay-0 ${
         side === "bottom" ? "left-0 top-full mt-1.5" : "left-full top-1/2 ml-2 -translate-y-1/2"
-      }`}
+      } ${className}`}
     >
       {children}
     </span>

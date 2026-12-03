@@ -5,8 +5,9 @@ import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 
 /**
  * Desktop sidebar. On phones the same nav lives in MobileNav's drawer. Its
- * toggle (SidebarToggle) is fixed at the top-left, over this header; closing
- * slides the sidebar off-screen (see .app-sidebar in globals.css).
+ * toggle (SidebarToggle) is fixed at the top-left, over this header; collapsing
+ * narrows the sidebar to a rail of icons, each named by a tooltip (see
+ * .app-sidebar in globals.css).
  */
 export default function Sidebar() {
   return (
@@ -16,9 +17,9 @@ export default function Sidebar() {
       className="app-sidebar sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
     >
       {/* Room on the left for the fixed sidebar toggle. */}
-      <div className="flex h-14 items-center pl-14 pr-6">
+      <div className="app-sidebar-head flex h-14 items-center pl-14 pr-6">
         {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
-        <IntentLink href="/" className="rounded-full text-xl font-bold tracking-tight">
+        <IntentLink href="/" className="app-sidebar-brand rounded-full text-xl font-bold tracking-tight">
           UniShare
         </IntentLink>
       </div>
@@ -29,7 +30,7 @@ export default function Sidebar() {
         </Suspense>
       </nav>
       {/* Settings, at the bottom left. */}
-      <div className="mt-auto border-t border-sidebar-border px-3 py-3">
+      <div className="app-sidebar-foot mt-auto border-t border-sidebar-border px-3 py-3">
         <Suspense fallback={<StaticSettingsNavItem />}>
           <SettingsNavItem />
         </Suspense>

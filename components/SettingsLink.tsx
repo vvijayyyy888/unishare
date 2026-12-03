@@ -16,21 +16,30 @@ export function GearIcon({ className = "h-5 w-5 shrink-0" }: { className?: strin
 
 function Item({ active, onNavigate }: { active: boolean; onNavigate?: () => void }) {
   return (
-    <Link
-      href="/settings"
-      onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
-        active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-muted hover:bg-subtle hover:text-foreground"
-      }`}
-    >
-      <GearIcon />
-      Settings
-    </Link>
+    <div className="group relative">
+      <Link
+        href="/settings"
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={`sidebar-item flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+          active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-muted hover:bg-subtle hover:text-foreground"
+        }`}
+      >
+        <GearIcon />
+        <span className="sidebar-label">Settings</span>
+      </Link>
+      {/* With the sidebar collapsed to icons, the name shows beside the gear (globals.css). */}
+      <Tooltip side="right" className="sidebar-tip" decorative>
+        Settings
+      </Tooltip>
+    </div>
   );
 }
 
-/** Settings, at the bottom of the sidebar and of the phone menu, highlighted while you're in it. */
+/**
+ * Settings, at the bottom of the sidebar (a gear with a tooltip while it's collapsed to icons) and of
+ * the phone menu, highlighted while you're in it.
+ */
 export function SettingsNavItem({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return <Item active={pathname === "/settings" || pathname.startsWith("/settings/")} onNavigate={onNavigate} />;
@@ -39,23 +48,4 @@ export function SettingsNavItem({ onNavigate }: { onNavigate?: () => void }) {
 /** Shown while the pathname resolves (no highlighting). */
 export function StaticSettingsNavItem({ onNavigate }: { onNavigate?: () => void }) {
   return <Item active={false} onNavigate={onNavigate} />;
-}
-
-/**
- * Settings while the sidebar is closed (wide screens): an icon at the bottom left with a tooltip,
- * where the sidebar's Settings item would be. Shown by CSS from data-sidebar="closed" (globals.css).
- */
-export function SettingsShortcut() {
-  return (
-    <div className="settings-shortcut group fixed bottom-4 left-3 z-30 hidden">
-      <Link
-        href="/settings"
-        aria-label="Settings"
-        className="grid h-9 w-9 place-items-center rounded-full text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
-      >
-        <GearIcon />
-      </Link>
-      <Tooltip side="right">Settings</Tooltip>
-    </div>
-  );
 }

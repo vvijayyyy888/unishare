@@ -93,23 +93,47 @@ try {
     await page.context().close();
   }
 
-  // ---- Collapsed sidebar: the gear stays, icon only, with a tooltip ----
+  // ---- Collapsed sidebar: a rail of icons, each still named, with Settings at its bottom left ----
   {
     const page = await open(browser, { path: "/browse", storage: { "unishare:sidebar": "closed" } });
-    await hydrated(page, ".settings-shortcut a");
-    const s = await page.evaluate(() => {
-      const box = document.querySelector(".settings-shortcut");
-      const a = box.querySelector("a");
-      const r = a.getBoundingClientRect();
-      return { shown: getComputedStyle(box).display !== "none", name: a.getAttribute("aria-label"), text: a.textContent.trim(), left: Math.round(r.left), bottom: Math.round(innerHeight - r.bottom), size: [Math.round(r.width), Math.round(r.height)], tip: box.querySelector("[role=tooltip]")?.textContent?.trim(), sidebarItem: getComputedStyle(document.querySelector("#app-sidebar")).visibility };
-    });
-    check("collapsed sidebar: Settings is a gear at the bottom left (no label, named \"Settings\", with a tooltip)", s.shown && s.name === "Settings" && s.text === "" && s.left < 30 && s.bottom < 40 && s.tip === "Settings" && s.sidebarItem === "hidden", JSON.stringify(s));
-    const presses = await tabTo(page, ".settings-shortcut a");
+    await hydrated(page, "#app-sidebar a[href='/settings']");
+    const rail = () =>
+      page.evaluate(() => {
+        const side = document.querySelector("#app-sidebar");
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const links = [...side.querySelectorAll("nav a, a[href='/settings']")];
+        const a = side.querySelector("a[href='/settings']");
+        const r = a.getBoundingClientRect();
+        const toggle = document.querySelector("button[aria-controls='app-sidebar']");
+        return {
+          width: +(side.getBoundingClientRect().width / rem).toFixed(2),
+          names: links.map((l) => l.textContent.trim()),
+          labels: links.filter((l) => l.querySelector(".sidebar-label").getBoundingClientRect().width > 1).length,
+          icons: links.filter((l) => l.querySelector("svg")).length,
+          tips: [...side.querySelectorAll(".sidebar-tip")].filter((t) => getComputedStyle(t).display !== "none").length,
+          settings: { left: Math.round(r.left), bottom: Math.round(innerHeight - r.bottom), size: [Math.round(r.width), Math.round(r.height)] },
+          tip: a.parentElement.querySelector(".sidebar-tip")?.textContent?.trim(),
+          toggle: [toggle?.getAttribute("aria-label"), toggle?.getAttribute("aria-expanded")],
+          extras: document.querySelectorAll(".settings-shortcut, .sidebar-peek").length,
+        };
+      });
+    const names = ["Browse", "Books", "Library", "My uploads", "Upload", "Convert files", "Settings"];
+    const s = await rail();
+    check(
+      "collapsed sidebar: a rail of icons 3.75rem wide (the 6 items and Settings, labels hidden but still their names, each with a tooltip), Settings a 40 px gear at the bottom left, the toggle says Expand sidebar",
+      s.width === 3.75 && JSON.stringify(s.names) === JSON.stringify(names) && s.labels === 0 && s.icons === 7 && s.tips === 7 && s.settings.left < 20 && s.settings.bottom < 40 && s.settings.size.join() === "40,40" && s.tip === "Settings" && s.toggle.join() === "Expand sidebar,false" && s.extras === 0,
+      JSON.stringify(s),
+    );
+    const presses = await tabTo(page, "#app-sidebar a[href='/settings']");
     await page.waitForTimeout(300);
-    const tipShown = await page.evaluate(() => getComputedStyle(document.querySelector(".settings-shortcut [role=tooltip]")).opacity === "1");
+    const tipShown = await page.evaluate(() => getComputedStyle(document.querySelector("#app-sidebar a[href='/settings']").parentElement.querySelector(".sidebar-tip")).opacity === "1");
     await page.keyboard.press("Enter");
     await page.waitForURL(`${BASE}/settings`, { timeout: 15000 });
     check("collapsed sidebar: the gear is reachable by keyboard, shows its tooltip on focus, and opens Settings", presses > 0 && tipShown, JSON.stringify({ presses, tipShown }));
+    await page.click("button[aria-controls='app-sidebar']");
+    await page.waitForTimeout(300);
+    const e = await rail();
+    check("the toggle expands the rail back to the full sidebar (16rem, every label shown, no tooltips) and then says Collapse sidebar", e.width === 16 && e.labels === 7 && e.tips === 0 && e.toggle.join() === "Collapse sidebar,true", JSON.stringify(e));
     await page.context().close();
   }
 

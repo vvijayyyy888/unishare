@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { Tooltip } from "./SidebarToggle";
 
 type NavId = "browse" | "books" | "library" | "my-uploads" | "upload" | "convert";
 
@@ -78,12 +79,12 @@ function Items({ active, onNavigate }: { active?: NavId; onNavigate?: () => void
       {ITEMS.map((item) => {
         const isActive = item.id === active;
         return (
-          <li key={item.id}>
+          <li key={item.id} className="group relative">
             <Link
               href={item.href}
               onClick={onNavigate}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+              className={`sidebar-item flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
                 isActive
                   ? "bg-sidebar-active text-sidebar-active-foreground"
                   : "text-muted hover:bg-subtle hover:text-foreground"
@@ -101,8 +102,12 @@ function Items({ active, onNavigate }: { active?: NavId; onNavigate?: () => void
               >
                 {item.icon}
               </svg>
-              {item.label}
+              <span className="sidebar-label">{item.label}</span>
             </Link>
+            {/* With the sidebar collapsed to icons, the name shows beside the icon (globals.css). */}
+            <Tooltip side="right" className="sidebar-tip" decorative>
+              {item.label}
+            </Tooltip>
           </li>
         );
       })}
