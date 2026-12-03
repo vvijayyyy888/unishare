@@ -291,6 +291,8 @@ $$;
 revoke all on function public.delete_account_data(uuid) from public, anon, authenticated;
 grant execute on function public.delete_account_data(uuid) to service_role;
 
+notify pgrst, 'reload schema';
+
 
 -- =============================================================================
 -- Undo (removes everyone's saved settings and feedback). Run these in order:
@@ -304,4 +306,5 @@ grant execute on function public.delete_account_data(uuid) to service_role;
 -- drop trigger if exists user_settings_touch on public.user_settings;
 -- drop function if exists public.touch_user_settings();
 -- drop table if exists public.user_settings;
+-- notify pgrst, 'reload schema';
 -- =============================================================================
