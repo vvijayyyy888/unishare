@@ -327,11 +327,13 @@ html[data-lp-all] .lp-section {
   transform-origin: top;
 }
 @media (min-width: 768px) {
+  /* From 14px after a step's number to 14px before the next one's. The numbers (3rem circles) sit in the
+     middle of their columns, and the columns are 2rem apart (md:gap-8). */
   .lp-how-connector {
-    top: 23px;
+    top: calc(1.5rem - 1px);
     bottom: auto;
-    left: 62px;
-    right: calc(-2rem + 14px);
+    left: calc(50% + 1.5rem + 14px);
+    right: calc(-50% - 2rem + 1.5rem + 14px);
     width: auto;
     height: 2px;
     transform-origin: left;

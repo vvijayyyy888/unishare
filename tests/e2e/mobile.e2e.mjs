@@ -127,7 +127,7 @@ try {
     await page.context().close();
   }
 
-  // ---- How it works: on phones the three steps are one swipe row of cards; from 768 px the grid and its lines, as before ----
+  // ---- How it works: on phones the three steps are one swipe row of cards; from 768 px the grid and its lines, centred ----
   for (const width of [360, 412]) {
     const page = await open(browser, { width });
     await page.waitForFunction(() => document.querySelector(".lp-how-scroller")?.getAttribute("role") === "region", null, { timeout: 30000 });
@@ -202,6 +202,28 @@ try {
         frame: getComputedStyle(row.children[0]).borderTopWidth,
       };
     });
+    // Centred: the row of numbers under the heading, each number in the middle of its column, each line
+    // 14 px from the numbers it joins (measured on layout boxes, so a line not drawn in yet still counts).
+    const c = await page.evaluate(() => {
+      const sec = document.querySelector("#how-it-works");
+      const mid = (r) => r.left + r.width / 2;
+      const heading = sec.querySelector("h2").getBoundingClientRect();
+      const steps = [...sec.querySelectorAll(".lp-how-steps > li")];
+      const circles = steps.map((li) => li.querySelector(":scope > span:not(.lp-how-connector)").getBoundingClientRect());
+      const lines = steps.flatMap((li) => {
+        const l = li.querySelector(".lp-how-connector");
+        const left = li.getBoundingClientRect().left + (l?.offsetLeft ?? 0);
+        return l ? [{ left, right: left + l.offsetWidth }] : [];
+      });
+      return {
+        numbers: steps.map((li, i) => +Math.abs(mid(circles[i]) - mid(li.getBoundingClientRect())).toFixed(1)),
+        row: +Math.abs((mid(circles[0]) + mid(circles.at(-1))) / 2 - mid(heading)).toFixed(1),
+        gaps: lines.flatMap((l, i) => [+(l.left - circles[i].right).toFixed(1), +(circles[i + 1].left - l.right).toFixed(1)]),
+        align: [...new Set(steps.map((li) => getComputedStyle(li.querySelector("h3")).textAlign))],
+      };
+    });
+    const centred = c.numbers.every((d) => d <= 1) && c.row <= 1 && c.gaps.length === 4 && c.gaps.every((g) => Math.abs(g - 14) <= 1) && c.align.join() === "center";
+    check(`${width} px: How it works: centred under the heading, each number in the middle of its column, titles and text centred, each line 14 px from the numbers it joins`, centred, JSON.stringify(c));
     check(`${width} px: How it works: unchanged, 3 steps in 3 columns joined by their 2 lines, no scrolling, no region or extra tab stop, no dots, no card frames`, v.display === "grid" && v.columns === 3 && v.overflow <= 0 && v.role === null && v.tab === -1 && v.dots === "none" && v.lines === 2 && v.frame === "0px", JSON.stringify(v));
     await page.context().close();
   }
