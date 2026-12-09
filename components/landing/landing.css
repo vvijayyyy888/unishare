@@ -98,21 +98,29 @@ html.dark [data-landing]::before {
   display: none;
 }
 
-/* A dot grid behind the hero only, fading out towards the edges: the brand
-   gradient (accent 1 into accent 2), seen through a mask of dots. Shown at every width,
-   phones included; where motion is allowed it drifts slowly (lp-drift, in the motion block below). */
+/* A dot grid behind the hero only, fading out towards the edges. Every dot is a soft purple glow, and
+   the grid swells in a slow wave: all drawn on one canvas (DotField.tsx), which stops by itself
+   off-screen and in a hidden tab, and stands still with reduced motion. Shown at every width, phones included. */
 .lp-hero-backdrop {
   position: absolute;
   inset: -24px;
   pointer-events: none;
-  background: var(--gradient-brand);
-  opacity: var(--dot-opacity);
-  -webkit-mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 70% at 50% 38%, #000 25%, transparent 75%);
-  -webkit-mask-size: 24px 24px, 100% 100%;
-  -webkit-mask-composite: source-in;
-  mask-image: radial-gradient(#000 1px, transparent 1.5px), radial-gradient(ellipse 70% 70% at 50% 38%, #000 25%, transparent 75%);
-  mask-size: 24px 24px, 100% 100%;
-  mask-composite: intersect;
+}
+.lp-hero-dots {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.lp-hero-dots[data-ready] {
+  opacity: 1;
+}
+/* The dots show through the hero's text: there is no box, panel or blur behind it, only a very soft black
+   shadow (dark theme; on white the dots are pale and need none) so a dot under a letter doesn't fight it. */
+html.dark .lp-hero-title,
+html.dark .lp-hero-sub,
+html.dark .lp-browse {
+  text-shadow: 0 0 12px rgb(0 0 0 / 0.6);
 }
 
 /* The headline: 46px on the narrowest phones (320px), 54px at 390px and 64px from about 475px
@@ -470,9 +478,9 @@ html.dark [data-landing]::before {
   .lp-hero-lead {
     animation: lp-rise 0.8s var(--lp-ease) 0.55s both;
   }
-  /* The dot grid drifts slowly (one cell, then repeats). */
-  .lp-hero-backdrop {
-    animation: lp-drift 22s linear infinite;
+  /* The dot grid fades in once drawn. */
+  .lp-hero-dots {
+    transition: opacity 0.9s ease-out;
   }
   /* "Or browse materials..." after a click on a feature block (LandingMotion.tsx): a double pop. */
   .lp-browse[data-pop] {
@@ -578,11 +586,6 @@ html.dark [data-landing]::before {
   from {
     opacity: 0.01;
     transform: translateY(0.4em);
-  }
-}
-@keyframes lp-drift {
-  to {
-    transform: translate(24px, 24px);
   }
 }
 @keyframes lp-pop {
