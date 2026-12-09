@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import IntentLink from "../IntentLink";
+import DotField from "../DotField";
 import { landing } from "@/lib/landing";
 
 /**
@@ -19,7 +20,9 @@ export default function Hero() {
   const words = t.title.split(" ");
   return (
     <section aria-labelledby="hero-title" className="relative overflow-hidden">
-      <div className="lp-hero-backdrop" aria-hidden="true" />
+      <div className="lp-hero-backdrop" aria-hidden="true">
+        <DotField />
+      </div>
       <div className="lp-hero-inner relative mx-auto flex max-w-6xl flex-col items-center px-4 pb-12 pt-12 text-center sm:px-6 sm:pb-24 sm:pt-20">
         <h1 id="hero-title" className="lp-hero-title font-semibold tracking-tight">
           {/* The spaces sit between the words: inside an inline-block a trailing space is dropped. */}

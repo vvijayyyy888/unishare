@@ -209,7 +209,7 @@ export default function QuizView({
           tabIndex={-1}
           role="region"
           aria-label="Quiz results"
-          className="rounded-3xl bg-primary p-6 text-center text-on-primary sm:p-8"
+          className="rounded-3xl bg-primary p-6 text-center text-on-primary dark:border dark:border-border dark:bg-card sm:p-8"
         >
           <p className="text-sm font-medium uppercase tracking-wide text-on-primary-muted">
             {roundNumber > 1 ? "Retry results" : "Your results"}

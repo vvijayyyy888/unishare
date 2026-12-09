@@ -235,16 +235,28 @@ try {
     await page.waitForTimeout(1200);
     const m = await measure(page);
     check(`${width} px with motion: layout shift stays under 0.01 while scrolling the whole page`, m.cls < 0.01, m.cls.toFixed(4));
-    // The dot grid behind the hero is drawn and drifts on phones too, as on desktop (it moves about 1 px a second;
-    // the distance is absolute because once in 22 seconds it jumps back to where it started).
-    const drift = await page.evaluate(async () => {
-      const el = document.querySelector(".lp-hero-backdrop");
-      const left = () => el.getBoundingClientRect().left;
-      const x0 = left();
+    // The dot grid behind the hero is drawn and swells in a slow wave on phones too, as on desktop: a canvas with
+    // dots in it whose pixels change within a second and a half (the wrapper has no CSS animation any more).
+    const wave = await page.evaluate(async () => {
+      const el = document.querySelector(".lp-hero-dots");
+      const alpha = () => {
+        const d = el.getContext("2d").getImageData(0, 0, el.width, el.height).data;
+        const a = new Uint8Array(d.length / 4);
+        for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+        return a;
+      };
+      const before = alpha();
       await new Promise((r) => setTimeout(r, 1500));
-      return { display: getComputedStyle(el).display, animation: getComputedStyle(el).animationName, running: el.getAnimations().some((a) => a.playState === "running"), moved: +Math.abs(left() - x0).toFixed(2) };
+      const after = alpha();
+      let lit = 0;
+      let changed = 0;
+      for (let i = 0; i < before.length; i++) {
+        if (before[i] > 8) lit++;
+        if (Math.abs(before[i] - after[i]) > 3) changed++;
+      }
+      return { display: getComputedStyle(el).display, animation: getComputedStyle(el.parentElement).animationName, lit, changed };
     });
-    check(`${width} px with motion: the dot grid behind the hero is shown and drifts, as on desktop`, drift.display === "block" && drift.animation === "lp-drift" && drift.running && drift.moved > 0.5, JSON.stringify(drift));
+    check(`${width} px with motion: the dot grid behind the hero is shown and moves, as on desktop`, wave.display === "block" && wave.animation === "none" && wave.lit > 1000 && wave.changed > 100, JSON.stringify(wave));
     await page.context().close();
   }
 

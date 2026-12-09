@@ -22,7 +22,7 @@ export interface MapTheme {
 }
 
 const LIGHT_CANVAS = "#f7f6f3";
-const DARK_CANVAS = "#14101f";
+const DARK_CANVAS = "#0a0a0d";
 
 export const THEMES: MapTheme[] = [
   {
@@ -55,7 +55,7 @@ export const THEMES: MapTheme[] = [
       muted: "#5a5c6e",
     },
     dark: {
-      canvas: "#171226",
+      canvas: "#0f0f13",
       central: { fill: "#e9e7f5", text: "#16161d" },
       branches: ["#bfdbfe", "#fed7aa", "#bbf7d0", "#fecaca", "#ddd6fe", "#99f6e4", "#fef08a", "#fbcfe8"],
       text: "#ececf2",
