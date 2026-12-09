@@ -148,6 +148,16 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      /** AI Tutor chat history (add_tutor_messages.sql): own rows only; added, never edited; deleted by "New chat". */
+      tutor_messages: {
+        Row: { id: number; user_id: string; material_id: string; role: "user" | "assistant"; content: string; created_at: string };
+        /** id and created_at are the database's. user_id defaults to the signed-in user. */
+        Insert: { user_id?: string; material_id: string; role: "user" | "assistant"; content: string };
+        Update: never;
+        Relationships: [
+          { foreignKeyName: "tutor_messages_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
       conversions: {
         Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
         Insert: never;

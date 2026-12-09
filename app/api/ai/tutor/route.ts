@@ -1,28 +1,16 @@
-import { z } from "zod";
-import { aiErrorResponse, claimAiCall, startAiRequest } from "@/lib/ai/server";
-import { tutorStream } from "@/lib/ai/tutor";
+import { aiErrorResponse, startAiRequest } from "@/lib/ai/server";
+import { tutorBodySchema, tutorResponse } from "@/lib/ai/tutor-service";
 
 export const maxDuration = 60;
 
-const bodySchema = z.object({
-  materialId: z.string(),
-  messages: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8_000) }))
-    .min(1)
-    .max(200)
-    .refine((m) => m.at(-1)?.role === "user", "The last message must be the student's."),
-});
-
-/** Streams the reply as NDJSON. Tutor chats are never cached. */
+/**
+ * Ask the Tutor one question about a material: { materialId, message, regenerate? }. One AI use per
+ * question, answered as a stream. The chat history is the server's (lib/ai/tutor-history.ts), not the browser's.
+ */
 export async function POST(request: Request) {
   try {
-    const ctx = await startAiRequest(request, "tutor", bodySchema);
-    await claimAiCall(ctx.supabase, "tutor");
-    console.info("[ai] AI call: tutor");
-    const stream = await tutorStream(ctx.tool, ctx.body.messages);
-    return new Response(stream, {
-      headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    const ctx = await startAiRequest(request, "tutor", tutorBodySchema);
+    return await tutorResponse(request, ctx);
   } catch (err) {
     return aiErrorResponse(err);
   }

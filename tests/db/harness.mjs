@@ -32,6 +32,7 @@ export const MIGRATIONS = [
   "migrations/fix_text_key_spaces.sql",
   "migrations/add_plan_interest.sql", // dormant since the Pro plan was removed (2026-12-01): the table stays, unused
   "migrations/add_settings_feedback.sql",
+  "migrations/add_tutor_messages.sql",
 ];
 
 // What Supabase provides before any of UniShare's SQL runs.

@@ -200,11 +200,11 @@ export interface ChatMessage {
   /** Clickable follow-ups shown under a tutor message. */
   suggestions?: string[];
   meta?: TutorMeta;
-  /** An error shown in place of a reply; not sent to the model as history. */
+  /** An error shown in place of a reply. */
   failed?: boolean;
+  /** The student pressed Stop: what was written so far is kept, but it isn't part of the saved chat. */
+  stopped?: boolean;
+  /** The answer is complete but couldn't be saved to the chat history. */
+  unsaved?: boolean;
 }
 
-/** Streamed tutor output: text arrives in pieces, then the follow-ups. */
-export type TutorEvent =
-  | { type: "token"; text: string }
-  | { type: "done"; suggestions: string[]; meta?: TutorMeta };
