@@ -161,8 +161,8 @@
   --glass-solid: var(--card);
   --glass-flat: color-mix(in srgb, white 6%, var(--background));
   --solid: var(--card);
-  --glow-1: rgb(124 58 237 / 0.2);
-  --glow-2: rgb(168 85 247 / 0.2);
+  --glow-1: rgb(124 58 237 / 0.07);
+  --glow-2: rgb(168 85 247 / 0.07);
 
   --accent-2: #a855f7;
   --accent-3: color-mix(in srgb, var(--accent-1) 16%, var(--card));
