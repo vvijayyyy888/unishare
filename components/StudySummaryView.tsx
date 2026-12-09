@@ -295,7 +295,7 @@ export default function StudySummaryView({ summary: s }: { summary: StudySummary
 
       <Part id="conclusion" number={5} title="Conclusion">
         <Bullets items={s.conclusion.findings} keywords={kw} used={new Set()} />
-        <div className="rounded-2xl bg-primary p-5 text-on-primary">
+        <div className="rounded-2xl bg-primary p-5 text-on-primary dark:border dark:border-border dark:bg-card">
           <p className="text-xs font-semibold uppercase tracking-wider opacity-70">What you should learn</p>
           <p className="mt-2 font-medium">{s.conclusion.lesson}</p>
         </div>

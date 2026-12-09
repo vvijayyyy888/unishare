@@ -41,6 +41,45 @@ html[data-lp-all] .lp-section {
   content-visibility: visible;
 }
 
+/* ---- The glow: the only one in the product ----
+   Two very large, very faint purple lights behind the landing page (dark theme only; the rest of the
+   app has none). Each peaks at 9% (accent 1 top right, accent 2 bottom left), is 800 to 900px across
+   (120% of the screen width on phones) and falls off in several soft steps to fully transparent, so
+   there is no visible blob or edge. Fixed behind everything, so it never moves or takes a click. CSS
+   only: no image, no script, no animation. */
+html.dark [data-landing]::before {
+  --lp-glow-r1: 450px;
+  --lp-glow-r2: 400px;
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle var(--lp-glow-r1) at 92% 32vh,
+      color-mix(in srgb, var(--accent-1) 9%, transparent) 0%,
+      color-mix(in srgb, var(--accent-1) 7%, transparent) 25%,
+      color-mix(in srgb, var(--accent-1) 4%, transparent) 55%,
+      color-mix(in srgb, var(--accent-1) 1.5%, transparent) 80%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle var(--lp-glow-r2) at 4% 90vh,
+      color-mix(in srgb, var(--accent-2) 9%, transparent) 0%,
+      color-mix(in srgb, var(--accent-2) 7%, transparent) 25%,
+      color-mix(in srgb, var(--accent-2) 4%, transparent) 55%,
+      color-mix(in srgb, var(--accent-2) 1.5%, transparent) 80%,
+      transparent 100%
+    );
+}
+@media (max-width: 639.98px) {
+  html.dark [data-landing]::before {
+    --lp-glow-r1: 60vw;
+    --lp-glow-r2: 60vw;
+  }
+}
+
 /* ---- Hero: text first, all centred ---- */
 
 .lp-hero-word {
