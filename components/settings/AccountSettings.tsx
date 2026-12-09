@@ -18,7 +18,7 @@ function hasPassword(user: User): boolean {
   return (Array.isArray(providers) && providers.includes("email")) || !!user.identities?.some((i) => i.provider === "email");
 }
 
-const dangerButton = "rounded-full bg-danger px-5 py-2.5 text-sm font-semibold text-on-primary hover:opacity-90 disabled:opacity-60";
+const dangerButton = "rounded-full bg-danger-solid px-5 py-2.5 text-sm font-semibold text-on-danger hover:opacity-90 disabled:opacity-60";
 
 /** Settings → Account: who you are (editing lives on Profile), password, signing out, deleting the account. */
 export default function AccountSettings() {
@@ -243,7 +243,7 @@ function DeleteDialog({ email, withPassword, onClose }: { email: string; withPas
         else onClose();
       }}
       onClose={() => !busy && onClose()}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-border glass-float p-0 text-foreground backdrop:bg-scrim"
     >
       <form onSubmit={onSubmit} noValidate className="p-6">
         <h2 id="delete-title" className="text-lg font-semibold">

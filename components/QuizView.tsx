@@ -31,7 +31,7 @@ export function QuizCountPicker({
       <legend className="sr-only">Number of questions</legend>
       <span
         aria-hidden="true"
-        className={`mr-1 basis-full text-sm sm:basis-auto ${tone === "inverse" ? "text-center opacity-80" : "text-muted"}`}
+        className={`mr-1 basis-full text-sm sm:basis-auto ${tone === "inverse" ? "text-center text-on-primary-muted" : "text-muted"}`}
       >
         Questions:
       </span>
@@ -39,7 +39,7 @@ export function QuizCountPicker({
         <label
           key={n}
           className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${
-            tone === "inverse" ? "has-[:focus-visible]:outline-on-primary" : "has-[:focus-visible]:outline-foreground"
+            tone === "inverse" ? "has-[:focus-visible]:outline-on-primary" : "has-[:focus-visible]:outline-focus"
           } ${value === n ? selected : idle} ${disabled ? "cursor-default opacity-60" : ""}`}
         >
           <input
@@ -123,7 +123,7 @@ export default function QuizView({
   return (
     <div ref={topRef} className="scroll-mt-24 space-y-5">
       <div
-        className="sticky top-20 z-10 flex items-center justify-between gap-3 rounded-full border border-border bg-background/95 px-5 py-2.5 text-sm font-semibold backdrop-blur"
+        className="sticky top-20 z-10 flex items-center justify-between gap-3 glass-float rounded-full border border-border px-5 py-2.5 text-sm font-semibold"
         role="status"
       >
         <span>
@@ -144,7 +144,7 @@ export default function QuizView({
           const revealed = isAnswered && (mode === "practice" || finished);
           const gotItRight = chosen === q.answerIndex;
           return (
-            <li key={`${roundNumber}-${qi}`} className="rounded-2xl border border-border p-5">
+            <li key={`${roundNumber}-${qi}`} className="rounded-2xl border border-border bg-solid p-5">
               <fieldset>
                 <legend className="font-semibold leading-snug">
                   <span className="text-muted">{position + 1}.</span> {q.question}
@@ -211,13 +211,13 @@ export default function QuizView({
           aria-label="Quiz results"
           className="rounded-3xl bg-primary p-6 text-center text-on-primary sm:p-8"
         >
-          <p className="text-sm font-medium uppercase tracking-wide opacity-80">
+          <p className="text-sm font-medium uppercase tracking-wide text-on-primary-muted">
             {roundNumber > 1 ? "Retry results" : "Your results"}
           </p>
           <p className="mt-2 text-4xl font-semibold tracking-tight">
             {correct} / {round.length}
           </p>
-          <p className="mt-1 text-sm opacity-80">{Math.round((correct / round.length) * 100)}% correct</p>
+          <p className="mt-1 text-sm text-on-primary-muted">{Math.round((correct / round.length) * 100)}% correct</p>
           <p className="mx-auto mt-4 max-w-md">{resultMessage(correct, round.length)}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button

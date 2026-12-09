@@ -271,7 +271,7 @@ function GridSkeleton() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading">
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="panel h-48 animate-pulse" />
+        <div key={i} className="panel glass-card h-48 animate-pulse" />
       ))}
     </div>
   );

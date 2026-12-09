@@ -59,7 +59,7 @@ export default function ConceptsView({ concepts, onAskTutor }: { concepts: Conce
                   onClick={() => toggle(i)}
                   aria-expanded={isOpen}
                   aria-controls={panelId}
-                  className="flex w-full items-center gap-3 rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+                  className="flex w-full items-center gap-3 rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-subtle text-xs font-semibold tabular-nums">
                     {i + 1}

@@ -13,7 +13,7 @@ const PAPER = "#f8fafc";
 const CARD = "#ffffff";
 const MUTED = "#555b69";
 const LINE = "#e1e3e7";
-const PRIMARY = "#4f46e5";
+const PRIMARY = "#7c3aed";
 const ON_PRIMARY = "#ffffff";
 
 export function renderShareImage() {

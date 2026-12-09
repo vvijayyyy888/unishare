@@ -9,9 +9,12 @@ dialog.lp-auth {
   max-width: none;
   max-height: calc(100dvh - 2rem);
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 1.75rem;
-  background: var(--background);
+  /* A glass dialog in the dark theme (the plain page colour in the light one). */
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   box-shadow: 0 40px 90px -24px rgb(var(--shadow-rgb) / 0.5);
 }

@@ -14,7 +14,7 @@ export default function Sidebar() {
     <aside
       id="app-sidebar"
       aria-label="Sidebar"
-      className="app-sidebar sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
+      className="app-sidebar sticky top-0 hidden h-screen w-64 shrink-0 flex-col glass border-r border-sidebar-border md:flex"
     >
       {/* Room on the left for the fixed sidebar toggle. */}
       <div className="app-sidebar-head flex h-14 items-center pl-14 pr-6">

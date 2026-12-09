@@ -21,7 +21,7 @@ function ThemeChoice({ value, onChange, labelId }: { value: Theme; onChange: (th
       {THEMES.map((t) => (
         <label key={t.id} className="relative">
           <input type="radio" name="theme" value={t.id} checked={value === t.id} onChange={() => onChange(t.id)} className="peer sr-only" />
-          <span className="block min-h-9 cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium text-muted transition-colors hover:text-foreground peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:ring-2 peer-focus-visible:ring-foreground peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
+          <span className="block min-h-9 cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium text-muted transition-colors hover:text-foreground peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
             {t.label}
           </span>
         </label>

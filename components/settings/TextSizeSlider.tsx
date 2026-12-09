@@ -56,7 +56,7 @@ export default function TextSizeSlider({ value, onChange, labelId }: { value: Te
           onPointerMove={(e) => {
             if (e.currentTarget.hasPointerCapture(e.pointerId)) pick(e.clientX);
           }}
-          className="relative h-11 min-w-0 flex-1 cursor-pointer touch-pan-y rounded-full outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+          className="relative h-11 min-w-0 flex-1 cursor-pointer touch-pan-y rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span aria-hidden="true" className="absolute inset-x-3 top-1/2 h-1 -translate-y-1/2 rounded-full bg-field-border" />
           {TEXT_SIZES.map((s, i) => (

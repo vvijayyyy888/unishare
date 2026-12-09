@@ -3,7 +3,7 @@ export default function CardSkeletons({ count = 6, label = "Loading materials" }
   return (
     <div role="status" aria-label={label} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} aria-hidden="true" className="panel animate-pulse p-5">
+        <div key={i} aria-hidden="true" className="panel glass-card animate-pulse p-5">
           <div className="flex gap-2">
             <div className="h-6 w-16 rounded-full bg-subtle" />
             <div className="h-6 w-24 rounded-full bg-subtle" />

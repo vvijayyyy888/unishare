@@ -57,7 +57,7 @@ export default function ConfirmDialog({
         // A click on the backdrop (the dialog element itself) closes it.
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border glass-float p-0 text-foreground backdrop:bg-scrim"
     >
       <div className="p-6">
         <h2 id="confirm-title" className="text-lg font-semibold">
@@ -81,7 +81,7 @@ export default function ConfirmDialog({
             disabled={busy}
             className={
               tone === "danger"
-                ? "rounded-full bg-danger px-5 py-2.5 text-sm font-semibold text-on-primary hover:opacity-90 disabled:opacity-60"
+                ? "rounded-full bg-danger-solid px-5 py-2.5 text-sm font-semibold text-on-danger hover:opacity-90 disabled:opacity-60"
                 : "btn-primary"
             }
           >

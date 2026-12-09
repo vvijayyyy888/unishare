@@ -73,7 +73,7 @@ export function MarkerBadge({ marker }: { marker: Marker }) {
       role="img"
       aria-label={m.label}
       title={m.label}
-      className="mm-badge grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold leading-none text-white"
+      className="mm-badge grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold leading-none text-on-primary"
       style={{ background: m.bg }}
     >
       {m.symbol}
@@ -217,7 +217,7 @@ function RenameInput({ label, onDone }: { label: string; onDone: (value: string 
         if (e.key === "Escape") finish(null);
       }}
       onBlur={() => finish(value)}
-      className="nodrag min-w-0 flex-1 rounded bg-field/90 px-1 text-foreground outline-none ring-2 ring-foreground/40"
+      className="nodrag min-w-0 flex-1 rounded bg-field/90 px-1 text-foreground outline-none ring-2 ring-focus"
       style={{ font: "inherit" }}
     />
   );

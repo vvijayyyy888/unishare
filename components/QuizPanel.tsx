@@ -295,7 +295,7 @@ export default function QuizPanel({ materialId }: { materialId: string }) {
             mode={settings.mode}
             resultsExtra={
               <div className="mt-6 space-y-4 border-t border-on-primary/20 pt-6">
-                <p className="text-sm opacity-80">Ready for more? Get a fresh set of questions on topics you haven&apos;t been tested on (uses one AI use).</p>
+                <p className="text-sm text-on-primary-muted">Ready for more? Get a fresh set of questions on topics you haven&apos;t been tested on (uses one AI use).</p>
                 <div className="flex justify-center">
                   <QuizCountPicker value={settings.count} onChange={(n) => setSettings({ ...settings, count: n })} disabled={busy} tone="inverse" />
                 </div>

@@ -161,7 +161,7 @@ export default function SplitPanes({
             saveWidth(50);
           }}
           title="Drag to resize · double-click to reset"
-          className="pane-divider group relative hidden w-2 shrink-0 cursor-col-resize touch-none bg-border/40 outline-none hover:bg-border focus-visible:bg-foreground/20 xl:block"
+          className="pane-divider group relative hidden w-2 shrink-0 cursor-col-resize touch-none bg-border/40 outline-none hover:bg-border focus-visible:bg-focus/30 xl:block"
         >
           <span
             aria-hidden="true"
@@ -219,7 +219,7 @@ export function FilePaneToggle() {
         aria-expanded={!collapsed}
         aria-controls={FILE_PANE_ID}
         aria-keyshortcuts="Control+Alt+B Meta+Alt+B"
-        className="grid h-8 w-8 place-items-center rounded-lg text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
+        className="grid h-8 w-8 place-items-center rounded-lg text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus"
       >
         <FilePaneIcon collapsed={collapsed} />
       </button>
