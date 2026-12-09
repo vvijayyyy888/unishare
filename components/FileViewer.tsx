@@ -1,11 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { fetchPreviewStates, requestPreview, type PreviewState } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, formatBytes } from "@/lib/file-types";
 import type { MaterialFile } from "@/lib/types";
 import Markdown from "./Markdown";
+import PageViewer, { type PageSize } from "./PageViewer";
 
 // pdf.js is large; only load it when a PDF is shown.
 const PdfViewer = dynamic(() => import("./PdfViewer"), {
@@ -42,11 +43,25 @@ export default function FileViewer({
   const preview = file.preview ? (previews.states[file.id] ?? file.preview) : undefined;
   const [showText, setShowText] = useState<Record<string, boolean>>({});
   const textMode = !!showText[file.id];
+  // An image material (every file a picture): the pictures are its pages, and the tabs follow them.
+  const imagePages = files.every(isImage);
+  const tabList = useRef<HTMLDivElement>(null);
+
+  // The tabs follow the page being read: keep the selected one in sight (moving only the strip).
+  useEffect(() => {
+    const list = tabList.current;
+    const tab = list?.children[index];
+    if (!list || !tab) return;
+    const strip = list.getBoundingClientRect();
+    const { left, right } = tab.getBoundingClientRect();
+    if (left < strip.left) list.scrollBy({ left: left - strip.left - 8, behavior: "instant" });
+    else if (right > strip.right) list.scrollBy({ left: right - strip.right + 8, behavior: "instant" });
+  }, [index]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {files.length > 1 && (
-        <div role="tablist" aria-label="Files in this material" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-2">
+        <div ref={tabList} role="tablist" aria-label="Files in this material" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-2">
           {files.map((f, i) => (
             <button
               key={f.id}
@@ -105,7 +120,9 @@ export default function FileViewer({
       </div>
 
       <div id={`${tabsId}-panel`} role={files.length > 1 ? "tabpanel" : undefined} aria-labelledby={files.length > 1 ? `${tabsId}-tab-${index}` : undefined} className="min-h-0 flex-1">
-        {preview ? (
+        {imagePages ? (
+          <ImagePages key="images" files={files} index={index} onIndexChange={setIndex} />
+        ) : preview ? (
           <OfficeBody
             key={file.id}
             file={file}
@@ -275,22 +292,7 @@ function FileBody({ file }: { file: MaterialFile }) {
       return <PdfViewer url={file.url} name={file.name} />;
     case "png":
     case "jpg":
-      return (
-        <Scroll>
-          {/* eslint-disable-next-line @next/next/no-img-element -- user uploads from Storage, any size */}
-          <img src={file.url} alt={file.name} className="mx-auto max-w-full rounded-lg border border-border bg-paper" />
-          {file.text.trim() ? (
-            <section className="mt-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Text found in the image</h3>
-              <div className="mt-3">
-                <DocumentText text={file.text} />
-              </div>
-            </section>
-          ) : (
-            <p className="mt-4 text-sm text-muted">No text was read from this image.</p>
-          )}
-        </Scroll>
-      );
+      return <ImagePages files={[file]} index={0} onIndexChange={() => {}} />;
     case "md":
       return (
         <Scroll>
@@ -322,6 +324,59 @@ function FileBody({ file }: { file: MaterialFile }) {
         </Scroll>
       );
   }
+}
+
+const isImage = (file: MaterialFile) => file.type === "png" || file.type === "jpg";
+
+/** A picture's shape until it has loaded. */
+const UNLOADED_IMAGE: PageSize = { width: 900, height: 1200 };
+const IMAGE_MARGIN = { x: 16, y: 20 };
+
+/** Pictures as pages, each with the text found in it underneath. */
+function ImagePages({ files, index, onIndexChange }: { files: MaterialFile[]; index: number; onIndexChange: (index: number) => void }) {
+  const [sizes, setSizes] = useState<Record<string, PageSize>>({});
+
+  return (
+    <PageViewer
+      name={files[index].name}
+      count={files.length}
+      page={index + 1}
+      onPageChange={(n) => onIndexChange(n - 1)}
+      sizeOf={(n) => sizes[files[n - 1].id] ?? UNLOADED_IMAGE}
+      layoutKey={sizes}
+      margin={IMAGE_MARGIN}
+      maxFit={1}
+      background="bg-card"
+      renderPage={(n) => {
+        const file = files[n - 1];
+        return (
+          // eslint-disable-next-line @next/next/no-img-element -- user uploads from Storage, any size
+          <img
+            src={file.url}
+            alt={file.name}
+            onLoad={(e) => {
+              const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
+              if (width && height) setSizes((old) => (old[file.id] ? old : { ...old, [file.id]: { width, height } }));
+            }}
+            className="h-full w-full rounded-lg border border-border bg-paper"
+          />
+        );
+      }}
+      renderBelow={(n) => <ImageText text={files[n - 1].text} />}
+    />
+  );
+}
+
+function ImageText({ text }: { text: string }) {
+  if (!text.trim()) return <p className="mt-4 text-sm text-muted">No text was read from this image.</p>;
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Text found in the image</h3>
+      <div className="mt-3">
+        <DocumentText text={text} />
+      </div>
+    </section>
+  );
 }
 
 function Scroll({ children }: { children: ReactNode }) {
