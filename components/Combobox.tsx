@@ -140,7 +140,7 @@ export default function Combobox({
         {showList ? (loading ? "Searching" : `${options.length} ${options.length === 1 ? "suggestion" : "suggestions"}`) : ""}
       </span>
       {showList && (
-        <ul id={listId} role="listbox" className="panel absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto p-1.5 shadow-lg">
+        <ul id={listId} role="listbox" className="glass-float absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-2xl border border-border p-1.5">
           {options.map((option, i) => (
             <Fragment key={option.key}>
               {option.group && option.group !== options[i - 1]?.group && (

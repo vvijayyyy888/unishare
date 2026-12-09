@@ -46,7 +46,7 @@ export default function FilterSheet({
         onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-full rounded-t-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
+      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-full rounded-t-3xl glass-float border border-border p-0 text-foreground backdrop:bg-scrim"
     >
       <div className="flex max-h-[88dvh] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">

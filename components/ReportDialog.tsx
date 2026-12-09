@@ -90,7 +90,7 @@ export default function ReportDialog({ materialId, materialTitle, onClose }: { m
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-3xl border border-border glass-float p-0 text-foreground backdrop:bg-scrim"
     >
       {sent ? (
         <div className="p-6 text-center">

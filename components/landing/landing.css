@@ -131,7 +131,7 @@ html[data-lp-all] .lp-section {
     0 2px 6px -4px color-mix(in srgb, var(--primary) 45%, transparent);
 }
 .lp-cta:focus-visible {
-  outline: 3px solid var(--foreground);
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 /* The second button: smaller (52px, 16px type) and plain, so it doesn't compete with the first. */
@@ -284,9 +284,9 @@ html[data-lp-all] .lp-section {
     display: none;
   }
   .lp-how-steps > li {
-    border: 1px solid var(--border);
+    border: 1px solid var(--glass-border);
     border-radius: 1.5rem;
-    background: var(--card);
+    background: var(--glass-card);
     padding: 1.5rem;
   }
   /* Revealed by fading only: a step rising into the row would be cut by its edge. */
@@ -389,9 +389,9 @@ html[data-lp-all] .lp-section {
   flex-direction: column;
   height: 100%;
   padding: 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 1rem;
-  background: var(--card);
+  background: var(--glass-flat);
   color: var(--foreground);
   box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.08), var(--frame-shadow);
 }

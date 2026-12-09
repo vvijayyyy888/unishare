@@ -663,7 +663,7 @@ function Editor({ root, materialId, title, onAskTutor }: MindMapEditorProps) {
         >
           {/* Floats over the map, so selecting a topic never shifts the canvas under the pointer. */}
           {(focusPath.length > 0 || selected.length > 0 || status) && (
-            <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card/95 px-2.5 py-1.5 text-xs shadow-sm backdrop-blur">
+            <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-center gap-1.5 glass-float rounded-xl border border-border px-2.5 py-1.5 text-xs">
               {focusPath.length > 0 && (
                 <nav aria-label="Focused branch" className="flex flex-wrap items-center gap-1">
                   <button type="button" onClick={() => setFocusId(null)} className="rounded-full px-2 py-1 font-semibold hover:bg-subtle">
@@ -798,7 +798,7 @@ function Editor({ root, materialId, title, onAskTutor }: MindMapEditorProps) {
             >
               {noteTopic?.note && (
                 <NodeToolbar nodeId={noteTopic.id} isVisible position={Position.Bottom} offset={8}>
-                  <div role="tooltip" className="max-w-64 rounded-xl border border-border bg-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-lg">
+                  <div role="tooltip" className="glass-float max-w-64 rounded-xl border border-border px-3 py-2 text-xs leading-relaxed text-foreground">
                     <p className="font-semibold">{noteTopic.label}</p>
                     <p className="mt-0.5">{noteTopic.note}</p>
                   </div>
@@ -863,7 +863,7 @@ function ExportMenu({ onExport, disabled }: { onExport: (f: ExportFormat) => voi
           <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
         </svg>
       </summary>
-      <div className="absolute right-0 z-20 mt-1 flex w-32 flex-col rounded-xl border border-border bg-card p-1 shadow-lg">
+      <div className="absolute right-0 z-20 mt-1 glass-float flex w-32 flex-col rounded-xl border border-border p-1">
         {(["png", "svg", "pdf"] as const).map((f) => (
           <button
             key={f}

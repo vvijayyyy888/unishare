@@ -44,7 +44,7 @@ export default function GenerateBar({
   const label = action === "regenerate" ? "Regenerate" : action === "changed" ? "Generate with these settings" : "Generate";
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-background p-4 sm:p-5">
+    <section className="glass-card space-y-4 rounded-2xl border border-border p-4 sm:p-5">
       <p className="text-sm leading-relaxed text-muted">{description}</p>
       {children && <div className="space-y-3">{children}</div>}
 
@@ -123,7 +123,7 @@ export function Choice<T extends string | number>({
         <label
           key={String(o.id)}
           title={o.hint}
-          className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground ${
+          className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
             value === o.id ? "bg-primary text-on-primary" : "bg-secondary text-on-secondary hover:bg-secondary-hover"
           } ${disabled ? "cursor-default opacity-60" : ""}`}
         >

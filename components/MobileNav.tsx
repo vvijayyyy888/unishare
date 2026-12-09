@@ -43,7 +43,7 @@ export default function MobileNav() {
         aria-label="Open menu"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+B Meta+B"
-        className="-ml-1.5 grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-foreground md:hidden"
+        className="-ml-1.5 grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-subtle focus-visible:ring-2 focus-visible:ring-focus md:hidden"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -57,7 +57,7 @@ export default function MobileNav() {
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar p-0 text-foreground backdrop:bg-scrim/80 md:hidden"
+        className="drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] glass-float border-r border-sidebar-border p-0 text-foreground backdrop:bg-scrim/80 md:hidden"
       >
         {/* A column, so Settings sits at the bottom of the menu. */}
         <div className="flex h-full flex-col">

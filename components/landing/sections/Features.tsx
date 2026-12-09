@@ -9,7 +9,7 @@ function Card({ icon, title, text, index, wide = false }: { icon: IconName; titl
     <li
       data-tilt=""
       data-nudge-browse=""
-      className={`spotlight-card group relative overflow-hidden rounded-3xl border border-border bg-card p-6 ${wide ? "sm:col-span-2 lg:col-span-4 lg:flex lg:items-center lg:gap-8 lg:p-8" : ""}`}
+      className={`spotlight-card group relative glass-card overflow-hidden rounded-3xl border border-border p-6 ${wide ? "sm:col-span-2 lg:col-span-4 lg:flex lg:items-center lg:gap-8 lg:p-8" : ""}`}
       style={{ "--i": index % 4 } as React.CSSProperties}
     >
       <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-background">

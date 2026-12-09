@@ -40,7 +40,7 @@ export default function SidebarToggle() {
         aria-expanded={open}
         aria-controls="app-sidebar"
         aria-keyshortcuts="Control+B Meta+B"
-        className="grid h-9 w-9 place-items-center rounded-full text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
+        className="grid h-9 w-9 place-items-center rounded-full text-muted outline-none hover:bg-subtle hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus"
       >
         <SidebarIcon open={open} />
       </button>

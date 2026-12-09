@@ -96,7 +96,7 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
         // On wide screens the study panel has a fixed height: size the conversation so the question box fits under it.
-        className="flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-background p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))]"
+        className="flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-solid p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))]"
       >
         {messages.map((m, i) => (
           <Bubble key={i} message={m} streaming={busy && i === messages.length - 1 && m.role === "assistant"} />
@@ -120,7 +120,7 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
 
       {/* Pinned to the bottom of the screen (phones) or of the study panel (wide screens), so the
           question box is always in view, like a chat app. */}
-      <div className="sticky bottom-0 z-10 -mx-1 bg-background px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] xl:bg-card">
+      <div className="sticky bottom-0 z-10 -mx-1 bg-solid px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] xl:bg-card">
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick actions">
         {QUICK_ACTIONS.map((action) => (
           <button
@@ -159,7 +159,7 @@ export default function TutorChat({ materialId, materialTitle, materialText }: P
           e.preventDefault();
           send(draft);
         }}
-        className="mt-3 flex items-end gap-2 rounded-3xl border border-field-border bg-field p-1.5 pl-4 focus-within:border-foreground focus-within:ring-2 focus-within:ring-foreground/15"
+        className="mt-3 flex items-end gap-2 rounded-3xl border border-field-border bg-field p-1.5 pl-4 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus"
       >
         <label htmlFor={`tutor-input-${materialId}`} className="sr-only">
           Message your tutor

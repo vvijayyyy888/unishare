@@ -195,7 +195,7 @@ export default function PdfViewer({ url, name, thumbnails = false }: { url: stri
           <p className="p-6 text-sm text-muted">{error} Use Download to open it on your device.</p>
         ) : (
           <div className="flex min-w-fit justify-center p-0">
-            <div ref={pageWrap} className="pdf-page relative bg-white shadow-sm">
+            <div ref={pageWrap} className="pdf-page relative bg-paper shadow-sm">
               <canvas ref={canvas} aria-label={`${name}, page ${page}`} role="img" />
               <div ref={textLayer} className="textLayer" />
             </div>
@@ -304,7 +304,7 @@ function Thumbnail({
       aria-current={active ? "page" : undefined}
       className={`group shrink-0 rounded-md p-1 text-center ${active ? "bg-primary text-on-primary" : "text-muted hover:bg-subtle"}`}
     >
-      <canvas ref={canvas} className="block w-full rounded-sm bg-white shadow-sm" style={{ aspectRatio: "4 / 3" }} />
+      <canvas ref={canvas} className="block w-full rounded-sm bg-paper shadow-sm" style={{ aspectRatio: "4 / 3" }} />
       <span className="mt-0.5 block text-[0.65rem] font-semibold tabular-nums">{n}</span>
     </button>
   );

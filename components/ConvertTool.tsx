@@ -173,7 +173,7 @@ export default function ConvertTool() {
               setDragging(false);
               if (phase.kind !== "working") chooseFile(e.dataTransfer.files?.[0] ?? null);
             }}
-            className={`flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-12 text-center transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-12 text-center transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
               dragging ? "border-foreground bg-subtle" : "border-field-border hover:bg-subtle"
             }`}
           >

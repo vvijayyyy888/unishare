@@ -278,7 +278,7 @@ function FileBody({ file }: { file: MaterialFile }) {
       return (
         <Scroll>
           {/* eslint-disable-next-line @next/next/no-img-element -- user uploads from Storage, any size */}
-          <img src={file.url} alt={file.name} className="mx-auto max-w-full rounded-lg border border-border bg-white" />
+          <img src={file.url} alt={file.name} className="mx-auto max-w-full rounded-lg border border-border bg-paper" />
           {file.text.trim() ? (
             <section className="mt-6">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Text found in the image</h3>

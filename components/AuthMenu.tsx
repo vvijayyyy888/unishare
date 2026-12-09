@@ -136,7 +136,7 @@ function AvatarMenu({ name, email, isAdmin }: { name: string; email: string; isA
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKeyDown}
-          className="panel absolute right-0 top-11 z-30 w-60 rounded-3xl p-2 shadow-[0_8px_24px_rgb(var(--shadow-rgb)/0.08)]"
+          className="glass-float absolute right-0 top-11 z-30 w-60 rounded-3xl border border-border p-2"
         >
           <div className="border-b border-border px-3 pb-2 pt-1.5" role="none">
             <p className="truncate text-sm font-semibold text-foreground">{name}</p>

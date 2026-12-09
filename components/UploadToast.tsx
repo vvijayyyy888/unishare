@@ -39,7 +39,7 @@ export default function UploadToast({ toast, onView, onClose }: { toast: UploadT
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="toast-in fixed inset-x-4 top-4 z-50 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-2xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:top-auto sm:max-w-md md:left-[17rem]"
+      className="toast-in fixed inset-x-4 top-4 z-50 flex flex-wrap items-center gap-x-3 gap-y-2 glass-float rounded-2xl border border-border px-4 py-3 text-sm sm:inset-x-auto sm:bottom-4 sm:left-4 sm:top-auto sm:max-w-md md:left-[17rem]"
     >
       <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-on-primary">
         ✓

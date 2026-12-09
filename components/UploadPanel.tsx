@@ -80,7 +80,7 @@ export default function UploadPanel() {
       {rows.length > 0 && (
         <section
           aria-label="Uploads"
-          className={`panel-in fixed inset-x-0 bottom-0 z-40 flex max-h-[60dvh] flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-opacity sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-80 sm:rounded-2xl ${
+          className={`panel-in fixed inset-x-0 bottom-0 z-40 flex max-h-[60dvh] flex-col glass-float overflow-hidden rounded-t-2xl border border-border transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-opacity sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-80 sm:rounded-2xl ${
             leaving ? "translate-y-4 opacity-0 motion-reduce:translate-y-0" : ""
           }`}
         >

@@ -223,7 +223,7 @@ export default function LibraryView() {
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Subfolders">
               {subfolders.map((f) => (
                 <li key={f.id}>
-                  <button type="button" onClick={() => open(f.id)} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left hover:bg-subtle">
+                  <button type="button" onClick={() => open(f.id)} className="glass-card flex w-full items-center gap-3 rounded-2xl border border-border px-4 py-3 text-left hover:bg-subtle">
                     <FolderIcon />
                     <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
                     <span className="text-xs tabular-nums text-muted">{count(f.id)}</span>
@@ -242,7 +242,7 @@ export default function LibraryView() {
           {library.status !== "ready" || (!materials && inView.length > 0) ? (
             <div className={VIEW_LAYOUT[display]} aria-busy="true" aria-label="Loading">
               {Array.from({ length: 3 }, (_, i) => (
-                <div key={i} className={`panel animate-pulse ${display === "list" ? "h-14" : display === "compact" ? "h-32" : "h-44"}`} />
+                <div key={i} className={`panel glass-card animate-pulse ${display === "list" ? "h-14" : display === "compact" ? "h-32" : "h-44"}`} />
               ))}
             </div>
           ) : shown.length === 0 ? (
@@ -462,15 +462,15 @@ function SavedCard({
   }
 
   if (material === undefined) {
-    return <div className={`panel animate-pulse ${view === "list" ? "h-14" : view === "compact" ? "h-32" : "h-44"}`} aria-hidden="true" />;
+    return <div className={`panel glass-card animate-pulse ${view === "list" ? "h-14" : view === "compact" ? "h-32" : "h-44"}`} aria-hidden="true" />;
   }
 
   if (material === null) {
     const list = view === "list";
     return (
       <div
-        className={`panel relative border-dashed ${list ? "flex items-center gap-3 px-4 py-3" : "flex h-full flex-col gap-2 p-4"} ${
-          selection?.selected ? "bg-subtle ring-2 ring-foreground" : ""
+        className={`panel glass-card relative border-dashed ${list ? "flex items-center gap-3 px-4 py-3" : "flex h-full flex-col gap-2 p-4"} ${
+          selection?.selected ? "bg-subtle ring-2 ring-focus" : ""
         }`}
       >
         {selection && (
@@ -562,7 +562,7 @@ function NameDialog({
       aria-labelledby={`${id}-title`}
       onCancel={(e) => (busy ? e.preventDefault() : onClose())}
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-scrim"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-border glass-float p-0 text-foreground backdrop:bg-scrim"
     >
       <form
         onSubmit={async (e) => {

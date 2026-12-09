@@ -56,7 +56,7 @@ export default function FollowLatest({ version }: { version: unknown }) {
         <button
           type="button"
           onClick={jump}
-          className="fixed bottom-5 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium shadow-lg hover:bg-subtle"
+          className="fixed bottom-5 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 glass-float rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-subtle"
         >
           Jump to latest
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

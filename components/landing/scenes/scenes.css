@@ -97,11 +97,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   padding: 0.3em 0.75em;
   font-size: 0.78em;
-  background: var(--card);
+  background: var(--glass-flat);
   white-space: nowrap;
 }
 .sc-pill[data-on] {
@@ -128,9 +128,9 @@
 }
 .sc-card {
   position: relative;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 0.9em;
-  background: var(--card);
+  background: var(--glass-flat);
 }
 .sc-input {
   position: relative;

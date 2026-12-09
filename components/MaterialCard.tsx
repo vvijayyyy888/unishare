@@ -93,8 +93,8 @@ export default function MaterialCard({
     </>
   );
 
-  const frame = `panel group relative transition hover:border-field-border focus-within:ring-2 focus-within:ring-foreground ${
-    selected ? "bg-subtle ring-2 ring-foreground" : ""
+  const frame = `panel glass-card group relative transition hover:border-field-border focus-within:ring-2 focus-within:ring-focus ${
+    selected ? "bg-subtle ring-2 ring-focus" : ""
   } ${isNew ? "new-highlight" : ""}`;
 
   if (view === "list") {

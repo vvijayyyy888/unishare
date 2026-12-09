@@ -125,7 +125,7 @@ export default function CardMenu({
           role="menu"
           aria-label={`Actions for ${material.title}`}
           onKeyDown={onMenuKeyDown}
-          className="panel absolute right-0 top-9 z-20 w-56 rounded-2xl p-1.5 shadow-lg"
+          className="glass-float absolute right-0 top-9 z-20 w-56 rounded-2xl border border-border p-1.5"
         >
           {all.map((item) => (
             <button

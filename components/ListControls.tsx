@@ -13,7 +13,7 @@ export function ViewModeSwitch({ value, onChange }: { value: ViewMode; onChange:
         <label
           key={m.id}
           title={m.label}
-          className={`grid h-8 w-9 cursor-pointer place-items-center rounded-full transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-foreground ${
+          className={`grid h-8 w-9 cursor-pointer place-items-center rounded-full transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus ${
             value === m.id ? "bg-primary text-on-primary" : "text-muted hover:text-foreground"
           }`}
         >
@@ -86,7 +86,7 @@ export function SelectionBar({
     <div
       role="region"
       aria-label="Selection"
-      className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2.5 shadow-2xl sm:bottom-4 sm:px-4"
+      className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2 glass-float rounded-2xl border border-border px-3 py-2.5 sm:bottom-4 sm:px-4"
     >
       <p aria-live="polite" className="mr-auto text-sm font-semibold tabular-nums">
         {count} selected

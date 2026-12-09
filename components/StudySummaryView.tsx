@@ -301,7 +301,7 @@ export default function StudySummaryView({ summary: s }: { summary: StudySummary
         </div>
       </Part>
 
-      <div className="rounded-3xl border border-border bg-background p-5 sm:p-7">
+      <div className="rounded-3xl border border-border bg-solid p-5 sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Exam preparation</p>
         <div className="mt-2 space-y-8 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
           <Part id="remember" title="Important things to remember">
@@ -324,7 +324,7 @@ export default function StudySummaryView({ summary: s }: { summary: StudySummary
             <div className="space-y-2">
               {s.professorQuestions.map((q, i) => (
                 <details key={i} className="group rounded-2xl border border-border bg-card open:bg-subtle">
-                  <summary className="flex cursor-pointer list-none items-start gap-3 rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-start gap-3 rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
                     <span className="font-semibold tabular-nums text-muted">Q{i + 1}</span>
                     <span className="flex-1 font-medium">{q.question}</span>
                     <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted">{QUESTION_KIND[q.kind]}</span>
