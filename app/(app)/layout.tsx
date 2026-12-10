@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import AuthProvider from "@/components/AuthProvider";
+import { PageBack } from "@/components/BackLink";
 import SettingsSync from "@/components/SettingsSync";
 import Sidebar from "@/components/Sidebar";
 import SidebarToggle from "@/components/SidebarToggle";
@@ -33,8 +35,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBar />
+            {/* usePathname suspends on dynamic routes under Cache Components */}
+            <Suspense>
+              <PageBack />
+            </Suspense>
             {/* Pages that need the full width (the two-pane material view) mark themselves with data-wide. */}
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12 has-[[data-wide]]:max-w-[110rem] has-[[data-wide]]:py-6 sm:has-[[data-wide]]:py-8">
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 sm:py-12 [[data-back]+&]:pt-2 has-[[data-wide]]:max-w-[110rem] has-[[data-wide]]:py-6 sm:has-[[data-wide]]:py-8">
               {children}
             </main>
             <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-6 text-xs text-muted sm:px-8">
