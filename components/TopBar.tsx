@@ -13,7 +13,7 @@ export default function TopBar() {
   return (
     <header className="app-topbar @container sticky top-0 z-20 flex h-14 items-center gap-2 glass-bar border-b border-border px-4 sm:px-6">
       <MobileNav />
-      <BrandLink className="app-topbar-brand rounded-full text-lg font-bold tracking-tight md:hidden" />
+      <BrandLink size="md" className="app-topbar-brand rounded-full md:hidden" />
       <div className="ml-auto flex items-center gap-2">
         {/* On a narrow phone with another text size or font it steps aside (app/globals.css); it is also in Settings. */}
         <div className="topbar-theme contents">

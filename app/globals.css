@@ -68,6 +68,10 @@
   --focus: #6d28d9;
   --paper: #ffffff;
 
+  /* The logo (components/Logo.tsx): the U, and its dot and ring. */
+  --logo-primary: #6d28d9;
+  --logo-accent: #7c3aed;
+
   /* Glass. Light has none: every glass surface is the plain surface it always was (the top bar is
      the page colour, a little see-through, as before). The dark theme sets the real values. */
   --glass: var(--card);
@@ -142,6 +146,9 @@
 
   --accent: #a78bfa;
   --focus: #a78bfa;
+
+  --logo-primary: #7c3aed;
+  --logo-accent: #a78bfa;
 
   /* Glass: neutral white at 5%, a 1px white-10% border, a 1px highlight along the top edge, blur 16px
      with a little more colour, and a soft shadow. No purple in any of it. --glass-float is for
@@ -696,6 +703,24 @@ html[data-font="mono"] [data-app] {
     html[data-font="mono"] .app-topbar:has(.topbar-signup) .topbar-theme {
       display: none;
     }
+  }
+}
+
+/* A narrow phone can't fit the name beside the top bar's buttons. The logo takes only the room they
+   leave, and where the name doesn't fit there it drops to a second line that isn't shown: the mark
+   stays, and the name is still read out. */
+@media (width < 48rem) {
+  .app-topbar-brand {
+    flex: 1 1 0%;
+    min-width: 1.125rem;
+    max-width: max-content;
+  }
+  .app-topbar-brand > .logo {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    height: 1.75rem;
+    overflow: hidden;
   }
 }
 

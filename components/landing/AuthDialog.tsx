@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useId, useRef } from "react";
 import { whenGoogleKnown } from "@/components/auth/GoogleButton";
 import LoginForm from "@/components/auth/LoginForm";
+import Logo from "@/components/Logo";
 import Icon from "./Icon";
 
 /** Resolves once the pop-up can be drawn complete: whether it has a Google button is known, or `ms` have passed. */
@@ -48,7 +49,9 @@ export default function AuthDialog({ onClose, arrival = false }: { onClose: () =
         <Icon name="close" />
       </button>
       <div className="lp-auth-main">
-        <p className="lp-auth-logo">UniShare</p>
+        <p className="lp-auth-logo">
+          <Logo size="inherit" />
+        </p>
         <h2 id={titleId} className="lp-auth-title">
           Log in to pick up where you left off
         </h2>

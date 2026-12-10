@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 /**
  * Addresses with no page. It sits outside both layouts (no sidebar, no site
@@ -10,8 +11,8 @@ export default function NotFound() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
-          <Link href="/" className="rounded-full text-xl font-bold tracking-tight">
-            UniShare
+          <Link href="/" className="rounded-full">
+            <Logo />
           </Link>
         </div>
       </header>
