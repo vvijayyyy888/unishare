@@ -1,15 +1,19 @@
 import Link from "next/link";
+import InlineScript from "@/components/InlineScript";
 import ThemeToggle from "@/components/ThemeToggle";
 import { landing } from "@/lib/landing";
+import { sessionHintScript } from "@/lib/session-hint";
 import { HeaderAuth, HeaderMenu, ScrollWatcher } from "./HeaderClient";
 
 const HEADER_ID = "site-header";
 
-/** The landing and legal pages' top bar: logo, section links, the colour theme switch, Log in and Start free (no separate Log in on the landing page: Start free opens the log in pop-up there), and a menu on phones (with the theme switch at its top). */
+/** The landing and legal pages' top bar: logo, section links, the colour theme switch, Log in and Start free (no separate Log in on the landing page: Start free opens the log in pop-up there) or Open app when signed in, and a menu on phones (with the theme switch at its top). */
 export default function SiteHeader() {
   const t = landing.nav;
   return (
     <>
+      {/* Before the header paints: someone signed in isn't shown Log in first. */}
+      <InlineScript html={sessionHintScript} />
       <ScrollWatcher headerId={HEADER_ID} />
       <header id={HEADER_ID} className="site-header sticky top-0 z-40">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">

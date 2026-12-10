@@ -1,0 +1,64 @@
+// The pieces Home is built from, usable on the server and in the browser.
+import Link from "next/link";
+
+/** One row of cards: one column on phones. */
+export const CARD_ROW = "grid gap-3 sm:grid-cols-2 lg:grid-cols-4";
+
+export function HomeSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-3 text-lg font-semibold tracking-tight">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** An empty list: what goes here, and the one thing to do about it. */
+export function EmptyState({ title, text, href, action }: { title: string; text: string; href: string; action: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-field-border px-6 py-8 text-center">
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-muted">{text}</p>
+      <Link href={href} className="btn-secondary mt-4 inline-flex px-5 py-2">
+        {action}
+      </Link>
+    </div>
+  );
+}
+
+export function LoadError({ what }: { what: string }) {
+  return (
+    <p role="alert" className="rounded-xl bg-subtle px-4 py-3 text-sm">
+      Couldn&apos;t load {what}. Reload the page to try again.
+    </p>
+  );
+}
+
+export function CardRowSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div aria-hidden="true" className={CARD_ROW}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="panel glass-card h-28 animate-pulse p-4">
+          <div className="h-5 w-16 rounded-full bg-subtle" />
+          <div className="mt-3 h-4 w-4/5 rounded bg-subtle" />
+          <div className="mt-3 h-3 w-3/5 rounded bg-subtle" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function HomeSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your Home page" className="space-y-10">
+      <div aria-hidden="true" className="animate-pulse pt-2">
+        <div className="h-9 w-56 rounded-md bg-subtle sm:h-12" />
+        <div className="mt-3 h-5 w-48 rounded bg-subtle" />
+      </div>
+      <CardRowSkeleton />
+      <CardRowSkeleton count={3} />
+    </div>
+  );
+}

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-/** The landing page. Static: signed-in visitors are sent to /browse by proxy.ts before it renders. */
+/** The landing page. Static and the same for everyone; its header offers "Open app" to someone signed in. */
 export default function LandingPage() {
   return (
     <>

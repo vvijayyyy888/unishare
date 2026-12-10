@@ -99,7 +99,7 @@ try {
   await page.fill("#login-email", user.email);
   await page.fill("#login-password", user.password);
   await page.click("form button[type=submit]");
-  await page.waitForURL(`${BASE}/browse`, { timeout: 30000 });
+  await page.waitForURL(`${BASE}/home`, { timeout: 30000 });
   check("login works", true);
 
   // ---- Upload a PDF (private), then view it ----

@@ -13,8 +13,9 @@ or Google Chrome.
 2. Create `.env.local` with the [environment variables](#environment-variables) below.
 3. Set up the database: in Supabase → SQL Editor, run `supabase/schema.sql`, then
    each file in `supabase/migrations/` [in order](#database-migrations).
-4. `npm run dev`, then open http://localhost:3000: the landing page. The app
-   starts at http://localhost:3000/browse (signed-in visitors to `/` go there).
+4. `npm run dev`, then open http://localhost:3000: the landing page. The app is
+   at http://localhost:3000/browse, and Home, for signed-in users, at
+   http://localhost:3000/home.
 
 ## Environment variables
 
@@ -189,10 +190,11 @@ every page render on each request.
 ## Project layout
 
 - `app/`: pages and API routes. `app/(marketing)/` has the landing page (`/`) and
-  the legal pages; `app/(app)/` has the app, which starts at `/browse`. `proxy.ts`
-  refreshes the session, guards pages, sends signed-in visitors from `/` to
-  `/browse` (and old `/?q=…` links there too), and sends a real 404 for materials
-  a visitor can't see.
+  the legal pages; `app/(app)/` has the app: Home (`/home`, where logging in
+  lands), Browse (`/browse`) and the rest. The landing page is static and open to
+  everyone; its header offers "Open app" to someone signed in. `proxy.ts`
+  refreshes the session (not for `/`), guards pages, sends old `/?q=…` links to
+  `/browse`, and sends a real 404 for materials a visitor can't see.
 - `components/`, `lib/`: UI and shared code. `lib/supabase/` has the database clients.
 - `supabase/`: `schema.sql`, `migrations/`, SQL tests (`tests/`) and `maintenance/`
   (scripts for review only: not migrations, nothing runs them).

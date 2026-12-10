@@ -289,6 +289,37 @@ export async function getLibraryMaterials(supabase: Client): Promise<Map<string,
   return new Map(rows.map((r) => [r.material_id, r.material ? toMaterial(r.material) : null]));
 }
 
+// ---- The short lists on Home ----
+
+/** The newest saves in the signed-in user's Library that they can still see. */
+export async function getRecentlySaved(supabase: Client, limit: number): Promise<Material[]> {
+  const { data, error } = await withColumns((level) =>
+    // Some extra rows: a saved material that is no longer visible comes back empty.
+    supabase.from("library_items").select(`material:materials(${level.columns})`).order("created_at", { ascending: false }).limit(limit * 3),
+  );
+  if (error) throw dbError(error);
+  const rows = (data ?? []) as unknown as { material: MaterialRow | null }[];
+  return rows.flatMap((r) => (r.material ? [toMaterial(r.material)] : [])).slice(0, limit);
+}
+
+/** A user's own newest uploads, public and private. */
+export async function getRecentUploads(supabase: Client, uploaderId: string, limit: number): Promise<Material[]> {
+  const { data, error } = await withColumns((level) =>
+    supabase.from("materials").select(level.columns).eq("uploader_id", uploaderId).order("created_at", { ascending: false }).limit(limit),
+  );
+  if (error) throw dbError(error);
+  return (data as unknown as MaterialRow[]).map(toMaterial);
+}
+
+/** These materials, in the order given. Ones the viewer can't see (deleted, private, hidden) are left out. */
+export async function getMaterialsByIds(supabase: Client, ids: string[]): Promise<Material[]> {
+  if (!ids.length) return [];
+  const { data, error } = await withColumns((level) => supabase.from("materials").select(level.columns).in("id", ids));
+  if (error) throw dbError(error);
+  const found = new Map((data as unknown as MaterialRow[]).map((row) => [row.id, toMaterial(row)]));
+  return ids.flatMap((id) => found.get(id) ?? []);
+}
+
 /** Make several materials public or private at once. Only their uploader can (Row Level Security). */
 export async function setMaterialsVisibility(supabase: Client, ids: string[], visibility: Visibility) {
   if (!ids.length) return;

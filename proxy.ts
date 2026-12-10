@@ -5,7 +5,7 @@ import { BROWSE_PARAMS } from "@/lib/browse-filters";
 import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env";
 
 // Pages that need a signed-in user, and auth pages signed-in users should skip.
-const PROTECTED = ["/upload", "/profile", "/my-uploads", "/library", "/settings/account", "/settings/feedback"];
+const PROTECTED = ["/home", "/upload", "/profile", "/my-uploads", "/library", "/settings/account", "/settings/feedback"];
 const AUTH_ONLY = ["/login", "/signup"];
 /** Admin-only pages: outsiders get a 404, never a login prompt (the pages' existence isn't revealed). */
 const ADMIN = ["/admin"];
@@ -24,6 +24,9 @@ export async function proxy(request: NextRequest) {
   if (old.pathname === "/" && BROWSE_PARAMS.some((key) => old.searchParams.has(key))) {
     return NextResponse.redirect(new URL(`/browse${old.search}`, request.url), 308);
   }
+  // The landing page is the same for everyone and stays static: no session is read for it here.
+  // Its header checks in the browser whether to offer "Open app" (components/landing/HeaderClient.tsx).
+  if (old.pathname === "/") return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
@@ -56,9 +59,6 @@ export async function proxy(request: NextRequest) {
     return target;
   };
 
-  // The landing page is for visitors; signed-in users go straight to Browse. Decided here so
-  // the landing page itself stays static.
-  if (signedIn && pathname === "/") return redirectTo("/browse");
   if (!signedIn && matches(pathname, PROTECTED)) {
     return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
   }

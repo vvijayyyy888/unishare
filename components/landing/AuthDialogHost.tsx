@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { hasSessionCookie } from "@/lib/session-hint";
 
 // The pop-up's code (its styles and the log in form too) is a separate chunk: fetched when it first opens
 // (on arrival or on a click), or earlier when a visitor shows intent (the pointer on a trigger, or keyboard focus).
@@ -37,7 +38,8 @@ function remember() {
  * with a modifier key, a middle click, or without JavaScript such a link
  * goes to its page as usual. The listener is on the capture phase so it runs before the link's own
  * handler, which would otherwise start the navigation first. When the pop-up closes the focus goes
- * back to the link that opened it.
+ * back to the link that opened it. Someone signed in (the app links back here) gets no pop-up: it
+ * never opens by itself, and a data-auth link just goes to its page, which sends them to Home.
  */
 export default function AuthDialogHost() {
   const [open, setOpen] = useState<"arrival" | "click" | null>(null);
@@ -50,7 +52,7 @@ export default function AuthDialogHost() {
     let gone = false;
     const greet = () => {
       timer = window.setTimeout(() => {
-        if (seen()) return;
+        if (seen() || hasSessionCookie()) return;
         load()
           .then(async (dialog) => {
             await dialog.ready(READY_WAIT_MS);
@@ -75,7 +77,7 @@ export default function AuthDialogHost() {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = e.target instanceof Element ? e.target.closest<HTMLElement>(TRIGGER) : null;
-      if (!link) return;
+      if (!link || hasSessionCookie()) return;
       e.preventDefault();
       opener.current = link;
       remember();

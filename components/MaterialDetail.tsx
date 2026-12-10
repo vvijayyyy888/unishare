@@ -7,6 +7,7 @@ import { languageLabel, termYearLabel } from "@/lib/courses";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
 import { MODERATION_NOTICE } from "@/lib/moderation";
 import { enterMaterialPage, isFilePaneCollapsed, setFilePaneCollapsed } from "@/lib/layout-prefs";
+import { rememberOpened } from "@/lib/recent-materials";
 import { setQuote } from "@/lib/tutor-session";
 import type { GeneratedTool, Material, MaterialFile, StudyTool } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
@@ -75,6 +76,12 @@ export default function MaterialDetail({
 
   // Until the student chooses, material pages open with the main sidebar collapsed to icons (more room to read).
   useEffect(() => enterMaterialPage(), []);
+
+  // For Home's "Continue" row (this device only).
+  const viewerId = auth.status === "signedIn" ? auth.user.id : null;
+  useEffect(() => {
+    if (viewerId) rememberOpened(viewerId, material.id);
+  }, [viewerId, material.id]);
 
   function select(tool: StudyTool) {
     setActiveTool(tool);

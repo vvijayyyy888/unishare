@@ -1,8 +1,9 @@
 // The mock sidebar stub in each feature scene (SceneChrome.tsx): the same items, in the
 // same order, with the same labels and icons as the app's real sidebar
-// (components/SidebarNav.tsx). Copied, not invented: tests/unit/scene-nav.test.ts renders
-// every scene and compares its sidebar with the real one, so they can't drift apart. If
-// the app's sidebar changes, change this list with it.
+// (components/SidebarNav.tsx), except "Home", which the scenes leave out. Copied, not
+// invented: tests/unit/scene-nav.test.ts renders every scene and compares its sidebar with
+// the real one, so they can't drift apart. If the app's sidebar changes, change this list
+// with it.
 
 /** The item names, so a scene can only highlight an item that exists. */
 export type NavLabel = "Browse" | "Books" | "Library" | "My uploads" | "Upload" | "Convert files";

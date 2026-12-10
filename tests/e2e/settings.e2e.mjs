@@ -117,11 +117,11 @@ try {
           extras: document.querySelectorAll(".settings-shortcut, .sidebar-peek").length,
         };
       });
-    const names = ["Browse", "Books", "Library", "My uploads", "Upload", "Convert files", "Settings"];
+    const names = ["Home", "Browse", "Books", "Library", "My uploads", "Upload", "Convert files", "Settings"];
     const s = await rail();
     check(
-      "collapsed sidebar: a rail of icons 3.75rem wide (the 6 items and Settings, labels hidden but still their names, each with a tooltip), Settings a 40 px gear at the bottom left, the toggle says Expand sidebar",
-      s.width === 3.75 && JSON.stringify(s.names) === JSON.stringify(names) && s.labels === 0 && s.icons === 7 && s.tips === 7 && s.settings.left < 20 && s.settings.bottom < 40 && s.settings.size.join() === "40,40" && s.tip === "Settings" && s.toggle.join() === "Expand sidebar,false" && s.extras === 0,
+      "collapsed sidebar: a rail of icons 3.75rem wide (the 7 items and Settings, labels hidden but still their names, each with a tooltip), Settings a 40 px gear at the bottom left, the toggle says Expand sidebar",
+      s.width === 3.75 && JSON.stringify(s.names) === JSON.stringify(names) && s.labels === 0 && s.icons === 8 && s.tips === 8 && s.settings.left < 20 && s.settings.bottom < 40 && s.settings.size.join() === "40,40" && s.tip === "Settings" && s.toggle.join() === "Expand sidebar,false" && s.extras === 0,
       JSON.stringify(s),
     );
     const presses = await tabTo(page, "#app-sidebar a[href='/settings']");
@@ -133,7 +133,7 @@ try {
     await page.click("button[aria-controls='app-sidebar']");
     await page.waitForTimeout(300);
     const e = await rail();
-    check("the toggle expands the rail back to the full sidebar (16rem, every label shown, no tooltips) and then says Collapse sidebar", e.width === 16 && e.labels === 7 && e.tips === 0 && e.toggle.join() === "Collapse sidebar,true", JSON.stringify(e));
+    check("the toggle expands the rail back to the full sidebar (16rem, every label shown, no tooltips) and then says Collapse sidebar", e.width === 16 && e.labels === 8 && e.tips === 0 && e.toggle.join() === "Collapse sidebar,true", JSON.stringify(e));
     await page.context().close();
   }
 

@@ -77,7 +77,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
   const page = await ctx.newPage();
   watchErrors(page, "desktop", pageErrors);
-  await page.goto(`${BASE}/login`);
+  await page.goto(`${BASE}/login?next=/browse`);
   await page.fill("#login-email", V.email);
   await page.fill("#login-password", V.password);
   await page.click("form button[type=submit]");

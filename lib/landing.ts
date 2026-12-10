@@ -44,7 +44,7 @@ export const landing = {
     ],
     login: "Log in",
     start: "Start free",
-    openApp: "Open UniShare",
+    openApp: "Open app",
     menu: "Menu",
     closeMenu: "Close menu",
     /** The label of the colour theme switch at the top of the phone menu. */

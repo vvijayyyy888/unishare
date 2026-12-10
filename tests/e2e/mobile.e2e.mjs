@@ -119,7 +119,8 @@ try {
     await menu.focus();
     await page.keyboard.press("Enter");
     const open1 = await menu.getAttribute("aria-expanded");
-    const items = await page.evaluate(() => [...document.querySelectorAll("header .absolute a")].map((a) => Math.round(a.getBoundingClientRect().height)));
+    // Only the links a visitor sees: "Open app" sits hidden in the same place as Log in.
+    const items = await page.evaluate(() => [...document.querySelectorAll("header .absolute a")].filter((a) => getComputedStyle(a).visibility !== "hidden").map((a) => Math.round(a.getBoundingClientRect().height)));
     const ring = await page.evaluate(() => parseFloat(getComputedStyle(document.activeElement).outlineWidth));
     const box = await menu.boundingBox();
     await page.keyboard.press("Escape");
