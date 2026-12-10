@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ROOT } from "../support/env.mjs";
 import { createDatabase, MIGRATIONS } from "./harness.mjs";
 
-const TESTS = ["courses.test.mjs", "browse.test.mjs", "mind-maps.test.mjs", "text-keys.test.mjs", "ai-limits.test.mjs", "plan-interest.test.mjs", "settings-feedback.test.mjs", "tutor-messages.test.mjs", "retrieval.test.mjs"];
+const TESTS = ["courses.test.mjs", "browse.test.mjs", "mind-maps.test.mjs", "text-keys.test.mjs", "ai-limits.test.mjs", "plan-interest.test.mjs", "settings-feedback.test.mjs", "tutor-messages.test.mjs", "retrieval.test.mjs", "browse-semantic.test.mjs"];
 
 let failed = 0;
 let total = 0;

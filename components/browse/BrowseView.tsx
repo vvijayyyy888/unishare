@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Suggestion } from "@/lib/browse";
 import { activeFilterKeys, browseQueryString, readBrowseFilters, toMaterialFilters, type BrowseDefaults, type BrowseFilters } from "@/lib/browse-filters";
+import { addMeaningMatches, fetchMatches, meaningFilters, meaningSources, SEMANTIC_MIN_QUERY } from "@/lib/browse-semantic";
 import { useMaterialsVersion } from "@/lib/material-events";
 import { searchMaterials, type MaterialScope } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
@@ -44,6 +45,12 @@ interface Loaded {
   scopeKey: string;
   materials: Material[];
   total: number;
+  /** How far into the keyword results "Load more" has got. */
+  keywordCount: number;
+  /** Shown only because they are close in meaning: nothing has the typed words. */
+  related: boolean;
+  /** Matches by meaning are still on their way. */
+  pending: boolean;
 }
 
 /**
@@ -51,6 +58,7 @@ interface Loaded {
  * Professor, Year, Term, Type, Language, more), "My courses" chips, and the
  * results. Everything chosen is in the URL, so a view can be shared and the
  * back button works; filtering, sorting and paging happen in the database.
+ * For signed-in users a submitted search also looks by meaning (lib/browse-semantic.ts).
  */
 export default function BrowseView({
   lockedType,
@@ -77,7 +85,10 @@ export default function BrowseView({
   const dbScope: MaterialScope | null =
     auth.status === "loading" ? null : exceptMine && userId ? { kind: "exceptUploader", uploaderId: userId } : { kind: "everyone" };
   const scopeKey = JSON.stringify(dbScope);
-  const queryKey = JSON.stringify([filters, dbScope]);
+  // The search last submitted (Enter): it is also looked up by meaning while it's the one shown.
+  const [submitted, setSubmitted] = useState<{ query: string; times: number } | null>(null);
+  const byMeaning = !!userId && submitted?.query === filters.query.trim();
+  const queryKey = JSON.stringify([filters, dbScope, byMeaning && submitted.times]);
 
   /** Show filters: a new history entry (push) or the same one (replace). */
   function apply(next: BrowseFilters, mode: "push" | "replace" = "push") {
@@ -108,6 +119,15 @@ export default function BrowseView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
+  /** Enter, or "Search for …": show what's typed now, and look it up by meaning too. */
+  function submit() {
+    const query = text.trim().slice(0, 200);
+    if (query.length < SEMANTIC_MIN_QUERY) return;
+    const current = readBrowseFilters(new URLSearchParams(window.location.search), defaults);
+    apply({ ...current, query: text }, current.query.trim() ? "replace" : "push");
+    setSubmitted((last) => ({ query, times: (last?.times ?? 0) + 1 }));
+  }
+
   // Filters chosen while typing keep what's typed.
   const applyFilters = (next: BrowseFilters) => apply({ ...next, query: text });
 
@@ -121,8 +141,19 @@ export default function BrowseView({
     if (!isSupabaseConfigured || !dbScope) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchMaterials(createClient(), toMaterialFilters(filters, defaults), 0, dbScope)
-        .then((r) => !cancelled && setLoaded({ key: queryKey, scopeKey, ...r }))
+      const supabase = createClient();
+      const wanted = toMaterialFilters(filters, defaults);
+      // Asked alongside; the keyword results are shown as soon as they're in.
+      const matches = byMeaning ? fetchMatches(wanted.query.trim(), meaningFilters(wanted, exceptMine)) : null;
+      searchMaterials(supabase, wanted, 0, dbScope)
+        .then(async (r) => {
+          if (cancelled) return;
+          const keyword = { key: queryKey, scopeKey, ...r, keywordCount: r.materials.length, related: false };
+          setLoaded({ ...keyword, pending: !!matches });
+          if (!matches) return;
+          const merged = await addMeaningMatches(r, await matches, meaningSources(supabase, wanted, dbScope), wanted.sort).catch(() => null);
+          if (!cancelled) setLoaded({ ...keyword, ...merged, pending: false });
+        })
         .catch((err) => !cancelled && setFailed({ key: queryKey, message: err instanceof Error ? err.message : `Could not load ${noun}.` }));
     }, 80);
     return () => {
@@ -144,8 +175,15 @@ export default function BrowseView({
     setLoadingMore(true);
     setMoreError(null);
     try {
-      const more = await searchMaterials(createClient(), toMaterialFilters(filters, defaults), results.materials.length, dbScope);
-      setLoaded({ ...results, materials: [...results.materials, ...more.materials], total: more.total });
+      const more = await searchMaterials(createClient(), toMaterialFilters(filters, defaults), results.keywordCount, dbScope);
+      // Matches by meaning that have the words too are on the page already.
+      const seen = new Set(results.materials.map((m) => m.id));
+      setLoaded({
+        ...results,
+        materials: [...results.materials, ...more.materials.filter((m) => !seen.has(m.id))],
+        keywordCount: results.keywordCount + more.materials.length,
+        total: byMeaning ? results.total : more.total,
+      });
     } catch (err) {
       setMoreError(err instanceof Error ? err.message : `Could not load more ${noun}.`);
     } finally {
@@ -188,7 +226,7 @@ export default function BrowseView({
         </div>
       </Message>
     );
-  } else if (!shown || (updating && shown.materials.length === 0)) {
+  } else if (!shown || ((updating || shown.pending) && shown.materials.length === 0)) {
     content = <CardSkeletons label={`Loading ${noun}`} />;
   } else if (shown.materials.length === 0) {
     content = nothingChosen ? (
@@ -206,6 +244,7 @@ export default function BrowseView({
   } else {
     content = (
       <>
+        {shown.related && <p className="mb-3 text-sm text-muted">Showing related results</p>}
         <ul aria-busy={updating} className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${updating ? "opacity-50" : ""}`}>
           {shown.materials.map((m) => (
             <li key={m.id}>
@@ -218,7 +257,7 @@ export default function BrowseView({
             {moreError}
           </p>
         )}
-        {results && results.materials.length < results.total && (
+        {results && !results.pending && results.materials.length < results.total && (
           <div className="mt-6 text-center">
             <button type="button" onClick={loadMore} disabled={loadingMore} className="btn-secondary">
               {loadingMore ? "Loading…" : `Load more (${results.total - results.materials.length} left)`}
@@ -250,6 +289,7 @@ export default function BrowseView({
               value={text}
               onChange={setText}
               onPick={pick}
+              onSubmit={submit}
               context={{ universityId: filters.universityId, materialType: lockedType ?? filters.materialType, exceptMine }}
             />
           </div>

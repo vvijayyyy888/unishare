@@ -7,6 +7,7 @@ import { hasPreview, requestPreview } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
 import { notifyMaterialsChanged } from "@/lib/material-events";
 import { requestIndexing } from "@/lib/material-indexing";
+import { requestSearchEmbedding } from "@/lib/search-embedding-request";
 import { showNewUploads } from "@/lib/new-uploads";
 import { refreshUniversities } from "@/lib/universities";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
@@ -269,6 +270,8 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       // A long material is also prepared for the tutor's search, in the background: its text goes to Gemini to be
       // embedded. That takes none of the student's AI uses (a site-wide cap applies).
       if (combined.length >= RETRIEVAL_MIN_CHARS) requestIndexing(data.id);
+      // A public material is also described to Gemini for Browse's meaning search (the server checks it is public).
+      requestSearchEmbedding(data.id);
     } catch (err) {
       console.error("[upload] saving failed", err);
       patchJob(jobId, { phase: "failed", error: "Couldn't save." });

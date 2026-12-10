@@ -16,6 +16,8 @@ export const EMBEDDING = {
 // This model takes its task as part of the text (it ignores a task type setting).
 export const documentInput = (title: string, text: string) => `title: ${title.replace(/[|\s]+/g, " ").trim() || "none"} | text: ${text}`;
 export const queryInput = (question: string) => `task: question answering | query: ${question}`;
+/** A search typed in Browse (the tutor's questions use queryInput). */
+export const searchQueryInput = (query: string) => `task: search result | query: ${query}`;
 
 /** One vector for each text, in order. Server only: uses GEMINI_API_KEY. */
 export const embed = (texts: string[], signal?: AbortSignal) =>

@@ -176,6 +176,14 @@ export type Database = {
           { foreignKeyName: "material_index_material_id_fkey"; columns: ["material_id"]; isOneToOne: true; referencedRelation: "materials"; referencedColumns: ["id"] },
         ];
       };
+      material_embeddings: {
+        Row: { material_id: string; embedding: string; source_hash: string; updated_at: string };
+        Insert: { material_id: string; embedding: string; source_hash: string; updated_at?: string };
+        Update: { embedding?: string; source_hash?: string; updated_at?: string };
+        Relationships: [
+          { foreignKeyName: "material_embeddings_material_id_fkey"; columns: ["material_id"]; isOneToOne: true; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
       embedding_usage: {
         Row: { day: string; texts: number };
         Insert: never;
@@ -509,6 +517,25 @@ export type Database = {
       claim_material_index: { Args: { p_material_id: string; p_source_hash: string; p_retry_failed?: boolean }; Returns: boolean };
       /** Service role only: count embeddings against the site-wide daily cap. */
       claim_embeddings: { Args: { p_count: number }; Returns: boolean };
+      /** Runs with the caller's rights: public, active materials closest in meaning to a search. */
+      search_materials_semantic: {
+        Args: {
+          p_query_embedding: string;
+          p_match_count?: number;
+          p_university?: string | null;
+          p_course?: string | null;
+          p_professor?: string | null;
+          p_year?: number | null;
+          p_term?: string | null;
+          p_type?: string | null;
+          p_language?: string | null;
+          p_sector?: string | null;
+          p_role?: string | null;
+          p_since?: string | null;
+          p_except_mine?: boolean;
+        };
+        Returns: { material_id: string; similarity: number }[];
+      };
       /** Runs with the caller's rights: only chunks of materials they can read. */
       match_material_chunks: {
         Args: { p_material_id: string; p_query_embedding: string; p_query_text: string; p_match_count?: number };

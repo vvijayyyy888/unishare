@@ -70,6 +70,7 @@ safe to run again.
 21. `add_settings_feedback.sql` (Settings: appearance saved to the account, feedback, account deletion)
 22. `add_tutor_messages.sql` (AI Tutor chat history: each student's own messages, per material)
 23. `add_tutor_retrieval.sql` (AI Tutor search over long materials: pgvector, chunks and their status; undo with `supabase/maintenance/rollback_tutor_retrieval.sql`)
+24. `add_browse_semantic.sql` (Browse search by meaning: one embedding per public material; needs 23; undo with `supabase/maintenance/rollback_browse_semantic.sql`)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.
@@ -93,6 +94,24 @@ for the whole site (default 10,000 a day, UTC).
 Materials uploaded before: `npm run backfill:index` counts them and estimates
 the cost without changing anything; `npm run backfill:index -- --run` prepares
 them.
+
+## Browse search by meaning
+
+When a signed-in user submits a search in Browse or Books (Enter, or "Search
+for …") of 3 characters or more, the server also looks up the public materials
+closest in meaning and merges them with the keyword results; exact titles,
+professors and course codes stay on top. Typing and suggestions are keyword
+only. If anything fails, or a limit is reached (20 searches a minute and 100 an
+hour per user), the keyword results are shown as before. The same query is
+embedded once per 10 minutes.
+
+Each public material is embedded after an upload or an edit (title, course,
+university, professor, type, language, description, and its saved summary or
+the first 1,000 characters of text), with the same model and daily cap as the
+tutor's search. `semantic_min_similarity_percent` in `app_settings` (default 55)
+sets how close a match has to be. Materials uploaded before:
+`npm run backfill:search` (review only), then
+`npm run backfill:search -- --run`.
 
 ## Tests
 
