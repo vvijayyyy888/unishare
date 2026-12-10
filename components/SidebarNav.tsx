@@ -4,9 +4,16 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Tooltip } from "./SidebarToggle";
 
-type NavId = "browse" | "books" | "library" | "my-uploads" | "upload" | "convert";
+type NavId = "home" | "browse" | "books" | "library" | "my-uploads" | "upload" | "convert";
 
 const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[] = [
+  {
+    id: "home",
+    href: "/home",
+    label: "Home",
+    // House
+    icon: <path d="M3.5 10.5 12 3.5l8.5 7M5.5 9v10.5a1 1 0 0 0 1 1H10V15h4v5.5h3.5a1 1 0 0 0 1-1V9" />,
+  },
   {
     id: "browse",
     href: "/browse",
@@ -64,6 +71,7 @@ const ITEMS: { id: NavId; href: string; label: string; icon: React.ReactNode }[]
 function activeFor(pathname: string, from: string | null): NavId | undefined {
   // A material opened from My uploads (or right after uploading) or from the Library belongs there.
   if (pathname.startsWith("/materials/")) return from === "mine" ? "my-uploads" : from === "library" ? "library" : "browse";
+  if (pathname === "/home") return "home";
   if (pathname === "/browse") return "browse";
   if (pathname.startsWith("/books")) return "books";
   if (pathname.startsWith("/my-uploads")) return "my-uploads";

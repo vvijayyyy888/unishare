@@ -50,7 +50,9 @@ try {
   const user = await makeUser("Landing test");
   const cookie = await sessionCookie(user);
   r = await fetch(`${BASE}/`, { headers: { cookie }, redirect: "manual" });
-  check("logged in: / redirects to /browse", [302, 303, 307].includes(r.status) && (r.headers.get("location") ?? "").endsWith("/browse"), `${r.status} ${r.headers.get("location")}`);
+  check("logged in: / is still the landing page", r.status === 200 && (await r.text()).includes('id="hero-title"'), r.status);
+  r = await fetch(`${BASE}/home`, { redirect: "manual" });
+  check("logged out: /home asks to log in, then comes back", [302, 303, 307].includes(r.status) && (r.headers.get("location") ?? "").endsWith("/login?next=%2Fhome"), `${r.status} ${r.headers.get("location")}`);
   r = await fetch(`${BASE}/browse`);
   check("/browse works logged out, marked noindex", r.status === 200 && /name="robots" content="noindex, ?follow"/.test(await r.text()), r.status);
   r = await fetch(`${BASE}/sitemap.xml`);
@@ -236,25 +238,36 @@ try {
   const licensesRows = await legal.goto(`${BASE}/licenses`).then(() => legal.locator("tbody tr").count());
   check("licenses lists the packages", licensesRows > 100, licensesRows);
 
-  // ---- Inside the app: links point to /browse; legal links in its footer ----
+  // ---- Inside the app: Home and Browse links; landing and legal links in its footer ----
   const app = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watchErrors(app, "app", pageErrors);
   await app.goto(`${BASE}/login`);
   await app.fill("#login-email", user.email);
   await app.fill("#login-password", user.password);
   await app.click("form button[type=submit]");
-  await app.waitForURL(`${BASE}/browse`, { timeout: 30000 });
-  check("after login: /browse", app.url() === `${BASE}/browse`, app.url());
+  await app.waitForURL(`${BASE}/home`, { timeout: 30000 });
+  check("after login: /home", app.url() === `${BASE}/home`, app.url());
   const appLinks = await app.evaluate(() => ({
     logo: document.querySelector("#app-sidebar a")?.getAttribute("href"),
+    first: document.querySelector("#app-sidebar nav a")?.getAttribute("href"),
     browse: [...document.querySelectorAll("#app-sidebar nav a")].find((a) => a.textContent?.includes("Browse"))?.getAttribute("href"),
-    legal: ["/privacy", "/terms", "/rules", "/copyright"].every((h) => document.querySelector(`main ~ footer a[href='${h}']`)),
+    footer: ["/", "/privacy", "/terms", "/rules", "/copyright"].every((h) => document.querySelector(`main ~ footer a[href='${h}']`)),
   }));
-  check("the app's logo goes to / and its Browse link to /browse; its footer links the legal pages", appLinks.logo === "/" && appLinks.browse === "/browse" && appLinks.legal, JSON.stringify(appLinks));
+  check("the app's logo and first link go to /home, Browse to /browse; its footer links the landing and legal pages", appLinks.logo === "/home" && appLinks.first === "/home" && appLinks.browse === "/browse" && appLinks.footer, JSON.stringify(appLinks));
   await app.goto(`${BASE}/library`);
   await app.locator("#app-sidebar a").first().click();
-  await app.waitForURL(`${BASE}/browse`, { timeout: 30000 });
-  check("signed in: clicking the app's logo ends on Browse (/ sends signed-in users on)", app.url() === `${BASE}/browse`, app.url());
+  await app.waitForURL(`${BASE}/home`, { timeout: 30000 });
+  check("signed in: clicking the app's logo goes Home", app.url() === `${BASE}/home`, app.url());
+
+  // ---- Signed in, back on the landing page from the account menu ----
+  await app.locator("button[aria-label^='Account menu']").click();
+  await app.locator("[role=menu] a:has-text('Landing page')").click();
+  await app.waitForSelector("#hero-title", { timeout: 30000 });
+  await app.locator("header a:has-text('Open app'):visible").waitFor({ timeout: 30000 });
+  check("signed in: the landing page offers Open app instead of Start free", !(await app.locator("header a:has-text('Start free')").isVisible()), app.url());
+  await app.locator("header a:has-text('Open app'):visible").click();
+  await app.waitForURL(`${BASE}/home`, { timeout: 30000 });
+  check("Open app goes Home", app.url() === `${BASE}/home`, app.url());
 
   // ---- Signed out: the app's logo leads back to the landing page ----
   {
@@ -305,13 +318,13 @@ try {
     check(`${path}: the normal page (no redirect, nothing about plans)`, oldLinks.url() === `${BASE}${path}` && heading.test(text ?? "") && !/\bPro\b/.test(body) && !/early.access|\bplans?\b/i.test(body), `${oldLinks.url()} ${text}`);
   }
   r = await fetch(`${BASE}/signup?plan=pro`, { headers: { cookie }, redirect: "manual" });
-  check("logged in: /signup?plan=pro goes to /browse (not to an early-access page)", [302, 303, 307].includes(r.status) && to(r) === "/browse", `${r.status} ${r.headers.get("location")}`);
+  check("logged in: /signup?plan=pro goes to /home (not to an early-access page)", [302, 303, 307].includes(r.status) && to(r) === "/home", `${r.status} ${r.headers.get("location")}`);
   await oldLinks.goto(`${BASE}/login?plan=pro`);
   await oldLinks.fill("#login-email", user.email);
   await oldLinks.fill("#login-password", user.password);
   await oldLinks.click("form button[type=submit]");
-  await oldLinks.waitForURL(`${BASE}/browse`, { timeout: 30000 });
-  check("log in from an old /login?plan=pro link: the usual place, /browse", oldLinks.url() === `${BASE}/browse`, oldLinks.url());
+  await oldLinks.waitForURL(`${BASE}/home`, { timeout: 30000 });
+  check("log in from an old /login?plan=pro link: the usual place, /home", oldLinks.url() === `${BASE}/home`, oldLinks.url());
 
   check("no errors in the pages", pageErrors.length === 0, pageErrors[0]);
 } catch (err) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { hasSessionCookie } from "@/lib/session-hint";
 import Icon from "./Icon";
 import IntentLink from "./IntentLink";
 
@@ -19,40 +20,56 @@ export interface HeaderText {
 }
 
 // ---- Signed in? ----
-// The Supabase session cookie is readable by the page (it isn't httpOnly). Its
-// presence is enough to swap "Log in" for "Open UniShare"; the app itself still
-// checks the session properly. The server always renders the signed-out buttons,
-// so the page stays static.
+// The page is static, so its HTML holds both sets of buttons and the browser checks
+// the session after it loads. data-state says which set is seen (app/globals.css).
+// They share one grid cell, so nothing moves when they swap.
+type Session = "server" | "pending" | "in" | "out";
+
 const noSubscription = () => () => {};
-const hasSessionCookie = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie);
-const useLikelySignedIn = () => useSyncExternalStore(noSubscription, hasSessionCookie, () => false);
+
+function useSession(): Session {
+  // Without the cookie nobody is signed in, and supabase-js isn't even fetched.
+  const cookie = useSyncExternalStore(noSubscription, () => (hasSessionCookie() ? "yes" : "no"), () => "server");
+  const [checked, setChecked] = useState<"in" | "out" | null>(null);
+  useEffect(() => {
+    if (!hasSessionCookie()) return;
+    let active = true;
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => createClient().auth.getSession())
+      .then(({ data }) => active && setChecked(data.session ? "in" : "out"))
+      .catch(() => active && setChecked("out"));
+    return () => {
+      active = false;
+    };
+  }, [cookie]);
+  if (cookie === "server") return "server";
+  return cookie === "no" ? "out" : (checked ?? "pending");
+}
 
 /**
- * Log in and Start free, or Open UniShare when someone is probably signed in. On the landing page there is no
- * separate Log in button: Start free (marked data-auth) opens the log in pop-up there (AuthDialogHost). The other
- * pages keep both buttons, and without JavaScript the link goes to its page.
+ * Log in and Start free, or Open app for someone signed in. On the landing page there is no separate Log in
+ * button: Start free (marked data-auth) opens the log in pop-up there (AuthDialogHost). The other pages keep
+ * both buttons, and without JavaScript the link goes to its page.
  */
 export function HeaderAuth({ t }: { t: HeaderText }) {
-  const signedIn = useLikelySignedIn();
+  const session = useSession();
   const onLanding = usePathname() === "/";
-  if (signedIn) {
-    return (
-      <IntentLink href="/browse" className="btn-primary max-md:min-h-11" data-magnetic="">
+  return (
+    <div className="header-auth grid items-center justify-items-end" data-state={session}>
+      <div className="header-auth-out col-start-1 row-start-1 flex items-center gap-1.5">
+        {!onLanding && (
+          <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
+            {t.login}
+          </IntentLink>
+        )}
+        <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="" data-auth="login">
+          {t.start}
+        </IntentLink>
+      </div>
+      <IntentLink href="/home" className="header-auth-in btn-primary col-start-1 row-start-1 max-md:min-h-11" data-magnetic="">
         {t.openApp}
       </IntentLink>
-    );
-  }
-  return (
-    <>
-      {!onLanding && (
-        <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
-          {t.login}
-        </IntentLink>
-      )}
-      <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="" data-auth="login">
-        {t.start}
-      </IntentLink>
-    </>
+    </div>
   );
 }
 
@@ -60,7 +77,7 @@ export function HeaderAuth({ t }: { t: HeaderText }) {
 
 export function HeaderMenu({ t }: { t: HeaderText }) {
   const [open, setOpen] = useState(false);
-  const signedIn = useLikelySignedIn();
+  const session = useSession();
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -120,16 +137,13 @@ export function HeaderMenu({ t }: { t: HeaderText }) {
             ))}
           </ul>
         </nav>
-        <div className="mt-3 border-t border-border pt-4">
-          {signedIn ? (
-            <IntentLink href="/browse" onClick={() => setOpen(false)} className="btn-primary min-h-11 w-full">
-              {t.openApp}
-            </IntentLink>
-          ) : (
-            <IntentLink href="/login" data-auth="login" onClick={() => setOpen(false)} className="btn-secondary min-h-11 w-full">
-              {t.login}
-            </IntentLink>
-          )}
+        <div className="header-auth mt-3 grid border-t border-border pt-4" data-state={session}>
+          <IntentLink href="/login" data-auth="login" onClick={() => setOpen(false)} className="header-auth-out btn-secondary col-start-1 row-start-1 min-h-11 w-full">
+            {t.login}
+          </IntentLink>
+          <IntentLink href="/home" onClick={() => setOpen(false)} className="header-auth-in btn-primary col-start-1 row-start-1 min-h-11 w-full">
+            {t.openApp}
+          </IntentLink>
         </div>
       </div>
     </div>

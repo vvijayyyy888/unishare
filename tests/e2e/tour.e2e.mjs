@@ -22,11 +22,11 @@ const autoplayLabel = (page) => page.locator(`${SHEET} button[aria-label$='autop
 const running = (page) => page.evaluate(() => document.querySelector("#tour-panel").getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
 const visibleCaptions = (page) => page.locator(`${SHEET} .tour-tabs .tour-cap-text:visible`).allTextContents();
 
-/** The real sidebar's item names, in order, read from its source (components/SidebarNav.tsx). */
+/** The real sidebar's item names the scenes show (all but Home), in order, read from its source (components/SidebarNav.tsx). */
 const REAL_NAV = (() => {
   const source = readFileSync(join(ROOT, "components", "SidebarNav.tsx"), "utf8");
   const from = source.indexOf("const ITEMS");
-  return [...source.slice(from, source.indexOf("];", from)).matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]);
+  return [...source.slice(from, source.indexOf("];", from)).matchAll(/label:\s*"([^"]+)"/g)].map((m) => m[1]).filter((label) => label !== "Home");
 })();
 /** The item each scene belongs to: a material opened from Browse keeps Browse highlighted, as in the app. */
 const BELONGS_TO = { browse: "Browse", upload: "Upload", summary: "Browse", quiz: "Browse", mindmap: "Browse", concepts: "Browse", tutor: "Browse", library: "Library", convert: "Convert files", visibility: "Browse" };
@@ -138,7 +138,7 @@ try {
   }
   check("the section's height is the same for all 10 features", Math.max(...heights) - Math.min(...heights) <= 1, heights.join());
   const sidebarsDesktop = await sidebarProblems(d, false);
-  check("every scene's sidebar is the real sidebar (6 items, same order), its own item highlighted, each label on one line (1280 px)", REAL_NAV.length === 6 && sidebarsDesktop.length === 0, sidebarsDesktop.join("; "));
+  check("every scene's sidebar is the real sidebar without Home (6 items, same order), its own item highlighted, each label on one line (1280 px)", REAL_NAV.length === 6 && sidebarsDesktop.length === 0, sidebarsDesktop.join("; "));
   check("only one caption is visible for every feature (the last: Public or private)", (await visibleCaptions(d)).length === 1, JSON.stringify(await visibleCaptions(d)));
 
   // Choosing a feature.

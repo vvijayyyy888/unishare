@@ -1,8 +1,9 @@
 // The sidebar stub inside each of the ten landing feature scenes ("See it up close") must be
 // the app's real sidebar: the same items, in the same order, with the same labels and icons
 // (components/SidebarNav.tsx is the source), and the item that belongs to the scene
-// highlighted. Every scene is rendered to HTML here (no browser, no build) and its sidebar is
-// compared with the real sidebar's source text.
+// highlighted. The one exception is "Home" (the signed-in start page), which the scenes leave
+// out. Every scene is rendered to HTML here (no browser, no build) and its sidebar is compared
+// with the real sidebar's source text.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,7 +21,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const shapeOf = (tag: string) => `${tag.match(/^<(\w+)/)?.[1]} ${[...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => `${m[1]}=${m[2]}`).sort().join(" ")}`;
 const shapesIn = (text: string) => (text.match(/<(?:path|rect|circle)\b[^>]*>/g) ?? []).map(shapeOf);
 
-/** The real sidebar's items, read from its source: [label, icon shapes], in order. */
+/** The real sidebar's items the scenes show (all but Home), read from its source: [label, icon shapes], in order. */
 function realItems() {
   const source = readFileSync(join(ROOT, "components", "SidebarNav.tsx"), "utf8").replace(/\r\n/g, "\n");
   const from = source.search(/const ITEMS/);
@@ -29,7 +30,8 @@ function realItems() {
     .slice(from, source.indexOf("\n];", from))
     .split(/\n {2}\{\n {4}id:/)
     .slice(1)
-    .map((part) => ({ label: part.match(/label:\s*"([^"]+)"/)?.[1], shapes: shapesIn(part) }));
+    .map((part) => ({ label: part.match(/label:\s*"([^"]+)"/)?.[1], shapes: shapesIn(part) }))
+    .filter((item) => item.label !== "Home");
 }
 
 /** A scene's sidebar as rendered: each item's label, whether it is highlighted, and its icon shapes. */

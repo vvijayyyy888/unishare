@@ -731,6 +731,17 @@ html[data-font="mono"] [data-app] {
   -webkit-backdrop-filter: saturate(1.4) blur(12px);
   backdrop-filter: saturate(1.4) blur(12px);
 }
+/* The header's account buttons (components/landing/HeaderClient.tsx): signed out and signed in share one
+   grid cell. data-state follows the session. Until it is checked, data-session on <html> (set before the
+   first paint) keeps the signed-out ones from showing to someone signed in. */
+.header-auth-in,
+.header-auth:is([data-state="pending"], [data-state="in"]) .header-auth-out,
+html[data-session] .header-auth[data-state="server"] .header-auth-out {
+  visibility: hidden;
+}
+.header-auth[data-state="in"] .header-auth-in {
+  visibility: visible;
+}
 /* In-page links on the landing page scroll smoothly (only there, and only if motion is welcome). */
 @media (prefers-reduced-motion: no-preference) {
   html:has([data-landing]) {

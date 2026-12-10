@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import IntentLink from "./landing/IntentLink";
+import BrandLink from "./BrandLink";
 import { SettingsNavItem, StaticSettingsNavItem } from "./SettingsLink";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 
@@ -18,10 +18,7 @@ export default function Sidebar() {
     >
       {/* Room on the left for the fixed sidebar toggle. */}
       <div className="app-sidebar-head flex h-14 items-center pl-14 pr-6">
-        {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
-        <IntentLink href="/" className="app-sidebar-brand rounded-full text-xl font-bold tracking-tight">
-          UniShare
-        </IntentLink>
+        <BrandLink className="app-sidebar-brand rounded-full text-xl font-bold tracking-tight" />
       </div>
       <nav aria-label="Main" className="px-3 py-4">
         {/* usePathname suspends on dynamic routes under Cache Components */}

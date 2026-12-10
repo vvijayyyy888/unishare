@@ -54,7 +54,7 @@ const state = (page) =>
   });
 const isOpen = (page) => page.evaluate(() => !!document.querySelector("dialog.lp-auth[open]"));
 const opened = (page) => page.waitForSelector("dialog.lp-auth[open]", { timeout: 20000 });
-const barLinks = (page) => page.evaluate(() => [...document.querySelectorAll("header a")].filter((a) => a.getBoundingClientRect().width > 0).map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
+const barLinks = (page) => page.evaluate(() => [...document.querySelectorAll("header a")].filter((a) => a.getBoundingClientRect().width > 0 && getComputedStyle(a).visibility !== "hidden").map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
 
 const browser = await launchBrowser();
 try {

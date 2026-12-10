@@ -7,7 +7,9 @@ import TopBar from "@/components/TopBar";
 import UploadManagerProvider from "@/components/UploadManager";
 import { appFontVariables } from "./fonts";
 
-const FOOTER_LINKS = [
+const FOOTER_LINKS: { href: string; label: string; prefetch?: false }[] = [
+  // The landing page is a heavy one: not preloaded just because the footer is on screen.
+  { href: "/", label: "Landing page", prefetch: false },
   { href: "/rules", label: "Community rules" },
   { href: "/copyright", label: "Copyright & takedowns" },
   { href: "/privacy", label: "Privacy" },
@@ -38,7 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-6 text-xs text-muted sm:px-8">
               <span>UniShare</span>
               {FOOTER_LINKS.map((l) => (
-                <Link key={l.href} href={l.href} className="hover:text-foreground hover:underline">
+                <Link key={l.href} href={l.href} prefetch={l.prefetch} className="hover:text-foreground hover:underline">
                   {l.label}
                 </Link>
               ))}

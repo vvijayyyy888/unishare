@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef } from "react";
-import IntentLink from "./landing/IntentLink";
+import BrandLink from "./BrandLink";
 import { SettingsNavItem, StaticSettingsNavItem } from "./SettingsLink";
 import SidebarNav, { StaticSidebarNav } from "./SidebarNav";
 import { MENU_TOGGLE_EVENT } from "./SidebarToggle";
@@ -62,10 +62,7 @@ export default function MobileNav() {
         {/* A column, so Settings sits at the bottom of the menu. */}
         <div className="flex h-full flex-col">
           <div className="flex h-14 items-center justify-between px-5">
-            {/* The landing page for visitors; proxy.ts sends signed-in users on to Browse. Preloaded only on intent. */}
-            <IntentLink href="/" onClick={close} className="rounded-full text-xl font-bold tracking-tight">
-              UniShare
-            </IntentLink>
+            <BrandLink onClick={close} className="rounded-full text-xl font-bold tracking-tight" />
             <button
               type="button"
               onClick={close}

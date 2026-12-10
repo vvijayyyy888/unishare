@@ -12,6 +12,8 @@ import { displayName, useAuth } from "./AuthProvider";
 const MENU_ITEMS = [
   { href: "/profile", label: "Profile" },
   { href: "/profile#uploads", label: "My uploads" },
+  // The landing page is a heavy one: not preloaded just because the menu is open.
+  { href: "/", label: "Landing page", prefetch: false },
 ] as const;
 
 export default function AuthMenu() {
@@ -147,6 +149,7 @@ function AvatarMenu({ name, email, isAdmin }: { name: string; email: string; isA
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={"prefetch" in item ? item.prefetch : undefined}
                 role="menuitem"
                 tabIndex={-1}
                 onClick={() => setOpen(false)}
