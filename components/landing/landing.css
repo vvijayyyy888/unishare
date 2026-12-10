@@ -115,12 +115,20 @@ html.dark [data-landing]::before {
 .lp-hero-dots[data-ready] {
   opacity: 1;
 }
-/* The dots show through the hero's text: there is no box, panel or blur behind it, only a very soft black
-   shadow (dark theme; on white the dots are pale and need none) so a dot under a letter doesn't fight it. */
+/* The dots show through the hero's text: there is no box, panel or blur behind it, only a very soft
+   shadow so a dot under a letter doesn't fight it: black in the dark theme, and in light, around the
+   sentence, the page's colour. There the sentence is also as dark as the headline: grey got lost among
+   the dots. */
 html.dark .lp-hero-title,
 html.dark .lp-hero-sub,
 html.dark .lp-browse {
   text-shadow: 0 0 12px rgb(0 0 0 / 0.6);
+}
+html:not(.dark) .lp-hero-sub {
+  color: var(--foreground);
+  text-shadow:
+    0 0 6px var(--background),
+    0 0 14px var(--background);
 }
 
 /* The headline: 46px on the narrowest phones (320px), 54px at 390px and 64px from about 475px

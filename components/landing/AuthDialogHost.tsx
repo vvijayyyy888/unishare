@@ -34,7 +34,7 @@ function remember() {
 
 /**
  * Opens the landing page's log in pop-up: by itself a moment after a visitor arrives, once per browser
- * session, and from any link marked data-auth (Start free, the phone menu's Log in) on a plain left click;
+ * session, and from any link marked data-auth (Log in, in the top bar and the phone menu) on a plain left click;
  * with a modifier key, a middle click, or without JavaScript such a link
  * goes to its page as usual. The listener is on the capture phase so it runs before the link's own
  * handler, which would otherwise start the navigation first. When the pop-up closes the focus goes
