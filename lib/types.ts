@@ -194,9 +194,19 @@ export interface TutorMeta {
   quizResult?: { correct: number; total: number };
 }
 
+/** A page the tutor's answer cites, from the parts of the material it was given. */
+export interface Citation {
+  page: number;
+  /** Which file, for a material with several (`file`: its name). */
+  fileId?: string;
+  file?: string;
+}
+
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  /** Pages shown under a tutor answer (long materials with page numbers). */
+  citations?: Citation[];
   /** Clickable follow-ups shown under a tutor message. */
   suggestions?: string[];
   meta?: TutorMeta;

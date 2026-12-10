@@ -344,12 +344,35 @@ const gemini: ProviderImpl = {
   },
 };
 
-function geminiClient(req: ProviderRequest) {
+function geminiClient({ apiKey }: { apiKey: string }) {
   // The SDK's default is 5 attempts with waits of up to 60 s, which leaves the
   // student staring at a spinner; fail fast and let generate() fall back instead.
-  return client("gemini", req.apiKey, () =>
-    new GoogleGenAI({ apiKey: req.apiKey, httpOptions: { timeout: 40_000, retryOptions: { attempts: 1 } } }),
-  );
+  return client("gemini", apiKey, () => new GoogleGenAI({ apiKey, httpOptions: { timeout: 40_000, retryOptions: { attempts: 1 } } }));
+}
+
+/**
+ * Gemini embeddings: one vector of `dimensions` numbers for each text, in order. Used by retrieval
+ * (lib/ai/embeddings.ts), whatever provider writes the answers.
+ */
+export async function geminiEmbed(texts: string[], options: { model: string; dimensions: number; signal?: AbortSignal }): Promise<number[][]> {
+  const apiKey = apiKeyFor("gemini");
+  if (!apiKey) throw new AiError("not_configured");
+  try {
+    const response = await geminiClient({ apiKey }).models.embedContent({
+      model: options.model,
+      // One Content for each text. A plain list of strings would be merged into a single vector (gemini-embedding-2).
+      contents: texts.map((text) => ({ parts: [{ text }] })),
+      config: { outputDimensionality: options.dimensions, abortSignal: options.signal },
+    });
+    const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
+    if (vectors.length !== texts.length || vectors.some((v) => v.length !== options.dimensions)) {
+      console.error(`[ai] ${options.model} returned the wrong number or size of vectors (${vectors.length} for ${texts.length} texts)`);
+      throw new AiError("bad_output");
+    }
+    return vectors;
+  } catch (err) {
+    throw toAiError(err, "gemini", options.model);
+  }
 }
 
 function geminiParams(req: ProviderRequest) {

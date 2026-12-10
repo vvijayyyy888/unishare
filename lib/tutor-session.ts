@@ -88,7 +88,10 @@ async function answer(id: string, base: ChatMessage[], regenerate: boolean) {
         update([...base, { role: "assistant", content: reply }], true, false);
       },
     });
-    update([...base, { role: "assistant", content: reply.trimEnd(), suggestions: result.suggestions, ...(result.saved ? {} : { unsaved: true }) }], false, false);
+    const message: ChatMessage = { role: "assistant", content: reply.trimEnd(), suggestions: result.suggestions };
+    if (result.citations.length) message.citations = result.citations;
+    if (!result.saved) message.unsaved = true;
+    update([...base, message], false, false);
   } catch (err) {
     if (controller.signal.aborted) {
       update([...base, { role: "assistant", content: reply.trimEnd(), stopped: true }], false, false);

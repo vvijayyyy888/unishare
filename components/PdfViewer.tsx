@@ -12,11 +12,27 @@ const LETTER: PageSize = { width: 612, height: 792 };
  * A PDF drawn with pdf.js, in the page-viewing modes of PageViewer. A transparent text layer over
  * each page keeps the text selectable (for copying and "Ask the tutor"). With `thumbnails`, a
  * narrow strip of page thumbnails sits on the left when the pane is wide enough (slide decks).
+ * `goTo` shows a page (a tutor citation); its `at` changes with each request.
  */
-export default function PdfViewer({ url, name, thumbnails = false }: { url: string; name: string; thumbnails?: boolean }) {
+export default function PdfViewer({
+  url,
+  name,
+  thumbnails = false,
+  goTo,
+}: {
+  url: string;
+  name: string;
+  thumbnails?: boolean;
+  goTo?: { page: number; at: number };
+}) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(goTo?.page ?? 1);
+  const [wentTo, setWentTo] = useState(goTo?.at);
+  if (goTo && goTo.at !== wentTo) {
+    setWentTo(goTo.at);
+    setPage(goTo.page);
+  }
   // Each page's own size, learnt as pages come near; until then they're assumed to match the first.
   const [sizes, setSizes] = useState<ReadonlyMap<number, PageSize>>(() => new Map());
   const onSize = useCallback((n: number, size: PageSize) => setSizes((old) => (old.has(n) ? old : new Map(old).set(n, size))), []);
@@ -53,6 +69,7 @@ export default function PdfViewer({ url, name, thumbnails = false }: { url: stri
   }, [url]);
 
   const pages = doc?.numPages ?? 0;
+  if (pages && page > pages) setPage(pages);
 
   return (
     <PageViewer

@@ -82,7 +82,7 @@ function tutorRequest(body: Partial<TutorBody> = {}, options: { materialId?: str
   const ctx = {
     supabase: {},
     userId: "user-1",
-    material: { id: materialId },
+    material: { id: materialId, content: options.materialText ?? DOCUMENT },
     body: { materialId, message: "What is quick sort?", ...body },
     tool: { provider: "gemini", materialTitle: options.title ?? "Lecture 4", materialText: options.materialText ?? DOCUMENT, signal: request.signal },
   } as unknown as AiRequestContext<TutorBody>;
@@ -125,6 +125,10 @@ function app(saved: StoredMessage[] = [], options: { dailyLimit?: boolean; saveF
       };
     }) as unknown as TutorDeps["claimCounted"],
     answer: tutorAnswer,
+    // These materials are short: nothing is searched (tutor-retrieval.test.ts has the long ones).
+    indexStatus: async () => assert.fail("a short material isn't looked up"),
+    retrieve: async () => assert.fail("a short material isn't searched"),
+    resumeIndexing: () => assert.fail("a short material isn't processed"),
   };
   return { record, deps };
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { languageLabel, termYearLabel } from "@/lib/courses";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
 import { MODERATION_NOTICE } from "@/lib/moderation";
+import { enterMaterialPage, isFilePaneCollapsed, setFilePaneCollapsed } from "@/lib/layout-prefs";
 import { setQuote } from "@/lib/tutor-session";
 import type { GeneratedTool, Material, MaterialFile, StudyTool } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
@@ -16,8 +17,7 @@ import { SaveButton } from "./SaveToLibrary";
 import FileViewer from "./FileViewer";
 import GeneratedToolPanel from "./GeneratedToolPanel";
 import QuizPanel from "./QuizPanel";
-import { enterMaterialPage } from "@/lib/layout-prefs";
-import SplitPanes, { FilePaneToggle, type PaneTab } from "./SplitPanes";
+import SplitPanes, { FILE_PANE_ID, FilePaneToggle, type PaneTab } from "./SplitPanes";
 import StudyBar, { STUDY_TOOLS, ToolIcon } from "./StudyBar";
 import SummaryPanel from "./SummaryPanel";
 import TutorChat from "./TutorChat";
@@ -84,6 +84,15 @@ export default function MaterialDetail({
     setQuote(material.id, text);
     select("tutor");
     setTab("study");
+  }
+
+  // A page the tutor cited: shown in the file viewer, bringing the file pane into view.
+  const [jump, setJump] = useState<{ file: number; page: number; at: number } | null>(null);
+  function openCitation(file: number, page: number) {
+    setJump((old) => ({ file, page, at: (old?.at ?? 0) + 1 }));
+    setTab("file");
+    if (isFilePaneCollapsed()) setFilePaneCollapsed(false);
+    requestAnimationFrame(() => document.getElementById(FILE_PANE_ID)?.scrollIntoView({ block: "nearest" }));
   }
 
   const toolMeta = STUDY_TOOLS.find((t) => t.id === activeTool);
@@ -208,6 +217,7 @@ export default function MaterialDetail({
               materialId={material.id}
               isOwner={isOwner}
               headerStart={<FilePaneToggle />}
+              jump={jump}
             />
           </QuotableArea>
         }
@@ -235,7 +245,7 @@ export default function MaterialDetail({
                     </h3>
                   </div>
                   {activeTool === "tutor" ? (
-                    <TutorChat materialId={material.id} materialTitle={material.title} materialType={material.materialType} />
+                    <TutorChat materialId={material.id} materialTitle={material.title} materialType={material.materialType} files={viewerFiles} onCite={openCitation} />
                   ) : activeTool === "quiz" ? (
                     <QuizPanel materialId={material.id} />
                   ) : activeTool === "summary" ? (

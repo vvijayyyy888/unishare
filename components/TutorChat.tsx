@@ -9,7 +9,7 @@ import type { MaterialType } from "@/lib/constants";
 import { MAX_TUTOR_MESSAGE_CHARS } from "@/lib/tutor-limits";
 import { conceptTerms, starterQuestions } from "@/lib/tutor-starters";
 import { clearChat, getQuote, getSession, loadHistory, QUOTE_OVERHEAD_CHARS, regenerate, sendMessage, setQuote, stopAnswer, subscribe, subscribeQuotes, withQuote } from "@/lib/tutor-session";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, Citation, MaterialFile } from "@/lib/types";
 import ConfirmDialog from "./ConfirmDialog";
 import Markdown from "./Markdown";
 
@@ -17,11 +17,15 @@ interface Props {
   materialId: string;
   materialTitle: string;
   materialType: MaterialType;
+  /** The material's files, in the viewer's order. */
+  files: MaterialFile[];
+  /** Show a cited page in the viewer. */
+  onCite: (file: number, page: number) => void;
 }
 
 const QUICK_ACTIONS = ["Explain simpler", "Give an example", "Quiz me", "Summarise this chat"];
 
-export default function TutorChat({ materialId, materialTitle, materialType }: Props) {
+export default function TutorChat({ materialId, materialTitle, materialType, files, onCite }: Props) {
   const session = useSyncExternalStore(
     useCallback((l: () => void) => subscribe(materialId, l), [materialId]),
     () => getSession(materialId),
@@ -108,6 +112,11 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
     if (expanded) return leaveFullScreen();
     scrollBefore.current = window.scrollY;
     setExpanded(true);
+  };
+  // The viewer is behind a full-screen chat, so leave that first.
+  const cite = (file: number, page: number) => {
+    if (expanded) leaveFullScreen();
+    onCite(file, page);
   };
 
   // While full screen: the rest of the page can't be clicked, tabbed to or scrolled, and Escape leaves.
@@ -221,7 +230,7 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
             )}
             {empty && <EmptyState starters={starters} onPick={send} disabled={blocked} />}
             {messages.map((m, i) => (
-              <Bubble key={i} message={m} streaming={busy && i === messages.length - 1 && m.role === "assistant"} />
+              <Bubble key={i} message={m} streaming={busy && i === messages.length - 1 && m.role === "assistant"} files={files} onCite={cite} />
             ))}
             {waiting && <TypingIndicator />}
             {!busy && last?.role === "assistant" && (
@@ -470,7 +479,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function Bubble({ message, streaming }: { message: ChatMessage; streaming: boolean }) {
+function Bubble({ message, streaming, files, onCite }: { message: ChatMessage; streaming: boolean; files: MaterialFile[]; onCite: Props["onCite"] }) {
   const isUser = message.role === "user";
   return (
     <div className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"}`}>
@@ -494,9 +503,43 @@ function Bubble({ message, streaming }: { message: ChatMessage; streaming: boole
         <span className="sr-only">{isUser ? "You said: " : "Tutor said: "}</span>
         {isUser ? <UserText content={message.content} /> : message.content ? <Markdown>{message.content}</Markdown> : null}
         {streaming && <span aria-hidden="true" className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-current" />}
+        {!isUser && !!message.citations?.length && <Citations citations={message.citations} files={files} onCite={onCite} />}
         {message.stopped && <p className={`${message.content ? "mt-2" : ""} text-xs italic text-muted`}>You stopped this answer.</p>}
         {message.unsaved && <p className="mt-2 text-xs italic text-muted">This answer couldn&apos;t be saved to your chat history.</p>}
       </div>
+    </div>
+  );
+}
+
+/** The pages an answer cites. In a PDF each one opens the viewer there; otherwise it is only named. */
+function Citations({ citations, files, onCite }: { citations: Citation[]; files: MaterialFile[]; onCite: Props["onCite"] }) {
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-muted">From the material:</span>
+      {citations.map((c) => {
+        const index = c.fileId ? files.findIndex((f) => f.id === c.fileId) : 0;
+        const name = c.file?.split("/").pop();
+        const label = name ? `p. ${c.page} · ${name}` : `p. ${c.page}`;
+        const key = `${c.fileId ?? ""}:${c.page}`;
+        if (files[index]?.type !== "pdf") {
+          return (
+            <span key={key} className="max-w-full truncate rounded-full px-1 py-0.5 tabular-nums text-muted">
+              {label}
+            </span>
+          );
+        }
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onCite(index, c.page)}
+            title={`Show page ${c.page}${name ? ` of ${name}` : ""}`}
+            className="max-w-full truncate rounded-full border border-field-border px-2.5 py-0.5 font-semibold tabular-nums hover:bg-subtle"
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

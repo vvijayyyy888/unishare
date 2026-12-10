@@ -5,3 +5,9 @@ export const MAX_TUTOR_MESSAGE_CHARS = 2_000;
 
 /** How many messages of the conversation the model sees, the new question included. */
 export const TUTOR_CONTEXT_MESSAGES = 10;
+
+/**
+ * A material with at least this much text is split into searchable pieces, and the tutor sends only the ones
+ * that fit the question. Shorter materials are always sent whole.
+ */
+export const RETRIEVAL_MIN_CHARS = 6_000;

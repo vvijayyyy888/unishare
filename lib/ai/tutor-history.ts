@@ -1,6 +1,10 @@
 import "server-only";
+import { z } from "zod";
+import type { Json } from "../supabase/database.types";
 import type { createClient } from "../supabase/server";
+import type { Citation } from "../types";
 import { AiError } from "./errors";
+import { MAX_CITATIONS } from "./excerpts";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -9,7 +13,11 @@ export interface StoredMessage {
   id: number;
   role: "user" | "assistant";
   content: string;
+  /** The pages an answer cites. */
+  citations?: Citation[];
 }
+
+const citationsSchema = z.array(z.object({ page: z.number().int().positive(), fileId: z.string().optional(), file: z.string().optional() })).min(1).max(MAX_CITATIONS);
 
 /** How many saved messages the Tutor shows when it opens. */
 export const TUTOR_HISTORY_SHOWN = 50;
@@ -24,16 +32,23 @@ function problem(error: { message: string }, what: string): AiError {
 
 /** The last `limit` messages of this user's chat about the material, oldest first. */
 export async function loadTutorMessages(supabase: Supabase, userId: string, materialId: string, limit: number): Promise<StoredMessage[]> {
-  const { data, error } = await supabase
-    .from("tutor_messages")
-    .select("id, role, content")
-    .eq("user_id", userId)
-    .eq("material_id", materialId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(limit);
+  const read = (columns: string) =>
+    supabase
+      .from("tutor_messages")
+      .select(columns)
+      .eq("user_id", userId)
+      .eq("material_id", materialId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit);
+  let { data, error } = await read("id, role, content, citations");
+  // Before add_tutor_retrieval.sql there is no citations column.
+  if (error?.code === "42703") ({ data, error } = await read("id, role, content"));
   if (error) throw problem(error, "load your earlier chat");
-  return data.reverse();
+  return (data as unknown as (Omit<StoredMessage, "citations"> & { citations?: unknown })[]).reverse().map(({ citations, ...message }) => {
+    const cited = citationsSchema.safeParse(citations);
+    return cited.success ? { ...message, citations: cited.data } : message;
+  });
 }
 
 /**
@@ -45,11 +60,17 @@ export async function saveTutorExchange(
   supabase: Supabase,
   userId: string,
   materialId: string,
-  exchange: { question: string | null; answer: string; replaceId?: number },
+  exchange: { question: string | null; answer: string; replaceId?: number; citations?: Citation[] },
 ): Promise<void> {
   const rows = [
     ...(exchange.question === null ? [] : [{ user_id: userId, material_id: materialId, role: "user" as const, content: exchange.question }]),
-    { user_id: userId, material_id: materialId, role: "assistant" as const, content: exchange.answer },
+    {
+      user_id: userId,
+      material_id: materialId,
+      role: "assistant" as const,
+      content: exchange.answer,
+      ...(exchange.citations?.length ? { citations: exchange.citations as unknown as Json } : {}),
+    },
   ];
   const { error } = await supabase.from("tutor_messages").insert(rows);
   if (error) throw problem(error, "save this chat");
