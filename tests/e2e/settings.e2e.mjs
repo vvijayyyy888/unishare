@@ -104,7 +104,7 @@ try {
         const links = [...side.querySelectorAll("nav a, a[href='/settings']")];
         const a = side.querySelector("a[href='/settings']");
         const r = a.getBoundingClientRect();
-        const toggle = document.querySelector("button[aria-controls='app-sidebar']");
+        const toggle = document.querySelector("button[aria-label='Sidebar control']");
         return {
           width: +(side.getBoundingClientRect().width / rem).toFixed(2),
           names: links.map((l) => l.textContent.trim()),
@@ -120,8 +120,8 @@ try {
     const names = ["Home", "Browse", "Books", "Library", "My uploads", "Upload", "Convert files", "Settings"];
     const s = await rail();
     check(
-      "collapsed sidebar: a rail of icons 3.75rem wide (the 7 items and Settings, labels hidden but still their names, each with a tooltip), Settings a 40 px gear at the bottom left, the toggle says Expand sidebar",
-      s.width === 3.75 && JSON.stringify(s.names) === JSON.stringify(names) && s.labels === 0 && s.icons === 8 && s.tips === 8 && s.settings.left < 20 && s.settings.bottom < 40 && s.settings.size.join() === "40,40" && s.tip === "Settings" && s.toggle.join() === "Expand sidebar,false" && s.extras === 0,
+      "collapsed sidebar: a rail of icons 3.75rem wide (the 7 items and Settings, labels hidden but still their names, each with a tooltip), Settings a 40 px gear at the bottom left, the sidebar control at the top, closed",
+      s.width === 3.75 && JSON.stringify(s.names) === JSON.stringify(names) && s.labels === 0 && s.icons === 8 && s.tips === 8 && s.settings.left < 20 && s.settings.bottom < 40 && s.settings.size.join() === "40,40" && s.tip === "Settings" && s.toggle.join() === "Sidebar control,false" && s.extras === 0,
       JSON.stringify(s),
     );
     const presses = await tabTo(page, "#app-sidebar a[href='/settings']");
@@ -130,10 +130,85 @@ try {
     await page.keyboard.press("Enter");
     await page.waitForURL(`${BASE}/settings`, { timeout: 15000 });
     check("collapsed sidebar: the gear is reachable by keyboard, shows its tooltip on focus, and opens Settings", presses > 0 && tipShown, JSON.stringify({ presses, tipShown }));
-    await page.click("button[aria-controls='app-sidebar']");
+    await page.click("button[aria-label='Sidebar control']");
+    await page.getByRole("menuitemradio", { name: "Expanded", exact: true }).click();
     await page.waitForTimeout(300);
     const e = await rail();
-    check("the toggle expands the rail back to the full sidebar (16rem, every label shown, no tooltips) and then says Collapse sidebar", e.width === 16 && e.labels === 8 && e.tips === 0 && e.toggle.join() === "Collapse sidebar,true", JSON.stringify(e));
+    check("Expanded in the sidebar control brings back the full sidebar (16rem, every label shown, no tooltips)", e.width === 16 && e.labels === 8 && e.tips === 0 && e.toggle.join() === "Sidebar control,false", JSON.stringify(e));
+    await page.context().close();
+  }
+
+  // ---- Sidebar control: Expanded, Collapsed, or Expand on hover ----
+  {
+    const page = await open(browser, { path: "/browse" });
+    await hydrated(page, "button[aria-label='Sidebar control']");
+    const state = () =>
+      page.evaluate(() => {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return {
+          width: +(document.querySelector("#app-sidebar").getBoundingClientRect().width / rem).toFixed(2),
+          main: Math.round(document.querySelector("main").getBoundingClientRect().left),
+          saved: `${localStorage.getItem("unishare:sidebar")}/${localStorage.getItem("unishare:sidebar-hover")}`,
+        };
+      });
+    const control = page.getByRole("button", { name: "Sidebar control" });
+    const pick = async (name) => {
+      await control.click();
+      await page.getByRole("menuitemradio", { name, exact: true }).click();
+    };
+    // Where the mouse rests, then the sidebar once its open or close delay has passed.
+    const mouseAt = async (x, y) => {
+      await page.mouse.move(x, y, { steps: 4 });
+      await page.waitForTimeout(400);
+      return state();
+    };
+
+    await control.click();
+    const menu = await page.evaluate(() => [...document.querySelectorAll("[role=menu] [role=menuitemradio]")].map((b) => `${b.textContent.trim()}:${b.getAttribute("aria-checked")}`).join(", "));
+    check("sidebar control: at the top, offers Expanded (checked), Collapsed and Expand on hover", menu === "Expanded:true, Collapsed:false, Expand on hover:false", menu);
+    await page.keyboard.press("Escape");
+
+    await pick("Expand on hover");
+    const rail = await mouseAt(700, 400);
+    const over = await mouseAt(30, 300);
+    const onControl = await mouseAt(30, 28);
+    const away = await mouseAt(700, 400);
+    check(
+      "Expand on hover: a rail that opens over the page under the mouse (the page doesn't move), stays open on the control and closes when the mouse leaves",
+      rail.width === 3.75 && over.width === 16 && over.main === rail.main && onControl.width === 16 && away.width === 3.75 && away.saved === "closed/on",
+      JSON.stringify({ rail, over, onControl, away }),
+    );
+
+    await page.reload({ waitUntil: "load" });
+    await hydrated(page, "button[aria-label='Sidebar control']");
+    const reloaded = await mouseAt(700, 400);
+    await page.keyboard.press("Control+b");
+    const pinned = await mouseAt(700, 400);
+    await page.keyboard.press("Control+b");
+    await mouseAt(700, 400);
+    const again = await mouseAt(30, 300);
+    check(
+      "the choice is kept after a reload; Ctrl+B expands it for good, and again returns to Expand on hover",
+      reloaded.width === 3.75 && pinned.width === 16 && pinned.main > reloaded.main && again.width === 16 && again.main === reloaded.main,
+      JSON.stringify({ reloaded, pinned, again }),
+    );
+
+    await mouseAt(700, 400);
+    await control.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(400);
+    const keyboard = await state();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    const picked = await state();
+    check("keyboard: reaching the rail opens it; the menu opens with Enter and picks with the arrows", keyboard.width === 16 && picked.width === 3.75 && picked.saved === "closed/off", JSON.stringify({ keyboard, picked }));
+    const still = await mouseAt(30, 300);
+    await pick("Expanded");
+    const expanded = await mouseAt(700, 400);
+    check("Collapsed stays a rail under the mouse; Expanded is the full sidebar", still.width === 3.75 && expanded.width === 16 && expanded.main > still.main, JSON.stringify({ still, expanded }));
     await page.context().close();
   }
 

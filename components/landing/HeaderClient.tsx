@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { hasSessionCookie } from "@/lib/session-hint";
@@ -47,22 +46,19 @@ function useSession(): Session {
 }
 
 /**
- * Log in and Start free, or Open app for someone signed in. On the landing page there is no separate Log in
- * button: Start free (marked data-auth) opens the log in pop-up there (AuthDialogHost). The other pages keep
- * both buttons, and without JavaScript the link goes to its page.
+ * Log in and Start free, or Open app for someone signed in. On phones Log in is in the menu. Start free
+ * goes to the sign up page. Log in is marked data-auth: on the landing page it opens the log in pop-up
+ * (AuthDialogHost); on the other pages, and without JavaScript, it goes to the log in page.
  */
 export function HeaderAuth({ t }: { t: HeaderText }) {
   const session = useSession();
-  const onLanding = usePathname() === "/";
   return (
     <div className="header-auth grid items-center justify-items-end" data-state={session}>
       <div className="header-auth-out col-start-1 row-start-1 flex items-center gap-1.5">
-        {!onLanding && (
-          <IntentLink href="/login" className="btn-ghost hidden md:inline-flex">
-            {t.login}
-          </IntentLink>
-        )}
-        <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="" data-auth="login">
+        <IntentLink href="/login" className="btn-ghost hidden md:inline-flex" data-auth="login">
+          {t.login}
+        </IntentLink>
+        <IntentLink href="/signup" className="btn-primary max-md:min-h-11" data-magnetic="">
           {t.start}
         </IntentLink>
       </div>

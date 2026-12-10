@@ -38,7 +38,7 @@ export default function Hero() {
         {/* Not animated: visible from the first paint (it's the largest text on phones). */}
         <p className="lp-hero-sub mt-6 text-muted">{t.text}</p>
         <div className="lp-hero-lead lp-hero-actions">
-          <IntentLink href="/signup" className="btn-primary lp-cta" data-magnetic="" data-auth="login">
+          <IntentLink href="/signup" className="btn-primary lp-cta" data-magnetic="">
             {t.primary}
           </IntentLink>
           <a href="#how-it-works" className="btn-secondary lp-cta-quiet" data-magnetic="">

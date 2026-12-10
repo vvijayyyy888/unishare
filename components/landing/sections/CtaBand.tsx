@@ -14,7 +14,7 @@ export default function CtaBand() {
           </h2>
           <p className="mx-auto mt-4 max-w-md text-base text-on-primary-muted sm:text-lg">{t.text}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <IntentLink href="/signup" data-auth="login" className="inline-flex items-center justify-center rounded-full bg-on-primary px-6 py-3 text-sm font-medium text-primary transition-opacity hover:opacity-90" data-magnetic="">
+            <IntentLink href="/signup" className="inline-flex items-center justify-center rounded-full bg-on-primary px-6 py-3 text-sm font-medium text-primary transition-opacity hover:opacity-90" data-magnetic="">
               {t.primary}
             </IntentLink>
             <IntentLink href="/browse" className="inline-flex items-center justify-center rounded-full border border-on-primary/40 px-6 py-3 text-sm font-medium transition-colors hover:bg-on-primary/10" data-magnetic="">

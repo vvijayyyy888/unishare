@@ -553,43 +553,47 @@ dialog.sheet[open]::backdrop {
 }
 
 /* ---- Main sidebar: open, or collapsed to a rail of icons (data-sidebar="closed" on <html>, see
-   lib/layout-prefs.ts) ---- */
+   lib/layout-prefs.ts). With "Expand on hover", the rail opens over the page while it's in use
+   (data-expanded on the sidebar, components/SidebarToggle.tsx). ---- */
 .sidebar-tip {
   display: none;
 }
 @media (min-width: 48rem) {
   .app-sidebar {
-    transition: width 200ms ease;
+    transition:
+      width 200ms ease,
+      margin-right 200ms ease;
   }
   /* Open: the labels are clipped while it widens from the rail. (The rail itself can't clip: its
      tooltips reach past its edge.) */
-  html:not([data-sidebar="closed"]) .app-sidebar {
+  html:not([data-sidebar="closed"]) .app-sidebar,
+  .app-sidebar[data-expanded] {
     overflow-x: clip;
   }
   /* Collapsed: a rail as wide as the fixed toggle above it, with 0.75rem either side. Each item is a
      2.5rem circle with its icon; its label stays its accessible name and shows as a tooltip on hover
      and keyboard focus (components/SidebarNav.tsx, SettingsLink.tsx). The rail sits above the page,
      so its tooltips do too; the fixed toggle stays above the rail. */
-  html[data-sidebar="closed"] .app-sidebar {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) {
     width: 3.75rem;
     z-index: 25;
   }
-  html[data-sidebar="closed"] .app-sidebar-head {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) .app-sidebar-head {
     padding-inline: 0;
   }
-  html[data-sidebar="closed"] .app-sidebar-brand {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) .app-sidebar-brand {
     display: none;
   }
-  html[data-sidebar="closed"] .app-sidebar :is(nav, .app-sidebar-foot) {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) :is(nav, .app-sidebar-foot) {
     padding-inline: 0.625rem;
   }
-  html[data-sidebar="closed"] .app-sidebar .sidebar-item {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) .sidebar-item {
     width: 2.5rem;
     height: 2.5rem;
     padding: 0;
     justify-content: center;
   }
-  html[data-sidebar="closed"] .app-sidebar .sidebar-label {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) .sidebar-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -600,9 +604,17 @@ dialog.sheet[open]::backdrop {
     white-space: nowrap;
     border: 0;
   }
-  html[data-sidebar="closed"] .app-sidebar .sidebar-tip {
+  html[data-sidebar="closed"] .app-sidebar:not([data-expanded]) .sidebar-tip {
     display: flex;
     margin-left: 0.875rem;
+  }
+  /* Expanded on hover: the open sidebar (16rem, w-64) laid over the page, which stays where it
+     is. It floats over content, so it takes the floating glass. */
+  html[data-sidebar="closed"] .app-sidebar[data-expanded] {
+    z-index: 25;
+    margin-right: calc(3.75rem - 16rem);
+    background: var(--glass-float);
+    box-shadow: var(--glass-shadow-float);
   }
   /* The wordmark moves to the top bar. */
   html[data-sidebar="closed"] .app-topbar-brand {

@@ -12,6 +12,7 @@ import { setQuote } from "@/lib/tutor-session";
 import type { GeneratedTool, Material, MaterialFile, StudyTool } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import AppealDialog from "./AppealDialog";
+import BackLink from "./BackLink";
 import { MaterialTypeBadge, ModerationBadge, RoleBadge, SectorBadge } from "./Badges";
 import { ReportButton } from "./ReportDialog";
 import { SaveButton } from "./SaveToLibrary";
@@ -41,12 +42,8 @@ export default function MaterialDetail({
   const { auth } = useAuth();
   const isOwner = auth.status === "signedIn" && auth.user.id === material.uploaderId;
   const from = params.get("from");
-  const back =
-    from === "mine"
-      ? { href: "/my-uploads", label: "Back to My uploads" }
-      : from === "library"
-        ? { href: "/library", label: "Back to Library" }
-        : { href: "/browse", label: "Back to Browse" };
+  // The list this material belongs to, for the arrow when there is no page to go back to.
+  const list = from === "mine" ? "/my-uploads" : from === "library" ? "/library" : "/browse";
   const [visibility, setVisibility] = useState(material.visibility);
   const [appealing, setAppealing] = useState(false);
   const notice = material.moderationStatus === "active" ? null : MODERATION_NOTICE[material.moderationStatus];
@@ -107,17 +104,8 @@ export default function MaterialDetail({
   return (
     <div data-wide className="space-y-5">
       <header className="space-y-3">
-        {/* Back to the list the material was opened from (?from=mine: My uploads), as an arrow only. */}
-        <Link
-          href={back.href}
-          aria-label={back.label}
-          title={back.label}
-          className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-subtle hover:text-foreground"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5m6-6-6 6 6 6" />
-          </svg>
-        </Link>
+        {/* Back to the page you came from. ?from=mine means My uploads, ?from=library the Library. */}
+        <BackLink href={list} className="-ml-2" />
         <div className="flex flex-wrap items-center gap-1.5">
           <MaterialTypeBadge type={material.materialType} />
           <SectorBadge sector={material.sector} />
