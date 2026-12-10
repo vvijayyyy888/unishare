@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { resetTimeLabel, useAiUsage } from "@/lib/ai-usage";
 import type { MaterialType } from "@/lib/constants";
 import { MAX_TUTOR_MESSAGE_CHARS } from "@/lib/tutor-limits";
@@ -38,6 +39,10 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
   const [draft, setDraft] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [confirmingNewChat, setConfirmingNewChat] = useState(false);
+  // Full screen: the same chat laid over the page. Nothing is remounted, so the draft and the place are kept.
+  const [expanded, setExpanded] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollBefore = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
@@ -89,7 +94,48 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
   useLayoutEffect(() => {
     const el = logRef.current;
     if (el && stickToBottom.current) el.scrollTop = messages.length ? el.scrollHeight : 0;
-  }, [messages, waiting, loadingHistory]);
+  }, [messages, waiting, loadingHistory, expanded]);
+
+  // A page you leave is kept alive in the background (cacheComponents): come back to the normal view.
+  useLayoutEffect(() => () => setExpanded(false), []);
+
+  // Leaving full screen returns the page to where it was (on narrow screens it gets shorter meanwhile).
+  const leaveFullScreen = useCallback(() => {
+    flushSync(() => setExpanded(false));
+    window.scrollTo(0, scrollBefore.current);
+  }, []);
+  const toggleFullScreen = () => {
+    if (expanded) return leaveFullScreen();
+    scrollBefore.current = window.scrollY;
+    setExpanded(true);
+  };
+
+  // While full screen: the rest of the page can't be clicked, tabbed to or scrolled, and Escape leaves.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!expanded || !root) return;
+    const others: HTMLElement[] = [];
+    for (let el: HTMLElement = root; el !== document.body && el.parentElement; el = el.parentElement) {
+      for (const sibling of el.parentElement.children) {
+        if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert) {
+          sibling.inert = true;
+          others.push(sibling);
+        }
+      }
+    }
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      // An open dialog (New chat) takes Escape first.
+      if (e.key === "Escape" && !e.isComposing && !root.querySelector("dialog[open]")) leaveFullScreen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.style.overflow = overflow;
+      for (const el of others) el.inert = false;
+    };
+  }, [expanded, leaveFullScreen]);
 
   // Grow the input with its content, up to a limit.
   useLayoutEffect(() => {
@@ -106,20 +152,41 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
   const nearLimit = draft.length >= maxDraft * 0.8;
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-muted">
+    <div
+      ref={rootRef}
+      role={expanded ? "dialog" : undefined}
+      aria-modal={expanded || undefined}
+      aria-label={expanded ? "AI Tutor, full screen" : undefined}
+      // Full screen keeps a readable column (48rem) in the middle. In the study pane it fills the height.
+      className={expanded ? "fixed inset-0 z-50 flex flex-col bg-background px-[max(1rem,calc(50%-24rem))] py-3" : "flex flex-col xl:min-h-0 xl:flex-1"}
+    >
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-muted" title={materialTitle}>
           Ask about <span className="font-medium text-foreground">{materialTitle}</span>
         </p>
-        <button
-          type="button"
-          onClick={() => setConfirmingNewChat(true)}
-          disabled={messages.length === 0 || busy}
-          title={busy ? "Stop the answer first" : "Delete this chat and start a new one"}
-          className="btn-ghost shrink-0 whitespace-nowrap text-muted hover:text-foreground disabled:opacity-50"
-        >
-          New chat
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setConfirmingNewChat(true)}
+            disabled={messages.length === 0 || busy}
+            title={busy ? "Stop the answer first" : "Delete this chat and start a new one"}
+            className="btn-ghost whitespace-nowrap text-muted hover:text-foreground disabled:opacity-50"
+          >
+            New chat
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullScreen}
+            aria-label={expanded ? "Exit full screen" : "Full screen"}
+            title={expanded ? "Exit full screen (Esc)" : "Full screen"}
+            className="btn-ghost whitespace-nowrap text-muted hover:text-foreground"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d={expanded ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"} />
+            </svg>
+            <span className="hidden sm:inline">{expanded ? "Exit full screen" : "Full screen"}</span>
+          </button>
+        </div>
       </div>
 
       <div
@@ -131,10 +198,12 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        // On wide screens the study panel has a fixed height: size the conversation so the question box fits under it.
+        // The conversation takes the height that's left (in the wide study pane and in full screen).
         // `relative` keeps the absolutely placed screen-reader labels inside this scroll area (without it they
         // stretch the whole page). On wide screens, reaching the end of the chat doesn't scroll the page.
-        className="relative flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-solid p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))] xl:overscroll-contain"
+        className={`relative flex flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-solid p-3 sm:p-5 xl:overscroll-contain ${
+          expanded ? "min-h-0 flex-1" : "h-[min(62vh,34rem)] xl:h-auto xl:min-h-[12rem] xl:flex-1"
+        }`}
       >
         {loadingHistory ? (
           <p role="status" className="m-auto text-sm text-muted">
@@ -189,7 +258,7 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
 
       {/* Pinned to the bottom of the screen (phones) or of the study panel (wide screens), so the
           question box is always in view, like a chat app. */}
-      <div className="sticky bottom-0 z-10 -mx-1 bg-solid px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] xl:bg-card">
+      <div className={`sticky bottom-0 z-10 -mx-1 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] ${expanded ? "bg-background" : "bg-solid xl:bg-card"}`}>
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick actions">
         {QUICK_ACTIONS.map((action) => (
           <button
@@ -296,7 +365,7 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
         </p>
       ) : (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted">
-          <p id={`tutor-hint-${materialId}`} className="hidden sm:block">
+          <p id={`tutor-hint-${materialId}`} className="sr-only">
             Enter to send · Shift+Enter for a new line
           </p>
           <p className="ml-auto flex items-center gap-3 tabular-nums">
@@ -413,12 +482,13 @@ function Bubble({ message, streaming }: { message: ChatMessage; streaming: boole
       <div
         aria-busy={streaming || undefined}
         role={message.failed ? "alert" : undefined}
-        className={`max-w-[85%] select-text break-words rounded-3xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%] ${
+        // The tutor's answers use the whole width (they're long); the student's stay a bubble on the right.
+        className={`select-text break-words rounded-3xl px-4 py-3 text-sm leading-relaxed ${
           isUser
-            ? "rounded-br-md bg-primary text-on-primary"
+            ? "max-w-[85%] rounded-br-md bg-primary text-on-primary sm:max-w-[75%]"
             : message.failed
-              ? "rounded-bl-md border border-danger-border bg-danger-soft text-foreground"
-              : "rounded-bl-md border border-border bg-card text-foreground"
+              ? "min-w-0 rounded-bl-md border border-danger-border bg-danger-soft text-foreground"
+              : "min-w-0 rounded-bl-md border border-border bg-card text-foreground"
         }`}
       >
         <span className="sr-only">{isUser ? "You said: " : "Tutor said: "}</span>
