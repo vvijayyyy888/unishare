@@ -30,12 +30,15 @@ export default function SearchBox({
   value,
   onChange,
   onPick,
+  onSubmit,
   context,
 }: {
   id: string;
   value: string;
   onChange: (text: string) => void;
   onPick: (suggestion: Suggestion) => void;
+  /** The search was submitted: Enter, or "Search for …". */
+  onSubmit: () => void;
   context: SuggestionContext;
 }) {
   const query = value.trim();
@@ -61,8 +64,8 @@ export default function SearchBox({
   const current = results?.key === requestKey ? results : null;
   const options: ComboOption[] = [];
   if (query) {
-    // The text itself already filters the list; this just closes the suggestions.
-    options.push({ key: "__search", action: true, label: <>Search for “{query}”</>, onSelect: () => {} });
+    // The text itself already filters the list; this closes the suggestions and submits the search.
+    options.push({ key: "__search", action: true, label: <>Search for “{query}”</>, onSelect: onSubmit });
   }
   for (const s of current?.list ?? []) {
     options.push({ key: `${s.kind}:${s.id}`, group: GROUP[s.kind], label: s.label, detail: detailOf(s), onSelect: () => onPick(s) });
@@ -86,6 +89,7 @@ export default function SearchBox({
         id={id}
         value={value}
         onValueChange={onChange}
+        onSubmit={onSubmit}
         options={options}
         loading={!!requestKey && !current}
         emptyText={current?.error}

@@ -35,6 +35,7 @@ export default function Combobox({
   className = "",
   selectOnFocus = false,
   ariaLabel,
+  onSubmit,
 }: {
   id: string;
   value: string;
@@ -54,6 +55,8 @@ export default function Combobox({
   selectOnFocus?: boolean;
   /** The input's name when there's no <label> for it. */
   ariaLabel?: string;
+  /** Enter was pressed with no list open (a pick goes to the option). */
+  onSubmit?: () => void;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -89,6 +92,8 @@ export default function Combobox({
       if (showList && options[active]) {
         e.preventDefault();
         choose(options[active]);
+      } else if (!e.nativeEvent.isComposing) {
+        onSubmit?.();
       }
     } else if (e.key === "Escape") {
       if (showList) {

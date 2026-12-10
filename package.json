@@ -12,6 +12,7 @@
     "test": "node tests/db/run.mjs && tsx --test \"tests/unit/*.test.ts\" && tsx --conditions=react-server --test \"tests/unit/ai/*.test.ts\"",
     "test:db": "node tests/db/run.mjs && node tests/live/run.mjs",
     "backfill:index": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/backfill-material-index.ts",
+    "backfill:search": "tsx --env-file-if-exists=.env.local --conditions=react-server scripts/backfill-search-embeddings.ts",
     "test:e2e": "node tests/e2e/run.mjs"
   },
   "dependencies": {

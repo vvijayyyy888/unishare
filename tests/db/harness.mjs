@@ -35,6 +35,7 @@ export const MIGRATIONS = [
   "migrations/add_settings_feedback.sql",
   "migrations/add_tutor_messages.sql",
   "migrations/add_tutor_retrieval.sql",
+  "migrations/add_browse_semantic.sql",
 ];
 
 // What Supabase provides before any of UniShare's SQL runs.

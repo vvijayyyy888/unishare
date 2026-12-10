@@ -3,6 +3,7 @@ import { isMaterialType } from "./constants";
 import { isMaterialLanguage, isTerm, searchWords, textKey } from "./courses";
 import { hasPreview, previewPathFor, previewStateOf } from "./file-preview";
 import { fileTypeOf } from "./file-types";
+import { requestSearchEmbedding } from "./search-embedding-request";
 import type { Database } from "./supabase/database.types";
 import {
   SECTORS,
@@ -124,7 +125,7 @@ function toMaterial(row: MaterialRow): Material {
   };
 }
 
-const DATE_WINDOW_MS: Record<DateFilter, number | null> = {
+export const DATE_WINDOW_MS: Record<DateFilter, number | null> = {
   any: null,
   "24h": 24 * 60 * 60 * 1000,
   "7d": 7 * 24 * 60 * 60 * 1000,
@@ -204,6 +205,29 @@ export async function searchMaterials(
   return { materials: (data as unknown as MaterialRow[]).map(toMaterial), total: count ?? 0 };
 }
 
+/** Extra conditions on top of the filters and the scope, for Browse's meaning search (lib/browse-semantic.ts). */
+export type Narrowing =
+  | { ids: string[] }
+  /** A title, professor or course written exactly like this (textKey of what was typed). */
+  | { exactTitle: string }
+  | { exactProfessor: string }
+  | { courseIds: string[] };
+
+/** The materials Browse would show for these filters and this scope that also meet `narrowing`, newest first. */
+export async function narrowedMaterials(supabase: Client, filters: MaterialFilters, scope: MaterialScope, narrowing: Narrowing): Promise<Material[]> {
+  const { data, error } = await withColumns((level) => {
+    let query = filteredQuery(supabase, filters, scope, level, false);
+    if ("ids" in narrowing) query = query.in("id", narrowing.ids);
+    // search_key starts "|title|" (add_browse_search.sql); a textKey has no characters LIKE treats specially.
+    else if ("exactTitle" in narrowing) query = query.like("search_key", `|${narrowing.exactTitle}|%`);
+    else if ("exactProfessor" in narrowing) query = query.eq("professor_key", narrowing.exactProfessor);
+    else query = query.in("course_id", narrowing.courseIds);
+    return query.order("created_at", { ascending: filters.sort === "oldest" }).limit(PAGE_SIZE);
+  });
+  if (error) throw dbError(error);
+  return (data as unknown as MaterialRow[]).map(toMaterial);
+}
+
 /** How many materials match, without loading them (e.g. "remove this filter: 12 results"). */
 export async function countMaterials(supabase: Client, filters: MaterialFilters, scope: MaterialScope = { kind: "everyone" }): Promise<number> {
   const { error, count } = await withColumns((level) => filteredQuery(supabase, filters, scope, level, true));
@@ -270,6 +294,8 @@ export async function setMaterialsVisibility(supabase: Client, ids: string[], vi
   if (!ids.length) return;
   const { data, error } = await supabase.from("materials").update({ visibility }).in("id", ids).select("id");
   if (error) throw dbError(error);
+  // Browse's meaning search keeps only what is public.
+  for (const row of data ?? []) requestSearchEmbedding(row.id);
   if ((data?.length ?? 0) < ids.length) throw new Error("Some materials couldn't be changed. You can only change your own.");
 }
 
@@ -326,6 +352,7 @@ export async function updateMaterialDetails(supabase: Client, id: string, change
   }
   if (error) throw dbError(error);
   if (!data?.length) throw new Error("You can only edit your own materials.");
+  requestSearchEmbedding(id);
 }
 
 /** How many materials a user has uploaded in total. */
@@ -352,6 +379,7 @@ export async function setMaterialVisibility(supabase: Client, id: string, visibi
   const { data, error } = await supabase.from("materials").update({ visibility }).eq("id", id).select("id");
   if (error) throw dbError(error);
   if (!data?.length) throw new Error("You can only change the visibility of your own materials.");
+  requestSearchEmbedding(id);
 }
 
 /**
