@@ -28,6 +28,9 @@ export interface FakeCall {
   json: boolean;
   /** A file (the PDF) was attached. */
   files: boolean;
+  /** The instructions and the conversation the model was given. */
+  system: string;
+  messages: { role: "user" | "assistant"; content: string }[];
   /** The signal the provider code gave this call. */
   signal: AbortSignal | undefined;
   /** How many chunks were handed out. */
@@ -101,14 +104,32 @@ export function installFakeProvider(
   const fake: ProviderImpl = {
     streamsJson: real.streamsJson,
     async complete(req) {
-      const call: FakeCall = { model: req.model, json: !!req.json, files: req.messages.some((m) => !!m.files?.length), signal: req.signal, sent: 0, lastAt: null };
+      const call: FakeCall = {
+        model: req.model,
+        json: !!req.json,
+        files: req.messages.some((m) => !!m.files?.length),
+        system: req.system,
+        messages: req.messages.map(({ role, content }) => ({ role, content })),
+        signal: req.signal,
+        sent: 0,
+        lastAt: null,
+      };
       const script = answer(req.model, calls.push(call) - 1);
       let text = "";
       for await (const piece of play(script, call, req.signal)) text += piece;
       return text;
     },
     async stream(req) {
-      const call: FakeCall = { model: req.model, json: !!req.json, files: req.messages.some((m) => !!m.files?.length), signal: req.signal, sent: 0, lastAt: null };
+      const call: FakeCall = {
+        model: req.model,
+        json: !!req.json,
+        files: req.messages.some((m) => !!m.files?.length),
+        system: req.system,
+        messages: req.messages.map(({ role, content }) => ({ role, content })),
+        signal: req.signal,
+        sent: 0,
+        lastAt: null,
+      };
       const script = answer(req.model, calls.push(call) - 1);
       return play(script, call, req.signal);
     },

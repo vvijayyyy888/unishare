@@ -1,8 +1,7 @@
-import { parse, tutorOpeningTurn } from "./ai-placeholder";
 import { AiError, type AiErrorCode } from "./ai/errors";
 import type { StudySummary } from "./ai/schemas";
 import { DEFAULT_QUIZ_COUNT, DEFAULT_SUMMARY_STYLE, QUIZ_COUNTS, type QuizType, type SummaryStyle } from "./study-options";
-import type { ChatMessage, GeneratedTool, QuizQuestion, ToolResultMap, TutorEvent } from "./types";
+import type { ChatMessage, GeneratedTool, QuizQuestion, ToolResultMap } from "./types";
 
 // Browser-side API for the study tools. Each call goes to a route under
 // /api/ai/*, which checks the login and daily limit, reads the shared cache and
@@ -93,7 +92,7 @@ type StreamEvent =
  * Resolves with the "done" event's result. An "error" event, or the stream ending or dropping
  * before "done", throws AiError: whatever was already passed on stays with the caller.
  */
-async function readStream<T>(res: Response, onEvent: (event: StreamEvent) => void, stopped: string, signal?: AbortSignal): Promise<T> {
+async function readStream<T, E = StreamEvent>(res: Response, onEvent: (event: E) => void, stopped: string, signal?: AbortSignal): Promise<T> {
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
@@ -111,10 +110,10 @@ async function readStream<T>(res: Response, onEvent: (event: StreamEvent) => voi
       const line = buffer.slice(0, newline).trim();
       buffer = buffer.slice(newline + 1);
       if (!line) continue;
-      const event = JSON.parse(line) as StreamEvent | { type: "done" } | { type: "error"; message: string; code: AiErrorCode };
-      if (event.type === "error") throw new AiError(event.code, event.message);
+      const event = JSON.parse(line) as { type: string; message?: string; code?: AiErrorCode };
+      if (event.type === "error") throw new AiError(event.code ?? "failed", event.message);
       if (event.type === "done") return event as T;
-      onEvent(event);
+      onEvent(event as E);
     }
   }
   throw new AiError("failed", stopped);
@@ -226,55 +225,54 @@ export async function fetchAiUsage(): Promise<AiUsage | null> {
   }
 }
 
-/** The tutor's first message for a material: a greeting plus suggested questions. Made locally, no AI call. */
-export function tutorOpening(materialText: string, materialTitle: string): ChatMessage {
-  const turn = tutorOpeningTurn(parse(materialText), materialTitle);
-  return { role: "assistant", content: turn.text, suggestions: turn.suggestions };
-}
-
-/**
- * Stream the tutor's reply to `userMessage`, given the conversation so far
- * (`history`, oldest first, not including `userMessage`). Yields text as it is
- * written, then the follow-up suggestions. Throws AiError on failure.
- */
-export async function* tutorReply(
-  materialId: string,
-  history: ChatMessage[],
-  userMessage: string,
-  options: { signal?: AbortSignal } = {},
-): AsyncGenerator<TutorEvent> {
-  const messages = [...history, { role: "user", content: userMessage }].map(({ role, content }) => ({ role, content }));
+/** The student's saved chat with the tutor about a material, oldest first. Signed out: an empty chat. */
+export async function fetchTutorHistory(materialId: string, signal?: AbortSignal): Promise<ChatMessage[]> {
   let res: Response;
   try {
-    res = await fetch("/api/ai/tutor", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ materialId, messages }),
-      signal: options.signal,
-    });
+    res = await fetch(`/api/ai/tutor/history?materialId=${encodeURIComponent(materialId)}`, { cache: "no-store", signal });
   } catch (err) {
-    if (options.signal?.aborted) throw err;
+    if (signal?.aborted) throw err;
+    throw new AiError("failed", "We couldn't reach the server to load your earlier chat.");
+  }
+  if (res.status === 401) return [];
+  if (!res.ok) throw await errorFrom(res);
+  const data = (await res.json().catch(() => null)) as { messages?: ChatMessage[] } | null;
+  return (data?.messages ?? []).map(({ role, content }) => ({ role, content }));
+}
+
+/** New chat: delete the student's saved chat with the tutor about a material. Throws AiError. */
+export async function clearTutorHistory(materialId: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/ai/tutor/history?materialId=${encodeURIComponent(materialId)}`, { method: "DELETE" });
+  } catch {
     throw new AiError("failed", "We couldn't reach the server. Check your connection and try again.");
   }
-  if (!res.ok || !res.body) throw await errorFrom(res);
+  if (!res.ok) throw await errorFrom(res);
+}
 
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    let newline: number;
-    while ((newline = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, newline).trim();
-      buffer = buffer.slice(newline + 1);
-      if (!line) continue;
-      const event = JSON.parse(line) as
-        | { type: "token"; text: string }
-        | { type: "done"; suggestions: string[] }
-        | { type: "error"; message: string; code: AiErrorCode };
-      if (event.type === "error") throw new AiError(event.code, event.message);
-      yield event;
-    }
-  }
+/** Events of the tutor's answer before its end (lib/ai/tutor-service.ts). Unknown events are ignored. */
+type TutorWireEvent = { type: "start"; v: number } | { type: "token"; text: string };
+
+/**
+ * Ask the tutor one question (the server keeps the chat, so only the question is sent). `onText` gets the
+ * answer as it is written; the promise resolves with the follow-up suggestions once the answer is complete
+ * (`saved`: it is in the chat history). `regenerate` answers `message` again, replacing the saved answer.
+ * Aborting `signal` (Stop) cancels it on the server too. Throws AiError on failure.
+ */
+export async function askTutor(
+  materialId: string,
+  message: string,
+  options: { regenerate?: boolean; signal?: AbortSignal; onText: (text: string) => void },
+): Promise<{ suggestions: string[]; saved: boolean }> {
+  const res = await request("/api/ai/tutor", { materialId, message, regenerate: options.regenerate === true }, options.signal);
+  const done = await readStream<{ suggestions?: string[]; saved?: boolean }, TutorWireEvent>(
+    res,
+    (event) => {
+      if (event.type === "token") options.onText(event.text);
+    },
+    "The answer was cut off. Please try again.",
+    options.signal,
+  );
+  return { suggestions: done.suggestions ?? [], saved: done.saved !== false };
 }

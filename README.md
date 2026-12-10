@@ -68,6 +68,7 @@ safe to run again.
 19. `fix_text_key_spaces.sql`
 20. `add_plan_interest.sql` (a table for the Pro early-access list, which was removed; nothing uses the table now, see the note below)
 21. `add_settings_feedback.sql` (Settings: appearance saved to the account, feedback, account deletion)
+22. `add_tutor_messages.sql` (AI Tutor chat history: each student's own messages, per material)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.

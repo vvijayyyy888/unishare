@@ -468,6 +468,11 @@ function toAiError(err: unknown, provider: ProviderId, model?: string): AiError 
     console.warn(`[ai] ${model ?? provider} is rate-limited or overloaded (${status}).`);
     return new AiError("busy");
   }
+  // The request was bigger than the model accepts (HTTP 413, or a 400 saying the prompt is too long).
+  if (status === 413 || (status === 400 && /prompt is too long|context.?(length|window)|too many tokens|token count exceeds|request too large|maximum context/i.test(String((err as Error).message)))) {
+    console.warn(`[ai] ${model ?? provider} says the request is too large (${status}).`);
+    return new AiError("too_large");
+  }
   if (status === 401 || status === 403) {
     console.error(`[ai] ${provider} rejected the API key (${status}). Check ${PROVIDER_SETTINGS[provider].keyEnv}.`);
     return new AiError("not_configured");

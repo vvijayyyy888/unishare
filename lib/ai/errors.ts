@@ -7,6 +7,7 @@ export type AiErrorCode =
   | "not_found"
   | "invalid"
   | "duplicate"
+  | "too_large"
   | "failed";
 
 export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
@@ -18,6 +19,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
   not_found: "This material doesn't exist or is private.",
   invalid: "That request wasn't valid. Please reload the page and try again.",
   duplicate: "This is already being generated. It will appear in a moment.",
+  too_large: "This material is too long for the AI to read in one go. Try a shorter file, or ask about one part of it.",
   failed: "Something went wrong with the AI. Please try again.",
 };
 
@@ -30,6 +32,7 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   not_found: 404,
   invalid: 400,
   duplicate: 409,
+  too_large: 413,
   failed: 500,
 };
 

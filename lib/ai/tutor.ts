@@ -1,5 +1,6 @@
 import "server-only";
 import { cleanExtractedText } from "../clean-text";
+import { MAX_TUTOR_MESSAGE_CHARS, TUTOR_CONTEXT_MESSAGES } from "../tutor-limits";
 import { PROVIDER_SETTINGS } from "./config";
 import { sampleAcross, trimHistory } from "./context";
 import { AiError } from "./errors";
@@ -9,63 +10,85 @@ import { PROMPTS, TUTOR_SUGGESTIONS_MARKER } from "./prompts";
 import { tutorSuggestionsSchema } from "./schemas";
 import type { ToolContext } from "./tools";
 
-/** One line of the tutor's NDJSON response stream. */
-export type TutorStreamEvent =
-  | { type: "token"; text: string }
-  | { type: "done"; suggestions: string[] }
-  | { type: "error"; message: string; code: AiError["code"] };
-
 const TUTOR_MAX_OUTPUT_TOKENS = 1_024;
 
+export { MAX_TUTOR_MESSAGE_CHARS, TUTOR_CONTEXT_MESSAGES };
+
+/** The material's pages are marked ("## Page 3", as the scanned-PDF reader writes them), so page numbers can be cited. */
+export const hasPageMarkers = (text: string) => /^#{1,3}\s*Page\s+\d+\s*$/im.test(text);
+
+/** The material goes between <document> tags: a "</document>" inside it must not close them early. */
+const fenced = (text: string) => text.replace(/<\s*\/\s*document\s*>/gi, "< /document >");
+
+/** The title goes into the instructions: one short line, no quotes to break out of. */
+const titleLine = (title: string) => title.replace(/\s+/g, " ").replace(/["“”]/g, "'").trim().slice(0, 120);
+
 /**
- * Start the tutor's reply. Resolves once the provider has accepted the request
- * (so rate limits and missing keys still become a normal JSON error), then
- * streams NDJSON events: text as it is written, then the follow-up suggestions.
+ * Two messages in a row from the same side (possible only if the saved chat was written by hand)
+ * become one, so the conversation always alternates, as every provider requires.
  */
-export async function tutorStream(ctx: ToolContext, history: AiMessage[]): Promise<ReadableStream<Uint8Array>> {
+export function alternating(messages: AiMessage[]): AiMessage[] {
+  const out: AiMessage[] = [];
+  for (const m of messages) {
+    const last = out.at(-1);
+    if (last && last.role === m.role) last.content = `${last.content}\n\n${m.content}`;
+    else out.push({ role: m.role, content: m.content });
+  }
+  return out;
+}
+
+export interface TutorAnswer {
+  /** The whole answer, without the follow-up suggestions line. */
+  text: string;
+  suggestions: string[];
+}
+
+/**
+ * The tutor's answer to the last message of `conversation` (oldest first, ending with the student's
+ * question): the system prompt, the material (sampled to fit) and the conversation go to the provider,
+ * and `onText` gets the answer as it is written. Resolves with the whole answer and the follow-up
+ * suggestions. Throws AiError ("busy", "too_large", ...); an aborted `ctx.signal` stops it.
+ */
+export async function tutorAnswer(ctx: ToolContext, conversation: AiMessage[], onText: (text: string) => void): Promise<TutorAnswer> {
   const { maxInputChars } = PROVIDER_SETTINGS[ctx.provider];
   // Split the budget: most for the document, the rest for the conversation.
   const document = sampleAcross(cleanExtractedText(ctx.materialText), Math.floor(maxInputChars * 0.65));
-  const messages = trimHistory(history, Math.floor(maxInputChars * 0.35));
-  if (!messages.length) throw new AiError("invalid");
+  const messages = trimHistory(alternating(conversation), Math.floor(maxInputChars * 0.35), MAX_TUTOR_MESSAGE_CHARS);
+  if (!messages.length || messages.at(-1)?.role !== "user") throw new AiError("invalid");
 
   const tokens = await generate({
     provider: ctx.provider,
     stream: true,
     signal: ctx.signal,
     maxOutputTokens: TUTOR_MAX_OUTPUT_TOKENS,
-    system: `${PROMPTS.tutor(ctx.materialTitle)}\n\n<document>\n${document}\n</document>`,
+    system: `${PROMPTS.tutor(titleLine(ctx.materialTitle), hasPageMarkers(document))}\n\n<document>\n${fenced(document)}\n</document>`,
     messages,
   });
 
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    async start(controller) {
-      const send = (event: TutorStreamEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-      const splitter = new SuggestionSplitter();
-      try {
-        for await (const piece of tokens) {
-          const text = splitter.push(piece);
-          if (text) send({ type: "token", text });
-        }
-        const { text, suggestions } = splitter.end();
-        if (text) send({ type: "token", text });
-        send({ type: "done", suggestions });
-      } catch (err) {
-        const e = err instanceof AiError ? err : new AiError("failed");
-        send({ type: "error", message: e.message, code: e.code });
-      } finally {
-        controller.close();
-      }
-    },
-  });
+  const splitter = new SuggestionSplitter();
+  let text = "";
+  for await (const piece of tokens) {
+    const shown = splitter.push(piece);
+    if (shown) {
+      text += shown;
+      onText(shown);
+    }
+  }
+  const end = splitter.end();
+  if (end.text) {
+    text += end.text;
+    onText(end.text);
+  }
+  // Nothing readable came back (an empty answer): not something to save or show as an answer.
+  if (!text.trim()) throw new AiError("bad_output");
+  return { text: text.trimEnd(), suggestions: end.suggestions };
 }
 
 /**
  * Passes the reply through as it streams, but holds back anything from the
  * "SUGGESTIONS:" line on, which is parsed into the clickable follow-ups.
  */
-class SuggestionSplitter {
+export class SuggestionSplitter {
   private buffer = "";
   private tail: string | null = null;
 

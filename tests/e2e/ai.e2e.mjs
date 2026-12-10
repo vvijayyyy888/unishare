@@ -3,7 +3,7 @@
 // requests that must be refused.
 //   E2E_TEST_AI=1  also generates (about five calls to the AI provider): one
 //                  call per Generate, saved results reused, Cancel gives the use
-//                  back and saves nothing, duplicates refused, the Tutor streams.
+//                  back and saves nothing, duplicates refused, the Tutor streams and saves its chat.
 import { randomUUID } from "node:crypto";
 import { BASE_URL as BASE, loadEnv, reporter } from "../support/env.mjs";
 import { sessionCookie, testData } from "../support/fixtures.mjs";
@@ -108,10 +108,13 @@ try {
     check("the cancelled summary was not saved", (saved.data ?? []).length === 0);
 
     // ---- The Tutor streams a reply ----
-    const tres = await post("tutor", { materialId, messages: [{ role: "user", content: "In one sentence, what does TCP slow start do?" }] });
+    const tres = await post("tutor", { materialId, message: "In one sentence, what does TCP slow start do?" });
     const events = (await tres.text()).split("\n").filter(Boolean).map((line) => JSON.parse(line));
     const reply = events.filter((e) => e.type === "token").map((e) => e.text).join("");
     check("the Tutor streams a reply", tres.ok && reply.length > 20 && events.some((e) => e.type === "done"), reply.slice(0, 60));
+    // The question and its answer are in the chat history (the rows go with the account and the material).
+    const history = await admin.from("tutor_messages").select("role, content").eq("user_id", user.id).eq("material_id", materialId).order("id");
+    check("the Tutor saved the question and the answer", history.data?.map((m) => m.role).join() === "user,assistant", JSON.stringify(history.data?.map((m) => m.role)));
   }
 } catch (err) {
   error(err);

@@ -87,8 +87,6 @@ export default function MaterialDetail({
   }
 
   const toolMeta = STUDY_TOOLS.find((t) => t.id === activeTool);
-  // Files without text (e.g. an image OCR couldn't read): the tutor works from the title and description.
-  const studyText = material.content.trim() ? material.content : `# ${material.title}\n\n## About this document\n${material.description}`;
 
   return (
     <div data-wide className="space-y-5">
@@ -231,7 +229,7 @@ export default function MaterialDetail({
                     </h3>
                   </div>
                   {activeTool === "tutor" ? (
-                    <TutorChat materialId={material.id} materialTitle={material.title} materialText={studyText} />
+                    <TutorChat materialId={material.id} materialTitle={material.title} materialType={material.materialType} />
                   ) : activeTool === "quiz" ? (
                     <QuizPanel materialId={material.id} />
                   ) : activeTool === "summary" ? (
