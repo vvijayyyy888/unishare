@@ -2,6 +2,7 @@
 // the ~1 MB library only downloads when someone uploads or views a PDF.
 
 import { FileProblem } from "./file-types";
+import { pageText } from "./pdf-text";
 
 export async function loadPdfjs() {
   const pdfjs = await import("pdfjs-dist");
@@ -43,13 +44,7 @@ export async function extractPdfText(
       options.onProgress?.(i, doc.numPages);
       const page = await doc.getPage(i);
       const content = await page.getTextContent();
-      const text = content.items
-        .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : ""))
-        .join("")
-        .replace(/[ \t]+\n/g, "\n")
-        .replace(/[ \t]{2,}/g, " ")
-        .trim();
-      pages.push(text);
+      pages.push(pageText(content.items));
       page.cleanup();
     }
     const text = pages.join("\n\n").trim();

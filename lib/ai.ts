@@ -1,7 +1,7 @@
 import { AiError, type AiErrorCode } from "./ai/errors";
 import type { StudySummary } from "./ai/schemas";
 import { DEFAULT_QUIZ_COUNT, DEFAULT_SUMMARY_STYLE, QUIZ_COUNTS, type QuizType, type SummaryStyle } from "./study-options";
-import type { ChatMessage, GeneratedTool, QuizQuestion, ToolResultMap } from "./types";
+import type { ChatMessage, Citation, GeneratedTool, QuizQuestion, ToolResultMap } from "./types";
 
 // Browser-side API for the study tools. Each call goes to a route under
 // /api/ai/*, which checks the login and daily limit, reads the shared cache and
@@ -237,7 +237,7 @@ export async function fetchTutorHistory(materialId: string, signal?: AbortSignal
   if (res.status === 401) return [];
   if (!res.ok) throw await errorFrom(res);
   const data = (await res.json().catch(() => null)) as { messages?: ChatMessage[] } | null;
-  return (data?.messages ?? []).map(({ role, content }) => ({ role, content }));
+  return (data?.messages ?? []).map(({ role, content, citations }) => ({ role, content, ...(citations?.length ? { citations } : {}) }));
 }
 
 /** New chat: delete the student's saved chat with the tutor about a material. Throws AiError. */
@@ -257,16 +257,16 @@ type TutorWireEvent = { type: "start"; v: number } | { type: "token"; text: stri
 /**
  * Ask the tutor one question (the server keeps the chat, so only the question is sent). `onText` gets the
  * answer as it is written; the promise resolves with the follow-up suggestions once the answer is complete
- * (`saved`: it is in the chat history). `regenerate` answers `message` again, replacing the saved answer.
+ * (`saved`: it is in the chat history; `citations`: the pages it cites). `regenerate` answers `message` again, replacing the saved answer.
  * Aborting `signal` (Stop) cancels it on the server too. Throws AiError on failure.
  */
 export async function askTutor(
   materialId: string,
   message: string,
   options: { regenerate?: boolean; signal?: AbortSignal; onText: (text: string) => void },
-): Promise<{ suggestions: string[]; saved: boolean }> {
+): Promise<{ suggestions: string[]; saved: boolean; citations: Citation[] }> {
   const res = await request("/api/ai/tutor", { materialId, message, regenerate: options.regenerate === true }, options.signal);
-  const done = await readStream<{ suggestions?: string[]; saved?: boolean }, TutorWireEvent>(
+  const done = await readStream<{ suggestions?: string[]; saved?: boolean; citations?: Citation[] }, TutorWireEvent>(
     res,
     (event) => {
       if (event.type === "token") options.onText(event.text);
@@ -274,5 +274,5 @@ export async function askTutor(
     "The answer was cut off. Please try again.",
     options.signal,
   );
-  return { suggestions: done.suggestions ?? [], saved: done.saved !== false };
+  return { suggestions: done.suggestions ?? [], saved: done.saved !== false, citations: done.citations ?? [] };
 }

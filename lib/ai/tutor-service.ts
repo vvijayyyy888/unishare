@@ -1,6 +1,10 @@
 import "server-only";
+import { after } from "next/server";
 import { z } from "zod";
+import { RETRIEVAL_MIN_CHARS } from "../tutor-limits";
 import { AiError } from "./errors";
+import { indexMaterial } from "./material-index";
+import { indexStatus, retrieveExcerpts } from "./retrieval";
 import { claimCounted, claimInFlight, inFlightKey, type AiRequestContext } from "./server";
 import { errorEvent, ndjsonResponse } from "./stream";
 import { MAX_TUTOR_MESSAGE_CHARS, TUTOR_CONTEXT_MESSAGES, tutorAnswer } from "./tutor";
@@ -27,9 +31,22 @@ export interface TutorDeps {
   save: typeof saveTutorExchange;
   claimCounted: typeof claimCounted;
   answer: typeof tutorAnswer;
+  /** For a long material: where its processing stands, and the parts of it that fit the question. */
+  indexStatus: typeof indexStatus;
+  retrieve: typeof retrieveExcerpts;
+  /** Carry on processing a material that was left part of the way, once the response is sent. */
+  resumeIndexing: (materialId: string) => void;
 }
 
-const APP: TutorDeps = { load: loadTutorMessages, save: saveTutorExchange, claimCounted, answer: tutorAnswer };
+const APP: TutorDeps = {
+  load: loadTutorMessages,
+  save: saveTutorExchange,
+  claimCounted,
+  answer: tutorAnswer,
+  indexStatus,
+  retrieve: retrieveExcerpts,
+  resumeIndexing: (materialId) => after(() => indexMaterial(materialId)),
+};
 
 export interface TutorPlan {
   /** What the model sees: at most TUTOR_CONTEXT_MESSAGES messages, ending with the student's question. */
@@ -56,13 +73,18 @@ export function planConversation(saved: StoredMessage[], question: string, regen
  *
  *   {"type":"start","v":1}                              at once
  *   {"type":"token","text":"…"}                         the answer as it is written
- *   {"type":"done","suggestions":[…],"saved":true}      the finished answer; `saved`: it is in the chat history
+ *   {"type":"done","suggestions":[…],"saved":true}      the finished answer; `saved`: it is in the chat history;
+ *                                                       "citations":[{"page":14}] when it cites pages
  *   {"type":"error","message":"…","code":"busy"}        it stopped; nothing is saved
  *
  * Problems found before the stream opens (a too long message, a second question while one is being answered,
  * the daily limit, the history not set up) are plain JSON errors. The question and its answer are saved only
  * when the answer is complete. Closing the stream (Stop) aborts the AI call, and the use is given back if no
  * answer was finished; other failures count, as for every study tool.
+ *
+ * A long material that has been processed (lib/ai/material-index.ts) is searched, and only the excerpts that
+ * fit the question go to the model. Otherwise, and whenever searching fails, the model reads the material as
+ * before. Searching is part of the same message: it takes no extra use.
  */
 export async function tutorResponse(request: Request, ctx: AiRequestContext<TutorBody>, deps: TutorDeps = APP): Promise<Response> {
   const question = ctx.body.message.trim();
@@ -80,9 +102,12 @@ export async function tutorResponse(request: Request, ctx: AiRequestContext<Tuto
 
   let plan: TutorPlan;
   let counted: Awaited<ReturnType<typeof claimCounted>>;
+  let status: Awaited<ReturnType<typeof indexStatus>> = null;
   try {
     const saved = await deps.load(ctx.supabase, ctx.userId, ctx.material.id, TUTOR_CONTEXT_MESSAGES + 1);
     plan = planConversation(saved, question, ctx.body.regenerate === true);
+    const long = ctx.material.content.trim().length >= RETRIEVAL_MIN_CHARS;
+    if (long) status = await deps.indexStatus(ctx.supabase, ctx.material.id);
     try {
       counted = await deps.claimCounted(ctx, "tutor");
     } catch (err) {
@@ -95,20 +120,25 @@ export async function tutorResponse(request: Request, ctx: AiRequestContext<Tuto
     release();
     throw err;
   }
+  if (status === "pending") deps.resumeIndexing(ctx.material.id);
 
   return ndjsonResponse(
     request,
     async (send, signal) => {
       try {
-        const result = await counted(signal, () => deps.answer({ ...ctx.tool, signal }, plan.conversation, (text) => send({ type: "token", text })));
+        const result = await counted(signal, async () => {
+          const excerpts = status === "ready" ? await deps.retrieve(ctx.supabase, ctx.material.id, plan.conversation, signal) : [];
+          return deps.answer({ ...ctx.tool, signal }, plan.conversation, (text) => send({ type: "token", text }), excerpts);
+        });
+        const cited = result.citations.length ? { citations: result.citations } : {};
         let saved = true;
         try {
-          await deps.save(ctx.supabase, ctx.userId, ctx.material.id, { question: plan.question, answer: result.text, replaceId: plan.replaceId });
+          await deps.save(ctx.supabase, ctx.userId, ctx.material.id, { question: plan.question, answer: result.text, replaceId: plan.replaceId, ...cited });
         } catch {
           // Already logged. The student has the answer; it just isn't in the history.
           saved = false;
         }
-        send({ type: "done", suggestions: result.suggestions, saved });
+        send({ type: "done", suggestions: result.suggestions, saved, ...cited });
       } catch (err) {
         send(errorEvent(err, "tutor"));
       }

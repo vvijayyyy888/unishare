@@ -70,6 +70,8 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // pdf.js runs on the server too (reading a long PDF's pages for the tutor): loaded as it is, not bundled.
+  serverExternalPackages: ["pdfjs-dist"],
   turbopack: {
     // Pin the workspace root to this project so a stray lockfile in a parent
     // folder (e.g. C:\dev\package-lock.json) can't be picked as the root.

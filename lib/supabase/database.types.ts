@@ -150,13 +150,37 @@ export type Database = {
       };
       /** AI Tutor chat history (add_tutor_messages.sql): own rows only; added, never edited; deleted by "New chat". */
       tutor_messages: {
-        Row: { id: number; user_id: string; material_id: string; role: "user" | "assistant"; content: string; created_at: string };
+        /** citations: add_tutor_retrieval.sql. */
+        Row: { id: number; user_id: string; material_id: string; role: "user" | "assistant"; content: string; citations: Json | null; created_at: string };
         /** id and created_at are the database's. user_id defaults to the signed-in user. */
-        Insert: { user_id?: string; material_id: string; role: "user" | "assistant"; content: string };
+        Insert: { user_id?: string; material_id: string; role: "user" | "assistant"; content: string; citations?: Json | null };
         Update: never;
         Relationships: [
           { foreignKeyName: "tutor_messages_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
         ];
+      };
+      /** Long materials in pieces for the tutor (add_tutor_retrieval.sql): read like the material; written by the server only. */
+      material_chunks: {
+        Row: { id: number; material_id: string; file_id: string | null; chunk_index: number; page: number | null; page_end: number | null; content: string; embedding: string; created_at: string };
+        Insert: { material_id: string; file_id?: string | null; chunk_index: number; page?: number | null; page_end?: number | null; content: string; embedding: string };
+        Update: never;
+        Relationships: [
+          { foreignKeyName: "material_chunks_material_id_fkey"; columns: ["material_id"]; isOneToOne: false; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
+      material_index: {
+        Row: { material_id: string; status: "pending" | "ready" | "failed"; source_hash: string | null; chunks: number; error: string | null; updated_at: string };
+        Insert: never;
+        Update: { status?: "pending" | "ready" | "failed"; source_hash?: string | null; chunks?: number; error?: string | null; updated_at?: string };
+        Relationships: [
+          { foreignKeyName: "material_index_material_id_fkey"; columns: ["material_id"]; isOneToOne: true; referencedRelation: "materials"; referencedColumns: ["id"] },
+        ];
+      };
+      embedding_usage: {
+        Row: { day: string; texts: number };
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       conversions: {
         Row: { id: string; user_id: string; created_at: string; kind: "convert" | "preview" };
@@ -481,6 +505,15 @@ export type Database = {
       claim_ai_call: { Args: { p_tool: string }; Returns: string | null };
       uploads_left_today: { Args: Record<string, never>; Returns: number };
       purge_old_ai_calls: { Args: Record<string, never>; Returns: number };
+      /** Service role only (add_tutor_retrieval.sql): start (or take over) processing a material. */
+      claim_material_index: { Args: { p_material_id: string; p_source_hash: string; p_retry_failed?: boolean }; Returns: boolean };
+      /** Service role only: count embeddings against the site-wide daily cap. */
+      claim_embeddings: { Args: { p_count: number }; Returns: boolean };
+      /** Runs with the caller's rights: only chunks of materials they can read. */
+      match_material_chunks: {
+        Args: { p_material_id: string; p_query_embedding: string; p_query_text: string; p_match_count?: number };
+        Returns: { id: number; chunk_index: number; file_id: string | null; page: number | null; page_end: number | null; content: string; score: number }[];
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

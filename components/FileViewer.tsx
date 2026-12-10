@@ -28,6 +28,7 @@ export default function FileViewer({
   materialId,
   isOwner = false,
   headerStart,
+  jump,
 }: {
   files: MaterialFile[];
   initialIndex?: number;
@@ -35,8 +36,15 @@ export default function FileViewer({
   isOwner?: boolean;
   /** Shown at the start of the file's header row (the material page puts the "Hide file" toggle there). */
   headerStart?: ReactNode;
+  /** Show this PDF at this page (a tutor citation); `at` changes with each request. */
+  jump?: { file: number; page: number; at: number } | null;
 }) {
   const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), files.length - 1));
+  const [jumped, setJumped] = useState(jump?.at);
+  if (jump && jump.at !== jumped) {
+    setJumped(jump.at);
+    setIndex(Math.min(Math.max(jump.file, 0), files.length - 1));
+  }
   const tabsId = useId();
   const file = files[index];
   const previews = usePreviews(materialId, files);
@@ -134,7 +142,7 @@ export default function FileViewer({
             onShowText={() => setShowText((m) => ({ ...m, [file.id]: true }))}
           />
         ) : (
-          <FileBody key={file.id} file={file} />
+          <FileBody key={file.id} file={file} goTo={jump?.file === index ? jump : undefined} />
         )}
       </div>
     </div>
@@ -286,10 +294,10 @@ function Notice({
   );
 }
 
-function FileBody({ file }: { file: MaterialFile }) {
+function FileBody({ file, goTo }: { file: MaterialFile; goTo?: { page: number; at: number } }) {
   switch (file.type) {
     case "pdf":
-      return <PdfViewer url={file.url} name={file.name} />;
+      return <PdfViewer url={file.url} name={file.name} goTo={goTo} />;
     case "png":
     case "jpg":
       return <ImagePages files={[file]} index={0} onIndexChange={() => {}} />;

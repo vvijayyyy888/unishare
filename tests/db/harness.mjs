@@ -1,4 +1,4 @@
-// An in-memory Postgres (PGlite, with pg_trgm) set up like a Supabase project —
+// An in-memory Postgres (PGlite, with pg_trgm and pgvector) set up like a Supabase project —
 // roles, auth.users and auth.uid(), the storage schema — then UniShare's
 // schema.sql and migrations, in the order they are run on a real project.
 // No network and no secrets: this is what `npm test` and CI use.
@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { vector } from "@electric-sql/pglite/vector";
 import { ROOT } from "../support/env.mjs";
 
 /** schema.sql, then every migration, in order. A new migration must be added here (npm test checks). */
@@ -33,6 +34,7 @@ export const MIGRATIONS = [
   "migrations/add_plan_interest.sql", // dormant since the Pro plan was removed (2026-12-01): the table stays, unused
   "migrations/add_settings_feedback.sql",
   "migrations/add_tutor_messages.sql",
+  "migrations/add_tutor_retrieval.sql",
 ];
 
 // What Supabase provides before any of UniShare's SQL runs.
@@ -83,7 +85,7 @@ grant execute on function storage.foldername(text) to anon, authenticated, servi
 
 /** A fresh database with Supabase's basics; run migrations with migrate() or apply(). */
 export async function createDatabase() {
-  const db = new PGlite({ extensions: { pg_trgm } });
+  const db = new PGlite({ extensions: { pg_trgm, vector } });
   await db.exec(SUPABASE);
 
   async function apply(file) {

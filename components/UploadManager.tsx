@@ -6,11 +6,13 @@ import { extractText } from "@/lib/extract-text";
 import { hasPreview, requestPreview } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
 import { notifyMaterialsChanged } from "@/lib/material-events";
+import { requestIndexing } from "@/lib/material-indexing";
 import { showNewUploads } from "@/lib/new-uploads";
 import { refreshUniversities } from "@/lib/universities";
 import { BUCKET, dbError, MAX_TEXT_CHARS } from "@/lib/materials";
 import { UploadError, uploadToStorage } from "@/lib/storage-upload";
 import { createClient } from "@/lib/supabase/client";
+import { RETRIEVAL_MIN_CHARS } from "@/lib/tutor-limits";
 import type { MaterialLanguage, MaterialType, Sector, Term, Visibility } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 import UploadPanel from "./UploadPanel";
@@ -259,11 +261,14 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
       refreshUniversities();
       router.refresh();
       // PowerPoint and Word previews are made on the server in the background; the material
-      // page shows their progress. No AI work here: study tools only run on Generate.
+      // page shows their progress. No study tool runs here: they only run on Generate.
       for (const row of rows ?? []) {
         const f = done[row.sort_order];
         if (f && hasPreview(f.type)) void requestPreview(data.id, row.id);
       }
+      // A long material is also prepared for the tutor's search, in the background: its text goes to Gemini to be
+      // embedded. That takes none of the student's AI uses (a site-wide cap applies).
+      if (combined.length >= RETRIEVAL_MIN_CHARS) requestIndexing(data.id);
     } catch (err) {
       console.error("[upload] saving failed", err);
       patchJob(jobId, { phase: "failed", error: "Couldn't save." });

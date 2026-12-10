@@ -69,6 +69,7 @@ safe to run again.
 20. `add_plan_interest.sql` (a table for the Pro early-access list, which was removed; nothing uses the table now, see the note below)
 21. `add_settings_feedback.sql` (Settings: appearance saved to the account, feedback, account deletion)
 22. `add_tutor_messages.sql` (AI Tutor chat history: each student's own messages, per material)
+23. `add_tutor_retrieval.sql` (AI Tutor search over long materials: pgvector, chunks and their status; undo with `supabase/maintenance/rollback_tutor_retrieval.sql`)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.
@@ -77,6 +78,21 @@ Pro plan removed on 2026-12-01; `plan_interest` table kept but unused. UniShare 
 simply free for now. `supabase/maintenance/drop_plan_interest.sql` is for review
 only (it is not a migration and nothing runs it): it counts the table's rows and
 has the `DROP TABLE` commented out, for when you decide what to do with it.
+
+## Tutor search over long materials
+
+After an upload, a material with 6,000 characters of text or more is split into
+chunks of about 600 tokens, and each is embedded with Gemini
+(`gemini-embedding-2`, 768 numbers) in the background. The tutor then sends only
+the chunks that fit each question, and shows the pages it cites (PDFs only).
+Shorter materials, and ones not prepared yet, are sent whole, as before. It
+needs `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Embeddings take none of
+a student's daily AI uses; `embedding_daily_limit` in `app_settings` caps them
+for the whole site (default 10,000 a day, UTC).
+
+Materials uploaded before: `npm run backfill:index` counts them and estimates
+the cost without changing anything; `npm run backfill:index -- --run` prepares
+them.
 
 ## Tests
 
