@@ -132,7 +132,9 @@ export default function TutorChat({ materialId, materialTitle, materialType }: P
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
         // On wide screens the study panel has a fixed height: size the conversation so the question box fits under it.
-        className="flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-solid p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))]"
+        // `relative` keeps the absolutely placed screen-reader labels inside this scroll area (without it they
+        // stretch the whole page). On wide screens, reaching the end of the chat doesn't scroll the page.
+        className="relative flex h-[min(62vh,34rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-solid p-3 sm:p-5 xl:h-[max(14rem,calc(100dvh-34rem))] xl:overscroll-contain"
       >
         {loadingHistory ? (
           <p role="status" className="m-auto text-sm text-muted">
