@@ -212,17 +212,23 @@ export default function MaterialDetail({
           </QuotableArea>
         }
         right={
-          <div className="space-y-4 p-1 xl:p-6">
-            <h2 className="text-xl font-semibold tracking-tight">Study with AI</h2>
-            <StudyBar active={activeTool} onSelect={select} />
-            <div className="min-h-40 rounded-2xl border border-border p-4 sm:p-6 xl:border-0 xl:p-0 xl:pt-2">
+          // The tutor fills the pane's height on wide screens (its headings are then for screen readers only),
+          // so the conversation gets as much room as there is.
+          <div className={activeTool === "tutor" ? "relative flex flex-col gap-4 p-1 xl:h-full xl:gap-3 xl:p-4" : "space-y-4 p-1 xl:p-6"}>
+            <h2 className={`text-xl font-semibold tracking-tight ${activeTool === "tutor" ? "xl:sr-only" : ""}`}>Study with AI</h2>
+            <StudyBar active={activeTool} onSelect={select} compact={activeTool === "tutor"} />
+            <div
+              className={`min-h-40 rounded-2xl border border-border p-4 sm:p-6 xl:border-0 xl:p-0 ${
+                activeTool === "tutor" ? "xl:flex xl:min-h-0 xl:flex-1 xl:flex-col" : "xl:pt-2"
+              }`}
+            >
               {!activeTool || !toolMeta ? (
                 <p className="py-10 text-center text-sm text-muted">
                   Pick a study tool above to get started. Tip: select text in the file to ask the tutor about it.
                 </p>
               ) : (
                 <>
-                  <div className="mb-4 flex items-center justify-between gap-2">
+                  <div className={`mb-4 flex items-center justify-between gap-2 ${activeTool === "tutor" ? "xl:sr-only" : ""}`}>
                     <h3 className="flex items-center gap-2 text-lg font-semibold">
                       <ToolIcon tool={toolMeta.id} className="h-5 w-5" />
                       {toolMeta.label}

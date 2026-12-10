@@ -51,11 +51,13 @@ export const STUDY_TOOLS: { id: StudyTool; label: string }[] = [
 interface Props {
   active: StudyTool | null;
   onSelect: (tool: StudyTool) => void;
+  /** Smaller buttons on wide screens, so a tool that fills the pane (the tutor) gets more room. */
+  compact?: boolean;
 }
 
-export default function StudyBar({ active, onSelect }: Props) {
+export default function StudyBar({ active, onSelect, compact }: Props) {
   return (
-    <div role="toolbar" aria-label="Study tools" className="flex flex-wrap gap-2">
+    <div role="toolbar" aria-label="Study tools" className={`flex flex-wrap gap-2 ${compact ? "xl:gap-1.5" : ""}`}>
       {STUDY_TOOLS.map((tool) => {
         const isActive = active === tool.id;
         return (
@@ -65,6 +67,8 @@ export default function StudyBar({ active, onSelect }: Props) {
             aria-pressed={isActive}
             onClick={() => onSelect(tool.id)}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+              compact ? "xl:gap-1.5 xl:px-2.5 xl:py-1.5 xl:text-[0.8125rem]" : ""
+            } ${
               isActive
                 ? "bg-primary text-on-primary"
                 : "bg-secondary text-on-secondary hover:bg-secondary-hover"
