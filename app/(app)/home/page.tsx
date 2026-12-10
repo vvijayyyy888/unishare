@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import AiUses from "@/components/home/AiUses";
 import ContinueRow from "@/components/home/ContinueRow";
 import HomeCard from "@/components/home/HomeCard";
 import { CARD_ROW, EmptyState, HomeSection, HomeSkeleton, LoadError } from "@/components/home/HomeParts";
@@ -50,12 +49,9 @@ async function HomeLoader() {
 
   return (
     <div className="space-y-10">
-      <section className="flex flex-wrap items-end justify-between gap-4 pt-2">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl">Hi, {name}</h1>
-          <AiUses />
-        </div>
-        <div className="flex flex-wrap gap-3">
+      <section className="pt-2">
+        <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl">Wazzup! {name}</h1>
+        <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/browse" className="btn-primary px-6 py-3">
             Browse materials
           </Link>
