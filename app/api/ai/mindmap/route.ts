@@ -2,6 +2,7 @@ import { z } from "zod";
 import { mindMapSchema } from "@/lib/ai/schemas";
 import { aiActionSchema, aiErrorResponse, aiJson, cachedOrGenerate, optionsKey, startAiRequest } from "@/lib/ai/server";
 import { mindMap } from "@/lib/ai/tools";
+import { recordActivity } from "@/lib/record-activity";
 
 export const maxDuration = 60;
 
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
       schema: mindMapSchema,
       generate: () => mindMap(ctx.tool),
     });
+    if (ctx.body.action !== "lookup") recordActivity(ctx.userId, "generate");
     return aiJson({ mindmap: result, cached });
   } catch (err) {
     return aiErrorResponse(err);

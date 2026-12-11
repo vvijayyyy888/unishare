@@ -72,6 +72,7 @@ safe to run again.
 22. `add_tutor_messages.sql` (AI Tutor chat history: each student's own messages, per material)
 23. `add_tutor_retrieval.sql` (AI Tutor search over long materials: pgvector, chunks and their status; undo with `supabase/maintenance/rollback_tutor_retrieval.sql`)
 24. `add_browse_semantic.sql` (Browse search by meaning: one embedding per public material; needs 23; undo with `supabase/maintenance/rollback_browse_semantic.sql`)
+25. `add_activity_heatmap.sql` (the activity heatmap on Home: a count per user and day, and the user's timezone; undo with `supabase/maintenance/rollback_activity_heatmap.sql`)
 
 Adding a migration? Add it to `MIGRATIONS` in `tests/db/harness.mjs` too:
 `npm test` fails when a migration is missing from that list.

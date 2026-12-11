@@ -79,12 +79,12 @@ export async function summaryFor(
  * A summary being written, streamed to one viewer (lib/ai/stream.ts): its progress and each piece
  * of its text as it arrives (what was written before they joined comes first), then the finished
  * summary or an error. When the viewer cancels or leaves, they stop following; the job stops when
- * nobody follows it. `onClose` runs once at the end.
+ * nobody follows it. `onDone` runs if this viewer gets the finished summary; `onClose` runs once at the end.
  */
 export function streamSummary(
   request: Request,
   source: Extract<SummarySource, { kind: "job" }>,
-  { fileName, timer, onClose }: { fileName: string; timer: StepTimer; onClose?: () => void },
+  { fileName, timer, onDone, onClose }: { fileName: string; timer: StepTimer; onDone?: () => void; onClose?: () => void },
 ): Response {
   return ndjsonResponse(
     request,
@@ -95,6 +95,7 @@ export function streamSummary(
       try {
         const summary = await source.job.done;
         send({ type: "done", summary, cached: false, fileName, timings: timer.forResponse() });
+        if (!signal.aborted) onDone?.();
       } catch (err) {
         const event = errorEvent(err, "summary");
         timer.finish(`error: ${event.code}`);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { reportActivity } from "./activity-client";
 import { createClient } from "./supabase/client";
 
 // The signed-in user's Library: their folders and saved materials (references,
@@ -145,6 +146,7 @@ export async function saveToLibrary(materialId: string, folderId: string | null)
     return problem(error);
   }
   set({ items: [{ id: data.id, materialId: data.material_id, folderId: data.folder_id, createdAt: data.created_at }, ...state.items] });
+  reportActivity("save", materialId);
   return null;
 }
 

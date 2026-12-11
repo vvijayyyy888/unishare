@@ -3,9 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import ActivityCard from "@/components/home/ActivityCard";
 import ContinueRow from "@/components/home/ContinueRow";
 import HomeCard from "@/components/home/HomeCard";
-import { CARD_ROW, EmptyState, HomeSection, HomeSkeleton, LoadError } from "@/components/home/HomeParts";
+import { CARD_ROW, EmptyState, HOME_ASIDE, HOME_GRID, HOME_MAIN, HomeSection, HomeSkeleton, LoadError } from "@/components/home/HomeParts";
+import TimezoneSync from "@/components/home/TimezoneSync";
+import { dayInTimeZone } from "@/lib/activity";
+import { getActivity } from "@/lib/activity-data";
 import { courseLabel, getMyCourses, type SavedCourse } from "@/lib/courses";
 import { getProfile, getRecentlySaved, getRecentUploads } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
@@ -38,17 +42,22 @@ async function HomeLoader() {
   const claims = data?.claims;
   if (!claims) redirect("/login?next=/home");
 
-  const [profile, saved, uploads, courses] = await Promise.all([
+  const [profile, saved, uploads, courses, activity] = await Promise.all([
     getProfile(supabase, claims.sub).catch(failed),
     getRecentlySaved(supabase, 4).catch(failed),
     getRecentUploads(supabase, claims.sub, 3).catch(failed),
     getMyCourses(supabase).catch(failed),
+    getActivity(supabase, claims.sub).catch((err) => {
+      failed(err);
+      return "unread" as const;
+    }),
   ]);
   const meta = (claims.user_metadata ?? {}) as { full_name?: string; name?: string };
   const name = profile?.fullName || meta.full_name || meta.name || claims.email?.split("@")[0] || "there";
 
   return (
-    <div className="space-y-10">
+    // No activity (the migration isn't there yet): one column, as before.
+    <div className={activity ? HOME_GRID : "space-y-10"}>
       <section className="pt-2">
         <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl">Wazzup! {name}</h1>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -61,37 +70,54 @@ async function HomeLoader() {
         </div>
       </section>
 
-      <ContinueRow userId={claims.sub} />
+      {activity && (
+        <div className={HOME_ASIDE}>
+          <HomeSection id="home-activity" title="Activity">
+            {activity === "unread" ? (
+              <LoadError what="your activity" />
+            ) : (
+              <>
+                <ActivityCard days={activity.days} today={dayInTimeZone(new Date(), activity.timeZone)} />
+                <TimezoneSync saved={activity.timeZone} />
+              </>
+            )}
+          </HomeSection>
+        </div>
+      )}
 
-      <HomeSection id="home-saved" title="Recently saved">
-        {!saved ? (
-          <LoadError what="your Library" />
-        ) : saved.length ? (
-          <div className={CARD_ROW}>
-            {saved.map((m) => (
-              <HomeCard key={m.id} material={m} from="library" />
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="Nothing saved yet" text="Save a material with its bookmark and it shows up here." href="/browse" action="Find materials" />
-        )}
-      </HomeSection>
+      <div className={activity ? `${HOME_MAIN} lg:col-start-1` : HOME_MAIN}>
+        <ContinueRow userId={claims.sub} />
 
-      <HomeSection id="home-uploads" title="Your uploads">
-        {!uploads ? (
-          <LoadError what="your uploads" />
-        ) : uploads.length ? (
-          <div className="grid gap-3 sm:grid-cols-3">
-            {uploads.map((m) => (
-              <HomeCard key={m.id} material={m} from="mine" status />
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="No uploads yet" text="Share your notes or slides and they show up here." href="/upload" action="Upload a material" />
-        )}
-      </HomeSection>
+        <HomeSection id="home-saved" title="Recently saved">
+          {!saved ? (
+            <LoadError what="your Library" />
+          ) : saved.length ? (
+            <div className={CARD_ROW}>
+              {saved.map((m) => (
+                <HomeCard key={m.id} material={m} from="library" />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="Nothing saved yet" text="Save a material with its bookmark and it shows up here." href="/browse" action="Find materials" />
+          )}
+        </HomeSection>
 
-      {courses && courses.length > 0 && <Courses courses={courses} />}
+        <HomeSection id="home-uploads" title="Your uploads">
+          {!uploads ? (
+            <LoadError what="your uploads" />
+          ) : uploads.length ? (
+            <div className="grid gap-3 @md:grid-cols-2 @xl:grid-cols-3">
+              {uploads.map((m) => (
+                <HomeCard key={m.id} material={m} from="mine" status />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No uploads yet" text="Share your notes or slides and they show up here." href="/upload" action="Upload a material" />
+          )}
+        </HomeSection>
+
+        {courses && courses.length > 0 && <Courses courses={courses} />}
+      </div>
     </div>
   );
 }

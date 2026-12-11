@@ -136,9 +136,17 @@ export type Database = {
       };
       /** Appearance saved to the account (add_settings_feedback.sql): own row only, no delete. */
       user_settings: {
-        Row: { user_id: string; settings: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string }; updated_at: string };
-        Insert: { user_id?: string; settings: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string } };
-        Update: { settings?: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string } };
+        /** timezone: add_activity_heatmap.sql. */
+        Row: { user_id: string; settings: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string }; timezone: string; updated_at: string };
+        Insert: { user_id?: string; settings?: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string }; timezone?: string };
+        Update: { settings?: { theme?: "light" | "dark" | "system"; textSize?: "xs" | "s" | "m" | "l" | "xl"; font?: string }; timezone?: string };
+        Relationships: [];
+      };
+      /** The activity heatmap (add_activity_heatmap.sql): counts per day, own rows only; written by record_activity. */
+      user_activity_days: {
+        Row: { user_id: string; day: string; total: number; breakdown: Partial<Record<"view" | "generate" | "tutor" | "upload" | "save", number>>; updated_at: string };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       /** Settings → Feedback (add_settings_feedback.sql): users add their own, only admins read. */
@@ -506,6 +514,8 @@ export type Database = {
         Returns: { id: string; university_id: string; university: string; label: string; materials: number }[];
       };
       can_upload: { Args: Record<string, never>; Returns: boolean };
+      /** Service role only (add_activity_heatmap.sql): count one thing done on the user's own date. */
+      record_activity: { Args: { p_user: string; p_day: string; p_kind: "view" | "generate" | "tutor" | "upload" | "save" }; Returns: undefined };
       my_account_status: {
         Args: Record<string, never>;
         Returns: { is_admin: boolean; uploads_blocked: boolean; upload_strikes: number }[];

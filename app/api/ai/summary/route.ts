@@ -2,6 +2,7 @@ import { z } from "zod";
 import { aiActionSchema, aiErrorResponse, aiJson, claimInFlight, inFlightKey, startAiRequest } from "@/lib/ai/server";
 import { savedSummary, streamSummary, summaryFor, summaryOptionsKey, type SummarySource } from "@/lib/ai/summary-service";
 import { StepTimer } from "@/lib/ai/timing";
+import { recordActivity } from "@/lib/record-activity";
 import { DEFAULT_SUMMARY_STYLE, SUMMARY_FORMATS, SUMMARY_LENGTHS } from "@/lib/study-options";
 
 // Long documents are read in several parts before the summary is written.
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
   const timer = new StepTimer("summary", crypto.randomUUID());
   let source: SummarySource;
   let fileName = "";
+  let userId = "";
   let release: (() => void) | undefined;
   try {
     const ctx = await timer.time("auth + load material", () => startAiRequest(request, "summary", bodySchema));
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
       return aiJson({ summary });
     }
     fileName = ctx.material.fileName;
+    userId = ctx.userId;
     // The same student can't start the same summary twice at once (double click, second tab).
     release = claimInFlight(inFlightKey(ctx.userId, ctx.material.id, "summary", summaryOptionsKey(style)));
     source = await summaryFor(ctx, { fresh: action === "regenerate", style, timer });
@@ -56,8 +59,9 @@ export async function POST(request: Request) {
   if (source.kind === "cached") {
     release?.();
     timer.finish("cached");
+    recordActivity(userId, "generate");
     return aiJson({ summary: source.summary, cached: true, fileName, timings: timer.forResponse() });
   }
 
-  return streamSummary(request, source, { fileName, timer, onClose: () => release?.() });
+  return streamSummary(request, source, { fileName, timer, onDone: () => recordActivity(userId, "generate"), onClose: () => release?.() });
 }

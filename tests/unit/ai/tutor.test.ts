@@ -101,6 +101,8 @@ function app(saved: StoredMessage[] = [], options: { dailyLimit?: boolean; saveF
     saves: [] as { question: string | null; answer: string; replaceId?: number }[],
     claims: 0,
     refunds: 0,
+    /** What went to the activity heatmap. */
+    activity: [] as string[],
   };
   const deps: TutorDeps = {
     load: (async (_supabase: unknown, _user: string, _material: string, limit: number) => {
@@ -129,6 +131,7 @@ function app(saved: StoredMessage[] = [], options: { dailyLimit?: boolean; saveF
     indexStatus: async () => assert.fail("a short material isn't looked up"),
     retrieve: async () => assert.fail("a short material isn't searched"),
     resumeIndexing: () => assert.fail("a short material isn't processed"),
+    record: (userId, kind) => void record.activity.push(`${userId} ${kind}`),
   };
   return { record, deps };
 }
@@ -153,6 +156,7 @@ test("tutor: the answer streams as it is written, the suggestions line is held b
   assert.equal((await events.next())?.type, "token", "words reach the reader while the model is still writing");
   assert.equal(fake.calls[0].lastAt, null);
   assert.deepEqual(record.saves, [], "nothing is saved before the answer is complete");
+  assert.deepEqual(record.activity, [], "nothing is counted before the answer is complete");
 
   last.resolve();
   const rest = await events.rest();
@@ -160,6 +164,7 @@ test("tutor: the answer streams as it is written, the suggestions line is held b
   assert.deepEqual(done, { type: "done", suggestions: SUGGESTIONS, saved: true });
   assert.ok(!textOf(rest).includes("SUGGESTIONS"), "the suggestions line is never shown as text");
   assert.deepEqual(record.saves, [{ question: "What is quick sort?", answer: ANSWER_TEXT, replaceId: undefined }]);
+  assert.deepEqual(record.activity, ["user-1 tutor"], "an answered question counts once on the activity heatmap");
   assert.equal(record.claims, 1, "one use per question");
   assert.equal(record.refunds, 0);
 });
@@ -314,6 +319,7 @@ test("tutor: every question claims one daily use first; when the limit is reache
   );
   assert.equal(fake.calls.length, 0);
   assert.deepEqual(record.saves, []);
+  assert.deepEqual(record.activity, []);
 
   // The question isn't stuck as "being answered": once the limit allows it, it runs.
   const again = tutorRequest({}, { materialId: "material-limit" });
@@ -362,6 +368,7 @@ test("tutor: Stop aborts the model's request, gives the use back, saves nothing,
   assert.equal(fake.calls[0].signal?.aborted, true, "the model's request was aborted");
   assert.ok(fake.calls[0].sent < chunks.length, "it stopped part-way");
   assert.deepEqual(record.saves, []);
+  assert.deepEqual(record.activity, [], "a stopped answer isn't counted");
   const again = tutorRequest({}, { materialId: "material-stop" });
   await (await tutorResponse(again.request, again.ctx, deps)).body?.cancel();
 });
@@ -374,6 +381,7 @@ test("tutor: a busy provider is an error event with its own message: nothing is 
   const error = events.at(-1)!;
   assert.deepEqual([error.type, error.code, error.message], ["error", "busy", "The AI is busy, try again in a minute."]);
   assert.deepEqual(record.saves, []);
+  assert.deepEqual(record.activity, [], "a failed answer isn't counted");
   assert.equal(record.refunds, 0);
 });
 
@@ -399,6 +407,7 @@ test("tutor: a failure part-way keeps what was shown, sends an error, saves noth
   assert.ok(!events.some((e) => e.type === "done"));
   assert.equal(fake.calls.length, 1);
   assert.deepEqual(record.saves, []);
+  assert.deepEqual(record.activity, []);
 });
 
 test("tutor: an empty answer is an error, not a saved blank message", async () => {

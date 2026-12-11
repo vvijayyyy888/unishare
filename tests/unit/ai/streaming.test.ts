@@ -97,7 +97,7 @@ function quizRequest(body: Partial<QuizBody> = {}, materialId = `material-${++ma
 
 /** The app around the quiz route: a cache (empty, or holding `saved`) and the daily use with its refund rule. */
 function app(saved: unknown = null) {
-  const record = { saves: [] as unknown[], reads: 0, claims: 0, refunds: 0 };
+  const record = { saves: [] as unknown[], reads: 0, claims: 0, refunds: 0, activity: [] as string[] };
   const deps: QuizDeps = {
     readCache: (async () => {
       record.reads++;
@@ -119,6 +119,7 @@ function app(saved: unknown = null) {
       };
     }) as unknown as QuizDeps["claimCounted"],
     quiz,
+    record: (userId, kind) => void record.activity.push(`${userId} ${kind}`),
   };
   return { record, deps };
 }
@@ -139,9 +140,11 @@ test("quiz: the first question reaches the reader while the model is still writi
   assert.equal(first?.type, "question");
   assert.equal((first?.question as ShownQuestion).question, question(0).question);
   assert.equal(fake.calls[0].lastAt, null, "the model hasn't written its last part yet");
+  assert.deepEqual(record.activity, [], "nothing is counted before the quiz is finished");
 
   last.resolve();
   const rest = await events.rest();
+  assert.deepEqual(record.activity, ["user-1 generate"]);
   assert.deepEqual(questionsOf(rest), [1, 2, 3].map((i) => question(i).question));
   const done = rest.at(-1)!;
   assert.equal(done.type, "done");
@@ -206,6 +209,7 @@ test("quiz: a failure after questions were shown sends an error and keeps them: 
   assert.equal(fake.calls.length, 1, "no switch to another model after output was shown");
   assert.deepEqual(record.saves, []);
   assert.equal(record.refunds, 0, "not cancelled: it counts, as before");
+  assert.deepEqual(record.activity, [], "a failed quiz isn't on the activity heatmap");
 });
 
 test("quiz: Cancel aborts the model's request, gives the use back, saves nothing, and frees the quiz to start again", async () => {
@@ -222,6 +226,7 @@ test("quiz: Cancel aborts the model's request, gives the use back, saves nothing
   assert.equal(fake.calls[0].signal?.aborted, true, "the model's request was aborted");
   assert.ok(fake.calls[0].sent < chunks.length, "it stopped part-way");
   assert.deepEqual(record.saves, []);
+  assert.deepEqual(record.activity, [], "a cancelled quiz isn't counted");
   const again = quizRequest({}, "material-cancel");
   const second = await quizResponse(again.request, again.ctx, deps);
   await second.body?.cancel();
@@ -240,6 +245,8 @@ test("quiz: a saved quiz comes back at once as plain JSON, with no stream, no AI
   const empty = app();
   assert.deepEqual(await (await quizResponse(lookup.request, lookup.ctx, empty.deps)).json(), { questions: null, cached: false });
   assert.equal(record.claims + empty.record.claims, 0);
+  assert.deepEqual(record.activity, ["user-1 generate"], "Generate that finds a saved quiz counts; a lookup doesn't");
+  assert.deepEqual(empty.record.activity, []);
   assert.equal(fake.calls.length, 0);
 });
 
@@ -259,7 +266,8 @@ test("summary: the first words reach the reader while the model is still writing
   const answer = JSON.stringify(SUMMARY);
   fake = installFakeProvider("gemini", () => ({ chunks: chunked(answer, 60), holdLast: last.promise }));
   const job = summaryJob("summary-1|v1:format=study");
-  const res = streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "lecture.pdf", timer: timer() });
+  let counted = 0;
+  const res = streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "lecture.pdf", timer: timer(), onDone: () => counted++ });
   assert.equal(res.headers.get("Cache-Control"), "no-cache, no-store, no-transform");
 
   const events = reader(res);
@@ -277,6 +285,7 @@ test("summary: the first words reach the reader while the model is still writing
   assert.equal(done.type, "done");
   assert.deepEqual(done.summary, await job.done, "done carries the job's result: what summaryFor saves");
   assert.deepEqual(done.summary, studySummarySchema.parse(SUMMARY));
+  assert.equal(counted, 1, "onDone runs once, for the activity heatmap");
 });
 
 test("summary: a viewer who joins part-way gets the text so far in one event, then the rest", async () => {
@@ -300,7 +309,9 @@ test("summary: a failure after text was shown sends an error: no other model, no
   fake = installFakeProvider("gemini", () => ({ chunks: chunked(JSON.stringify(SUMMARY), 60), failAfterChunks: 5 }));
   const pdf: AiFile = { mimeType: "application/pdf", data: "JVBERi0xLjQK" };
   const job = summaryJob("summary-2|v1:format=study", pdf);
-  const events = await reader(streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "f", timer: timer() })).rest();
+  let counted = 0;
+  const events = await reader(streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "f", timer: timer(), onDone: () => counted++ })).rest();
+  assert.equal(counted, 0, "a failed summary isn't counted");
 
   assert.equal(events.filter((e) => e.type === "text").length, 5, "the text written before the failure was sent");
   assert.deepEqual(events.at(-1), { type: "error", message: "Something went wrong with the AI. Please try again.", code: "failed" });
@@ -332,13 +343,15 @@ test("summary: an overloaded model is replaced before anything is written", asyn
 test("summary: Cancel stops following, and the model's request is aborted once nobody is watching", async () => {
   fake = installFakeProvider("gemini", () => ({ chunks: chunked(JSON.stringify(SUMMARY), 20), gapMs: 20 }));
   const job = summaryJob("summary-5|v1:format=study");
-  const events = reader(streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "f", timer: timer() }));
+  let counted = 0;
+  const events = reader(streamSummary(summaryRequest(), { kind: "job", job, joined: false }, { fileName: "f", timer: timer(), onDone: () => counted++ }));
   let event = await events.next();
   while (event && event.type !== "text") event = await events.next();
   await events.cancel();
   // A reload may rejoin within 3 s (summary-jobs.ts); after that the job and its AI request stop.
   await waitFor(() => fake?.calls[0].signal?.aborted === true, 5_000);
   await assert.rejects(job.done);
+  assert.equal(counted, 0, "a cancelled summary isn't counted");
 });
 
 test("summary: a saved summary is returned without a job, a use or the AI", async () => {

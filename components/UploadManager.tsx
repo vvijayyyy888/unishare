@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { reportActivity } from "@/lib/activity-client";
 import { extractText } from "@/lib/extract-text";
 import { hasPreview, requestPreview } from "@/lib/file-preview";
 import { FILE_TYPE_INFO, FileProblem, type ContentFileType } from "@/lib/file-types";
@@ -257,6 +258,7 @@ export default function UploadManagerProvider({ children }: { children: ReactNod
         }
       }
       patchJob(jobId, { phase: "done", materialId: data.id });
+      reportActivity("upload", data.id);
       // New material: lists reload (they read in the browser) and server-rendered pages refetch.
       notifyMaterialsChanged();
       refreshUniversities();

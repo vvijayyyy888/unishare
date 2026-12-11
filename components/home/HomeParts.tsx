@@ -1,8 +1,14 @@
 // The pieces Home is built from, usable on the server and in the browser.
 import Link from "next/link";
 
-/** One row of cards: one column on phones. */
-export const CARD_ROW = "grid gap-3 sm:grid-cols-2 lg:grid-cols-4";
+/** One row of cards, as many across as their column has room for (inside HOME_MAIN). */
+export const CARD_ROW = "grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4";
+
+// With the activity card, from 1024 px: a main column, and the card at the top of a right column.
+// Narrower, one column with the card right after the greeting (the order they are written in).
+export const HOME_GRID = "grid gap-y-10 lg:grid-cols-[minmax(0,1fr)_clamp(22rem,46%,29rem)] lg:grid-rows-[auto_1fr] lg:gap-x-8";
+export const HOME_ASIDE = "min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start";
+export const HOME_MAIN = "@container min-w-0 space-y-10";
 
 export function HomeSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -52,7 +58,7 @@ export function CardRowSkeleton({ count = 4 }: { count?: number }) {
 
 export function HomeSkeleton() {
   return (
-    <div role="status" aria-label="Loading your Home page" className="space-y-10">
+    <div role="status" aria-label="Loading your Home page" className={HOME_GRID}>
       <div aria-hidden="true" className="animate-pulse pt-2">
         <div className="h-9 w-56 rounded-md bg-subtle sm:h-12" />
         <div className="mt-5 flex gap-3">
@@ -60,8 +66,22 @@ export function HomeSkeleton() {
           <div className="h-11 w-28 rounded-full bg-subtle" />
         </div>
       </div>
-      <CardRowSkeleton />
-      <CardRowSkeleton count={3} />
+      <div aria-hidden="true" className={HOME_ASIDE}>
+        <div className="mb-3 h-5 w-20 rounded bg-subtle motion-safe:animate-pulse" />
+        <div className="panel glass-card p-4 motion-safe:animate-pulse lg:p-3 xl:p-4">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="h-12 rounded bg-subtle" />
+            <div className="h-12 rounded bg-subtle" />
+            <div className="h-12 rounded bg-subtle" />
+          </div>
+          <div className="mt-4 h-24 rounded bg-subtle" />
+          <div className="ml-auto mt-3 h-3 w-28 rounded bg-subtle" />
+        </div>
+      </div>
+      <div className={`${HOME_MAIN} lg:col-start-1`}>
+        <CardRowSkeleton />
+        <CardRowSkeleton count={3} />
+      </div>
     </div>
   );
 }

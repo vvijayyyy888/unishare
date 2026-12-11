@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { reportView } from "@/lib/activity-client";
 import { languageLabel, termYearLabel } from "@/lib/courses";
 import { formatDate, formatSize, roleLabel } from "@/lib/format";
 import { MODERATION_NOTICE } from "@/lib/moderation";
@@ -77,7 +78,9 @@ export default function MaterialDetail({
   // For Home's "Continue" row (this device only).
   const viewerId = auth.status === "signedIn" ? auth.user.id : null;
   useEffect(() => {
-    if (viewerId) rememberOpened(viewerId, material.id);
+    if (!viewerId) return;
+    rememberOpened(viewerId, material.id);
+    reportView(viewerId, material.id);
   }, [viewerId, material.id]);
 
   function select(tool: StudyTool) {
