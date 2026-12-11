@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-// How a list of materials is shown (My uploads, Library), remembered per page
+// How a list of materials is shown (Browse, Books, My uploads, Library), remembered per page
 // and per device. localStorage may be blocked (private windows): the choice
 // then lasts for this visit only.
 

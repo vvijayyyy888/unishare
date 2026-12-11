@@ -49,6 +49,9 @@ export function clearedFilters(f: BrowseFilters, defaults: BrowseDefaults): Brow
   return { ...noFilters(), sort: f.sort, materialType: defaults.lockedType ?? null };
 }
 
+/** Shown by the search box and the pills on wide screens, so they need no chip there. */
+const SHOWN_IN_BAR: FilterKey[] = ["query", "universityId", "courseId", "professor", "materialType"];
+
 /**
  * The filters in use, as chips: × removes one. "My university" brings the
  * user's university back after it was cleared; "Clear all" removes everything.
@@ -69,12 +72,8 @@ export default function ActiveFilters({
   if (!keys.length && !offerMine) return null;
 
   return (
-    // Phones: one row that scrolls sideways; wider screens: chips wrap.
-    <div
-      role="group"
-      aria-label="Filters in use"
-      className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
-    >
+    // Phones: one row that scrolls sideways; wider screens: the chips join the row of pills.
+    <div role="group" aria-label="Filters in use" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:contents">
       {keys.map((key) => {
         const label = filterLabel(key, filters, { university, course });
         return (
@@ -84,7 +83,9 @@ export default function ActiveFilters({
             onClick={() => onChange(withoutFilter(filters, key))}
             aria-label={`Remove filter: ${label}`}
             title={label}
-            className="flex max-w-[18rem] shrink-0 items-center gap-1.5 rounded-full bg-primary py-1.5 pl-3.5 pr-2.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
+            className={`flex max-w-[18rem] shrink-0 items-center gap-1.5 rounded-full bg-primary py-1.5 pl-3.5 pr-2.5 text-sm font-medium text-on-primary hover:bg-primary-hover md:py-2 ${
+              SHOWN_IN_BAR.includes(key) ? "md:hidden" : ""
+            }`}
           >
             <span className="truncate">{label}</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">

@@ -122,6 +122,7 @@ try {
   await page.click("[role=option]:has-text('Kim Minsu')");
   await urlHas(page, "prof", "Kim Minsu");
   check("professor filter (both spellings)", same(await titles(page), ["Midterm review", "Stacks and queues"]));
+  await page.getByRole("button", { name: "More filters" }).click();
   await page.getByLabel("Year", { exact: true }).selectOption("2026");
   await urlHas(page, "year", "2026");
   check("+ year 2026", same(await titles(page), ["Midterm review"]));

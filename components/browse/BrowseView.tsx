@@ -10,8 +10,10 @@ import { useMaterialsVersion } from "@/lib/material-events";
 import { searchMaterials, type MaterialScope } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import type { Material, MaterialType } from "@/lib/types";
+import type { Material, MaterialType, SortOrder } from "@/lib/types";
+import { useViewMode, VIEW_LAYOUT } from "@/lib/view-mode";
 import { useAuth } from "../AuthProvider";
+import { ViewModeSwitch } from "../ListControls";
 import MaterialCard from "../MaterialCard";
 import ActiveFilters from "./ActiveFilters";
 import CardSkeletons from "./CardSkeletons";
@@ -55,8 +57,8 @@ interface Loaded {
 
 /**
  * Browse and Books: a search box with suggestions, filters (University, Course,
- * Professor, Year, Term, Type, Language, more), "My courses" chips, and the
- * results. Everything chosen is in the URL, so a view can be shared and the
+ * Professor and Type as pills, the rest behind "More filters"), "My courses"
+ * chips, and the results. Everything chosen is in the URL, so a view can be shared and the
  * back button works; filtering, sorting and paging happen in the database.
  * For signed-in users a submitted search also looks by meaning (lib/browse-semantic.ts).
  */
@@ -80,6 +82,8 @@ export default function BrowseView({
     lockedType,
   };
   const filters = readBrowseFilters(params, defaults);
+  // Grid, compact or list, as in the Library; remembered on this device, Books apart from Browse.
+  const [view, setView] = useViewMode(lockedType ? "books" : "browse");
   const exceptMine = scope === "exceptMine" && !!userId;
   // Who is signed in decides the defaults and whose uploads are left out, so wait for it.
   const dbScope: MaterialScope | null =
@@ -227,7 +231,7 @@ export default function BrowseView({
       </Message>
     );
   } else if (!shown || ((updating || shown.pending) && shown.materials.length === 0)) {
-    content = <CardSkeletons label={`Loading ${noun}`} />;
+    content = <CardSkeletons label={`Loading ${noun}`} view={view} />;
   } else if (shown.materials.length === 0) {
     content = nothingChosen ? (
       <Message title={empty.title}>
@@ -245,10 +249,10 @@ export default function BrowseView({
     content = (
       <>
         {shown.related && <p className="mb-3 text-sm text-muted">Showing related results</p>}
-        <ul aria-busy={updating} className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${updating ? "opacity-50" : ""}`}>
+        <ul aria-busy={updating} className={`${VIEW_LAYOUT[view]} transition-opacity ${updating ? "opacity-50" : ""}`}>
           {shown.materials.map((m) => (
             <li key={m.id}>
-              <MaterialCard material={m} />
+              <MaterialCard material={m} view={view} />
             </li>
           ))}
         </ul>
@@ -276,7 +280,7 @@ export default function BrowseView({
         </div>
       )}
       {/* Phones: the search stays at the top while scrolling through the results (its parent is the
-          whole section), with the filters in a sheet. Wider screens: the filters panel below it. */}
+          whole section), with the filters in a sheet. Wider screens: the filter pills below it. */}
       <div
         role="search"
         aria-label={`Search ${noun}`}
@@ -308,22 +312,36 @@ export default function BrowseView({
           </button>
         </div>
       </div>
-      <div role="group" aria-label={`Filter ${noun}`} className="panel mt-3 hidden p-5 md:block">
-        <FilterFields filters={filters} onChange={applyFilters} defaults={defaults} exceptMine={exceptMine} showRoleFilter={showRoleFilter} layout="panel" />
-      </div>
-      <div className="mt-3 empty:hidden">
+      {/* Wide screens: one row of pills, then chips for whatever else is set. Phones: the chips only. */}
+      <div role="group" aria-label={`Filter ${noun}`} className="mt-3 empty:hidden md:flex md:flex-wrap md:items-center md:gap-2">
+        <div className="hidden md:contents">
+          <FilterFields filters={filters} onChange={applyFilters} defaults={defaults} exceptMine={exceptMine} showRoleFilter={showRoleFilter} layout="bar" />
+        </div>
         <ActiveFilters filters={filters} defaults={defaults} onChange={apply} />
       </div>
 
-      <div className="mb-4 mt-8 flex items-baseline justify-between gap-3">
+      <div className="mb-4 mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 id={headingId} className="scroll-mt-32 text-2xl font-semibold tracking-tight">
           {heading}
         </h2>
-        {shown && (
-          <p className="text-sm text-muted" aria-live="polite">
-            {updating ? "Updating…" : `${shown.total} ${shown.total === 1 ? "result" : "results"}`}
-          </p>
-        )}
+        <div className="flex items-center gap-3">
+          {shown && (
+            <p className="text-sm text-muted" aria-live="polite">
+              {updating ? "Updating…" : `${shown.total} ${shown.total === 1 ? "result" : "results"}`}
+            </p>
+          )}
+          {/* Phones sort in the filter sheet. */}
+          <select
+            aria-label="Sort"
+            value={filters.sort}
+            onChange={(e) => applyFilters({ ...filters, sort: e.target.value as SortOrder })}
+            className="hidden cursor-pointer rounded-full bg-transparent py-1.5 pl-2 pr-1 text-sm font-medium hover:bg-subtle md:block"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+          <ViewModeSwitch value={view} onChange={setView} />
+        </div>
       </div>
       {content}
 

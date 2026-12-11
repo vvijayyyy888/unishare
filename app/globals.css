@@ -323,7 +323,7 @@
   }
 }
 
-/* ---- The logo (components/Logo.tsx): the cap and the name, in the colour of the text ----
+/* ---- The logo (components/Logo.tsx): the name and the cap, in the colour of the text ----
    The name takes the font chosen in Settings → General wherever the logo is, the landing and legal
    pages included (the rest of the text changes only inside the app). A logo style puts a display font
    on the name instead (components/logo/LogoMotion.tsx). Sizes are in em of the logo's text size. */
@@ -377,12 +377,13 @@
     font-size: clamp(2rem, 9vw, 3.25rem);
     line-height: 1;
   }
-  /* The hero is the name alone, except where nothing moves: there the cap stands beside it. */
-  .us-hero > .us-cap {
+  /* The name stands alone, since it melts into the cap itself. Where nothing moves, the cap stands
+     beside it. */
+  :is(.us-wordmark, .us-hero) > .us-cap {
     display: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    .us-hero > .us-cap {
+    :is(.us-wordmark, .us-hero) > .us-cap {
       display: block;
     }
   }

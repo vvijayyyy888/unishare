@@ -1,5 +1,17 @@
+import { VIEW_LAYOUT, type ViewMode } from "@/lib/view-mode";
+
 /** Placeholder cards while materials load: the shape of a card, one column on phones. */
-export default function CardSkeletons({ count = 6, label = "Loading materials" }: { count?: number; label?: string }) {
+export default function CardSkeletons({ count = 6, label = "Loading materials", view = "grid" }: { count?: number; label?: string; view?: ViewMode }) {
+  // Compact cards and list rows: plain blocks of their height.
+  if (view !== "grid") {
+    return (
+      <div role="status" aria-label={label} className={VIEW_LAYOUT[view]}>
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} aria-hidden="true" className={`panel glass-card animate-pulse ${view === "list" ? "h-14" : "h-32"}`} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div role="status" aria-label={label} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }, (_, i) => (
