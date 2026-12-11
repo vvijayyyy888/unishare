@@ -62,6 +62,17 @@ test("recordActivity returns at once and counts one thing on the user's own date
   assert.deepEqual(JSON.parse(rpc.body), { p_user: "user-1", p_day: dayInTimeZone(new Date(), "Pacific/Kiritimati"), p_kind: "tutor" });
 });
 
+test("a day the caller has worked out is sent as it is, and the timezone isn't read again", async () => {
+  const recordActivity = await load();
+  const before = requests.length;
+  recordActivity("user-1", "view", "2026-12-04");
+  await waitFor(() => requests.length > before);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(requests.length, before + 1, "one request: the count");
+  assert.ok(requests[before].url.includes("/rpc/record_activity"));
+  assert.deepEqual(JSON.parse(requests[before].body), { p_user: "user-1", p_day: "2026-12-04", p_kind: "view" });
+});
+
 test("recordActivity swallows a failure and logs only the kind and an error code", async () => {
   const recordActivity = await load();
   fail = true;

@@ -254,7 +254,7 @@ function DeleteDialog({ email, withPassword, onClose }: { email: string; withPas
           <ul className="list-disc space-y-1 pl-5">
             <li>your materials, public and private, and their files;</li>
             <li>your Library and its folders, your saved mind maps, and the AI results made from your materials;</li>
-            <li>your settings, your feedback, your profile and your sign-in.</li>
+            <li>your settings, your feedback, your activity history, your profile and your sign-in.</li>
           </ul>
           <p>
             Other people&apos;s Library items for your materials disappear too. Reports you filed and moderation records stay, without your name. This can&apos;t be

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SEMANTIC_MIN_QUERY, type Match, type MeaningFilters } from "../browse-semantic";
 import { DATE_WINDOW_MS } from "../materials";
+import { allow } from "../rate-limit";
 import { createAdminClient } from "../supabase/admin";
 import type { Database } from "../supabase/database.types";
 import { apiKeyFor } from "./config";
@@ -44,26 +45,13 @@ export const createSemanticState = () => ({
 type State = ReturnType<typeof createSemanticState>;
 const shared = createSemanticState();
 
-const HOUR = 3_600_000;
-
-/** Count this search, unless the user is over a limit. */
-function allow(searches: State["searches"], userId: string, now: number) {
-  const recent = (searches.get(userId) ?? []).filter((at) => now - at < HOUR);
-  const ok = recent.length < SEMANTIC.perHour && recent.filter((at) => now - at < 60_000).length < SEMANTIC.perMinute;
-  if (ok) recent.push(now);
-  searches.set(userId, recent);
-  // Users who haven't searched for an hour are forgotten.
-  if (searches.size > 5_000) for (const [id, times] of searches) if (now - (times.at(-1) ?? 0) >= HOUR) searches.delete(id);
-  return ok;
-}
-
 export async function semanticSearch(userId: string, query: string, filters: MeaningFilters, deps: SemanticDeps, state: State = shared): Promise<Match[]> {
   const text = Array.from(query.normalize("NFC").replace(/\s+/g, " ").trim()).slice(0, SEMANTIC.maxQueryChars).join("");
   if (Array.from(text).length < SEMANTIC_MIN_QUERY) return [];
   try {
     if (!(await deps.ready())) return [];
     const now = deps.now();
-    if (!allow(state.searches, userId, now)) return [];
+    if (!allow(state.searches, userId, now, SEMANTIC)) return [];
 
     const key = text.toLowerCase();
     const kept = state.vectors.get(key);

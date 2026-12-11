@@ -11,14 +11,15 @@ export async function timeZoneOf(admin: NonNullable<ReturnType<typeof createAdmi
   return data?.timezone ?? "UTC";
 }
 
-export function recordActivity(userId: string, kind: ActivityKind): void {
+/** `day` is for a caller that has already worked it out from the saved timezone, which then isn't read again. */
+export function recordActivity(userId: string, kind: ActivityKind, day?: string): void {
   const at = new Date();
   const task = async () => {
     try {
       const admin = createAdminClient();
       if (!admin) return;
-      const day = dayInTimeZone(at, await timeZoneOf(admin, userId));
-      const { error } = await admin.rpc("record_activity", { p_user: userId, p_day: day, p_kind: kind });
+      const on = day ?? dayInTimeZone(at, await timeZoneOf(admin, userId));
+      const { error } = await admin.rpc("record_activity", { p_user: userId, p_day: on, p_kind: kind });
       if (error) throw error;
     } catch (error) {
       // The kind and an error code only: nothing about the person.
