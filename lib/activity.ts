@@ -9,8 +9,8 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export type ActivityDay = { day: string; total: number };
 
 export const WEEKS = 52;
-/** Under 1024 px there is room for half a year. */
-export const SMALL_WEEKS = 26;
+/** What the card shows unless a whole year is chosen. */
+export const HALF_WEEKS = 26;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

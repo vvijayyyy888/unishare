@@ -72,16 +72,17 @@ async function HomeLoader() {
 
       {activity && (
         <div className={HOME_ASIDE}>
-          <HomeSection id="home-activity" title="Activity">
-            {activity === "unread" ? (
+          {activity === "unread" ? (
+            <HomeSection id="home-activity" title="Activity">
               <LoadError what="your activity" />
-            ) : (
-              <>
-                <ActivityCard days={activity.days} today={dayInTimeZone(new Date(), activity.timeZone)} />
-                <TimezoneSync saved={activity.timeZone} />
-              </>
-            )}
-          </HomeSection>
+            </HomeSection>
+          ) : (
+            // The card has its own title, beside the choice of how much to show.
+            <>
+              <ActivityCard days={activity.days} today={dayInTimeZone(new Date(), activity.timeZone)} />
+              <TimezoneSync saved={activity.timeZone} />
+            </>
+          )}
         </div>
       )}
 

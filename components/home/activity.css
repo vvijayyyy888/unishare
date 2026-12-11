@@ -1,67 +1,111 @@
-/* The activity heatmap on Home (ActivityCard.tsx), its classes all "heat": the theme's neutral for a day with nothing,
-   purple steps for the rest, each at least 3:1 against the card. Half a year under 1024 px (Tailwind's lg),
-   a whole one from there. */
+/* The activity heatmap on Home (ActivityCard.tsx), its classes all "heat": a gray square for a day with
+   nothing, purple steps for the rest. Squares are 12 px on phones and 14 px from 768 px up, whatever the
+   width of the card: weeks that don't fit scroll sideways, starting at the latest. */
 .heat {
+  --cell: 12px;
+  --gap: 3px;
   --heat-0: var(--subtle);
-  --heat-0-edge: transparent;
-  --heat-1: #9d74f7;
-  --heat-2: #7c3aed;
-  --heat-3: #5b21b6;
-  --heat-4: #2e1065;
-  container-type: inline-size;
+  --heat-0-edge: #d3d7de;
+  --heat-1: #ddd6fe;
+  --heat-2: #a78bfa;
+  --heat-3: #7c3aed;
+  --heat-4: #4c1d95;
 }
 
 .dark .heat {
   --heat-0: #14101f;
   --heat-0-edge: rgb(255 255 255 / 0.1);
-  --heat-1: #7c3aed;
-  --heat-2: #8b5cf6;
-  --heat-3: #a78bfa;
-  --heat-4: #ddd6fe;
+  --heat-1: #4c1d95;
+  --heat-2: #6d28d9;
+  --heat-3: #8b5cf6;
+  --heat-4: #c4b5fd;
 }
 
-/* A column of weekday names, then one per week; rows are the month names, then Sunday to Saturday. */
-.heat-grid {
-  --weeks: 26;
-  --first: 26; /* the older half year, not shown here */
-  display: grid;
-  grid-template-columns: auto repeat(var(--weeks), minmax(0, 1.125rem));
+@media (min-width: 48rem) {
+  .heat {
+    --cell: 14px;
+    --gap: 4px;
+  }
+}
+
+/* The weekday names stay put; the weeks beside them scroll. */
+.heat-body {
+  display: flex;
   justify-content: center;
-  gap: 2px;
-  font-size: 0.625rem;
+  gap: 2px; /* with the grid's own padding, 5 px */
+  font-size: 0.8125rem;
   color: var(--muted);
+}
+
+/* Rows are the month names, then Sunday to Saturday. */
+.heat-weekdays,
+.heat-grid {
+  display: grid;
+  grid-template-rows: 1.25rem repeat(7, var(--cell));
+  row-gap: var(--gap);
+  padding-block: 3px; /* room for the ring around today */
+}
+.heat-weekdays {
+  flex: none;
+  align-items: center;
+  line-height: 0;
+}
+
+.heat-window {
+  min-width: 0;
+}
+/* Laid out from the right, so it opens showing the latest week. */
+.heat-scroll {
+  display: flex;
+  flex-direction: row-reverse;
+  /* Whole weeks only, so no sliver of one shows at the left edge (6px: the grid's own padding). */
+  max-width: calc(round(down, 100% - 6px + var(--gap), var(--cell) + var(--gap)) - var(--gap) + 6px);
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
   -webkit-tap-highlight-color: transparent;
 }
-
-.heat-month,
-.heat-cell {
-  grid-column: calc(var(--col) + 2 - var(--first));
+.heat-grid {
+  flex: none;
+  grid-template-columns: repeat(var(--weeks), var(--cell));
+  column-gap: var(--gap);
+  padding-inline: 3px;
 }
 
 .heat-month {
   grid-row: 1;
-  line-height: 1.2;
-  padding-bottom: 2px;
   white-space: nowrap;
+  line-height: 1.2;
 }
-/* A name over the last columns grows leftwards, so it stays inside the card. */
+.heat-month > span {
+  display: inline-block; /* so it can be moved along (ActivityCard.tsx) */
+}
+/* A name over the last columns grows leftwards, so it isn't cut at the end. */
 .heat-month-end {
   display: flex;
   justify-content: flex-end;
 }
 
-.heat-weekday {
-  grid-column: 1;
-  align-self: center;
-  line-height: 0;
-  padding-right: 0.25rem;
+.heat-cell {
+  position: relative;
+  scroll-margin-inline: 6px;
+}
+/* A pointer on the gap around a square counts as on it. */
+.heat-cell::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--gap) / -2);
 }
 
 .heat-cell,
 .heat-key {
-  aspect-ratio: 1;
-  border-radius: 25%;
+  border-radius: 3px;
   background: var(--heat-0);
+}
+.heat-key {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
 }
 .heat-cell[data-level="0"],
 .heat-key[data-level="0"] {
@@ -83,24 +127,14 @@
 .heat-key[data-level="4"] {
   background: var(--heat-4);
 }
-/* A gap inside today's ring, so it still reads on the strongest level. */
-.heat-cell[data-today] {
-  outline: 1.5px solid var(--foreground);
-  outline-offset: 1px;
-}
 .heat-cell[data-active] {
   outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
-
-.heat-key {
-  display: inline-block;
-  width: 0.625rem;
-}
-
-/* The two sets of month names: one for each width. */
-.heat-older,
-.heat-wide {
-  display: none;
+/* Today keeps its accent ring, hovered or not. */
+.heat-cell[data-today] {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .heat-tip {
@@ -110,37 +144,7 @@
   white-space: nowrap;
   border-radius: 0.375rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   background: var(--foreground);
   color: var(--background);
-}
-
-@media (min-width: 64rem) {
-  .heat-grid {
-    --weeks: 52;
-    --first: 0;
-    gap: 1.5px;
-  }
-  .heat-older,
-  .heat-wide {
-    display: block;
-  }
-  .heat-wide.heat-month-end {
-    display: flex;
-  }
-  .heat-narrow {
-    display: none;
-  }
-}
-
-/* The narrowest right column (about 1024–1180 px): thinner gaps and every other month's name. */
-@media (min-width: 64rem) {
-  @container (max-width: 23rem) {
-    .heat-grid {
-      gap: 1px;
-    }
-    .heat-wide.heat-month-alt {
-      visibility: hidden;
-    }
-  }
 }
