@@ -210,7 +210,7 @@ export const PRIVACY: PolicyPage = {
       heading: "Cookies and storage on your device",
       body: [
         "We use a cookie to keep you signed in, and a small functional cookie on your device that remembers which materials you already opened today, so views are not counted twice in your activity heatmap. It stores only hashed (scrambled) material ids, with the date and your timezone, so it never carries your material ids in readable form, and it expires 2 days after the last view it recorded.",
-        "The app also remembers a few things in your browser's storage: the theme, whether the sidebar is open, how the material view is laid out, and a timezone it couldn't save (so it doesn't keep trying). These stay on your device.",
+        "The app also remembers a few things in your browser's storage: the theme, whether the sidebar is open, how the material view is laid out, whether your activity heatmap shows 6 months or 1 year, and a timezone it couldn't save (so it doesn't keep trying). These stay on your device.",
         "The theme, text size and font you choose in Settings are kept in your browser's storage too. When you are signed in, they are also saved with your account, so they follow you to your other devices.",
       ],
     },
