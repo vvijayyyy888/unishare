@@ -18,7 +18,7 @@ export default function Sidebar() {
     >
       {/* Room on the left for the fixed sidebar toggle. */}
       <div className="app-sidebar-head flex h-14 items-center pl-14 pr-6">
-        <BrandLink className="app-sidebar-brand rounded-full text-xl font-bold tracking-tight" />
+        <BrandLink className="app-sidebar-brand rounded-full" />
       </div>
       <nav aria-label="Main" className="px-3 py-4">
         {/* usePathname suspends on dynamic routes under Cache Components */}

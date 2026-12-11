@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import AuthProvider from "@/components/AuthProvider";
 import { PageBack } from "@/components/BackLink";
+import Logo from "@/components/Logo";
 import SettingsSync from "@/components/SettingsSync";
 import Sidebar from "@/components/Sidebar";
 import SidebarToggle from "@/components/SidebarToggle";
@@ -44,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               {children}
             </main>
             <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-6 text-xs text-muted sm:px-8">
-              <span>UniShare</span>
+              <Logo size="xs" />
               {FOOTER_LINKS.map((l) => (
                 <Link key={l.href} href={l.href} prefetch={l.prefetch} className="hover:text-foreground hover:underline">
                   {l.label}

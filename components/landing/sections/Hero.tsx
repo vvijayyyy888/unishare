@@ -1,10 +1,11 @@
 import { Fragment } from "react";
 import IntentLink from "../IntentLink";
 import DotField from "../DotField";
+import Logo from "@/components/Logo";
 import { landing } from "@/lib/landing";
 
 /**
- * Text first, all centred: the headline (its words rise in one after another), one
+ * Text first, all centred, under the logo: the headline (its words rise in one after another), one
  * sentence, the two buttons and a link for people who only want to look around. The main
  * button, "Start free", is the big one (.lp-cta in landing.css); "See how it works" is
  * smaller and quieter (.lp-cta-quiet). That link
@@ -24,6 +25,7 @@ export default function Hero() {
         <DotField />
       </div>
       <div className="lp-hero-inner relative mx-auto flex max-w-6xl flex-col items-center px-4 pb-12 pt-12 text-center sm:px-6 sm:pb-24 sm:pt-20">
+        <Logo variant="hero" className="mb-6" />
         <h1 id="hero-title" className="lp-hero-title font-semibold tracking-tight">
           {/* The spaces sit between the words: inside an inline-block a trailing space is dropped. */}
           {words.map((word, i) => (

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import InlineScript from "@/components/InlineScript";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { landing } from "@/lib/landing";
 import { sessionHintScript } from "@/lib/session-hint";
@@ -17,8 +18,9 @@ export default function SiteHeader() {
       <ScrollWatcher headerId={HEADER_ID} />
       <header id={HEADER_ID} className="site-header sticky top-0 z-40">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <Link href="/" aria-label={t.home} className="rounded-full text-xl font-bold tracking-tight max-md:flex max-md:min-h-11 max-md:items-center">
-            UniShare
+          <Link href="/" aria-label={t.home} className="rounded-full max-md:flex max-md:min-h-11 max-md:items-center">
+            {/* A little smaller below 1024 px, to leave the buttons their room. */}
+            <Logo className="max-lg:text-lg" />
           </Link>
           <nav aria-label="Main" className="hidden md:block">
             <ul className="flex items-center gap-1">

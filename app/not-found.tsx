@@ -1,17 +1,18 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 /**
  * Addresses with no page. It sits outside both layouts (no sidebar, no site
- * header), and Next.js sends it with every route, so it stays plain markup with
- * no client components.
+ * header), and Next.js sends it with every route, so it stays plain markup: the
+ * only script is the logo's, which every page has.
  */
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
-          <Link href="/" className="rounded-full text-xl font-bold tracking-tight">
-            UniShare
+          <Link href="/" className="rounded-full">
+            <Logo />
           </Link>
         </div>
       </header>

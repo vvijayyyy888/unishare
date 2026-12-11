@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import IntentLink from "./IntentLink";
 import { fill, landing } from "@/lib/landing";
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/site";
@@ -108,8 +109,8 @@ export default function SiteFooter({ variant = "full" }: { variant?: "full" | "s
         {variant === "full" ? (
           <div className="grid grid-cols-3 gap-x-3 gap-y-10 sm:gap-x-8 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:gap-x-10">
             <div className="col-span-3 max-w-xs lg:col-span-1">
-              <Link href="/" className="lp-foot-logo rounded-full text-xl font-bold tracking-tight">
-                UniShare
+              <Link href="/" className="lp-foot-logo flex w-fit rounded-full">
+                <Logo />
               </Link>
               <p className="mt-3 text-sm leading-relaxed text-muted">{t.about}</p>
             </div>
@@ -126,8 +127,8 @@ export default function SiteFooter({ variant = "full" }: { variant?: "full" | "s
         ) : (
           <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
             <div>
-              <Link href="/" className="rounded-full text-lg font-bold tracking-tight">
-                UniShare
+              <Link href="/" className="flex w-fit rounded-full">
+                <Logo size="md" />
               </Link>
               <p className="mt-2 max-w-xs text-sm text-muted">{t.about}</p>
             </div>

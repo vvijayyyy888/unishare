@@ -62,7 +62,7 @@ export default function MobileNav() {
         {/* A column, so Settings sits at the bottom of the menu. */}
         <div className="flex h-full flex-col">
           <div className="flex h-14 items-center justify-between px-5">
-            <BrandLink onClick={close} className="rounded-full text-xl font-bold tracking-tight" />
+            <BrandLink onClick={close} className="rounded-full" />
             <button
               type="button"
               onClick={close}

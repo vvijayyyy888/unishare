@@ -1,9 +1,10 @@
 "use client";
 
-import { announceSaved, setFont, setTextSize, useFont, useTextSize } from "@/lib/appearance";
-import { FONTS, isFont, type FontId, type TextSize } from "@/lib/settings";
+import { announceSaved, setFont, setLogoStyle, setTextSize, useFont, useLogoStyle, useTextSize } from "@/lib/appearance";
+import { FONTS, isFont, isLogoStyle, LOGO_STYLES, type FontId, type TextSize } from "@/lib/settings";
 import type { Theme } from "@/lib/theme";
 import { useAuth } from "../AuthProvider";
+import Logo from "../Logo";
 import { useTheme } from "../ThemeProvider";
 import { SavedNote, SectionHeader, SettingsGroup, SettingsRow } from "./SettingsParts";
 import TextSizeSlider from "./TextSizeSlider";
@@ -30,12 +31,13 @@ function ThemeChoice({ value, onChange, labelId }: { value: Theme; onChange: (th
   );
 }
 
-/** Settings → General: theme, text size and font. Every change applies at once. */
+/** Settings → General: theme, text size, font and logo style. Every change applies at once. */
 export default function GeneralSettings() {
   const { theme, setTheme } = useTheme();
   const { auth } = useAuth();
   const textSize = useTextSize();
   const font = useFont();
+  const logoStyle = useLogoStyle();
   const signedIn = auth.status === "signedIn";
   // Signed in, SettingsSync saves to the account and says so; signed out, it's this device only.
   const kept = () => {
@@ -93,6 +95,30 @@ export default function GeneralSettings() {
               </option>
             ))}
           </select>
+        </SettingsRow>
+        <SettingsRow label="Logo style" htmlFor="logo-style-select" help="Changes the UniShare logo only. Saved on this device.">
+          <div className="space-y-3">
+            <select
+              id="logo-style-select"
+              className="field"
+              value={logoStyle}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (!isLogoStyle(next)) return;
+                setLogoStyle(next);
+                // Not part of the account's settings, signed in or not.
+                announceSaved("device");
+              }}
+            >
+              {LOGO_STYLES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            {/* On a phone the top bar has only the cap, so the choice is shown here. */}
+            <Logo animate={false} />
+          </div>
         </SettingsRow>
         <div className="p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Preview</p>

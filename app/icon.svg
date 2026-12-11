@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The UniShare cap (components/logo/cap.tsx) with thicker strokes, so it stays clear at 16 px. -->
+  <rect width="64" height="64" rx="14" fill="#000000"/>
+  <g transform="translate(32 32) scale(0.265) translate(-200.5 -101)" fill="none" stroke="#F5F5F7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M200 40 L292 74 L200 108 L108 74 Z" fill="#F5F5F7" stroke-width="10"/>
+    <path d="M150 106 V126 Q200 152 250 126 V106" stroke-width="20"/>
+    <path d="M284 88 V122" stroke-width="11"/>
+    <circle cx="284" cy="129" r="9" fill="#F5F5F7" stroke="none"/>
+    <path d="M284 135 L275 158 M284 135 V162 M284 135 L293 158" stroke-width="9"/>
+  </g>
+</svg>

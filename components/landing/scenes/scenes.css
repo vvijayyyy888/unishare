@@ -37,9 +37,8 @@
   gap: 0.35em;
 }
 .sc-logo {
-  font-weight: 700;
-  font-size: 1.05em;
-  letter-spacing: -0.02em;
+  /* Small enough for the logo to fit the mock sidebar. */
+  font-size: 0.85em;
   padding: 0 0.25em 0.75em;
 }
 /* The real sidebar's six items (nav.tsx), all in weight 500 as in the app, on one line each. */

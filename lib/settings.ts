@@ -4,8 +4,9 @@
 //
 // Text size and font are remembered per device in localStorage and put on <html> before the first
 // paint as data-text-size / data-font. globals.css applies them inside the app only ([data-app]),
-// so the landing and legal pages keep their own design. Signed-in users also have them saved to
-// their account (user_settings, through /api/settings).
+// so the landing and legal pages keep their own design; the logo alone takes the font everywhere.
+// Signed-in users also have them saved to their account (user_settings, through /api/settings).
+// The logo style is kept the same way on the device (data-logo-style), but not in the account.
 
 import { isTheme, type Theme } from "./theme";
 
@@ -38,11 +39,28 @@ export const FONTS = [
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "default";
 
+/**
+ * The logo's font (Settings → General): "match" is the font above; the others are display fonts used by
+ * the logo only, fetched only when chosen. Kept on the device: the account's settings (user_settings)
+ * take only theme, text size and font.
+ */
+export const LOGO_STYLES = [
+  { id: "match", label: "Match my font" },
+  { id: "unbounded", label: "Unbounded" },
+  { id: "syne", label: "Syne" },
+  { id: "bagel", label: "Bagel Fat One" },
+  { id: "climate", label: "Climate Crisis" },
+] as const;
+export type LogoStyle = (typeof LOGO_STYLES)[number]["id"];
+export const DEFAULT_LOGO_STYLE: LogoStyle = "match";
+
 export const TEXT_SIZE_KEY = "unishare:text-size";
 export const FONT_KEY = "unishare:font";
+export const LOGO_STYLE_KEY = "unishare:logo-style";
 
 export const isTextSize = (value: unknown): value is TextSize => TEXT_SIZES.some((s) => s.id === value);
 export const isFont = (value: unknown): value is FontId => FONTS.some((f) => f.id === value);
+export const isLogoStyle = (value: unknown): value is LogoStyle => LOGO_STYLES.some((l) => l.id === value);
 
 export const textSizeIndex = (size: TextSize) => TEXT_SIZES.findIndex((s) => s.id === size);
 export const textSizeLabel = (size: TextSize) => TEXT_SIZES[textSizeIndex(size)].label;
@@ -98,14 +116,17 @@ export function textSizeStep(index: number, key: string): number | null {
 
 const NOT_DEFAULT_SIZES = TEXT_SIZES.map((s) => s.id).filter((id) => id !== DEFAULT_TEXT_SIZE);
 const NOT_DEFAULT_FONTS = FONTS.map((f) => f.id).filter((id) => id !== DEFAULT_FONT);
+const NOT_DEFAULT_LOGO_STYLES = LOGO_STYLES.map((l) => l.id).filter((id) => id !== DEFAULT_LOGO_STYLE);
 
 /**
- * Runs in <head> before the first paint: puts the saved text size and font on <html>. Only known,
- * non-default values are applied, so a broken or old value just leaves the defaults; blocked
+ * Runs in <head> before the first paint: puts the saved text size, font and logo style on <html>. Only
+ * known, non-default values are applied, so a broken or old value just leaves the defaults; blocked
  * storage leaves them too.
  */
-export const appearanceScript = `(function(){try{var r=document.documentElement,s=null,f=null;try{s=localStorage.getItem(${JSON.stringify(
+export const appearanceScript = `(function(){try{var r=document.documentElement,s=null,f=null,l=null;try{s=localStorage.getItem(${JSON.stringify(
   TEXT_SIZE_KEY,
-)});f=localStorage.getItem(${JSON.stringify(FONT_KEY)})}catch(e){}if(${JSON.stringify(
+)});f=localStorage.getItem(${JSON.stringify(FONT_KEY)});l=localStorage.getItem(${JSON.stringify(LOGO_STYLE_KEY)})}catch(e){}if(${JSON.stringify(
   NOT_DEFAULT_SIZES,
-)}.indexOf(s)>=0)r.setAttribute("data-text-size",s);if(${JSON.stringify(NOT_DEFAULT_FONTS)}.indexOf(f)>=0)r.setAttribute("data-font",f)}catch(e){}})()`;
+)}.indexOf(s)>=0)r.setAttribute("data-text-size",s);if(${JSON.stringify(NOT_DEFAULT_FONTS)}.indexOf(f)>=0)r.setAttribute("data-font",f);if(${JSON.stringify(
+  NOT_DEFAULT_LOGO_STYLES,
+)}.indexOf(l)>=0)r.setAttribute("data-logo-style",l)}catch(e){}})()`;

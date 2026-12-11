@@ -1,3 +1,4 @@
+import Logo from "@/components/Logo";
 import { landing } from "@/lib/landing";
 import AppFrame from "../AppFrame";
 import { NAV, type NavLabel } from "./nav";
@@ -50,7 +51,9 @@ export default function SceneChrome({
     <AppFrame address={address}>
       <div className="sc-canvas">
         <aside className="sc-side" aria-hidden="true">
-          <span className="sc-logo">UniShare</span>
+          <span className="sc-logo">
+            <Logo size="inherit" animate={false} />
+          </span>
           {NAV.map((item) => (
             <span key={item.label} className="sc-nav" {...(item.label === active ? { "data-active": "" } : {})}>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
