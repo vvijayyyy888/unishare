@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { z } from "zod";
+import { recordActivity } from "../record-activity";
 import { RETRIEVAL_MIN_CHARS } from "../tutor-limits";
 import { AiError } from "./errors";
 import { indexMaterial } from "./material-index";
@@ -36,6 +37,8 @@ export interface TutorDeps {
   retrieve: typeof retrieveExcerpts;
   /** Carry on processing a material that was left part of the way, once the response is sent. */
   resumeIndexing: (materialId: string) => void;
+  /** Counts an answered question on the activity heatmap (lib/record-activity.ts). */
+  record?: typeof recordActivity;
 }
 
 const APP: TutorDeps = {
@@ -46,6 +49,7 @@ const APP: TutorDeps = {
   indexStatus,
   retrieve: retrieveExcerpts,
   resumeIndexing: (materialId) => after(() => indexMaterial(materialId)),
+  record: recordActivity,
 };
 
 export interface TutorPlan {
@@ -139,6 +143,7 @@ export async function tutorResponse(request: Request, ctx: AiRequestContext<Tuto
           saved = false;
         }
         send({ type: "done", suggestions: result.suggestions, saved, ...cited });
+        deps.record?.(ctx.userId, "tutor");
       } catch (err) {
         send(errorEvent(err, "tutor"));
       }

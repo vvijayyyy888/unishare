@@ -1,0 +1,136 @@
+/* The activity heatmap on Home (ActivityCard.tsx), its classes all "heat": the theme's neutral for a day with nothing,
+   purple steps for the rest. Half a year under 1024 px (Tailwind's lg), a whole one from there. */
+.heat {
+  --heat-0: var(--subtle);
+  --heat-1: #c4b5fd;
+  --heat-2: #a78bfa;
+  --heat-3: #7c3aed;
+  --heat-4: #5b21b6;
+  container-type: inline-size;
+}
+
+.dark .heat {
+  --heat-1: #4c1d95;
+  --heat-2: #6d28d9;
+  --heat-3: #7c3aed;
+  --heat-4: #a78bfa;
+}
+
+/* A column of weekday names, then one per week; rows are the month names, then Sunday to Saturday. */
+.heat-grid {
+  --weeks: 26;
+  --first: 26; /* the older half year, not shown here */
+  display: grid;
+  grid-template-columns: auto repeat(var(--weeks), minmax(0, 1.125rem));
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.625rem;
+  color: var(--muted);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.heat-month,
+.heat-cell {
+  grid-column: calc(var(--col) + 2 - var(--first));
+}
+
+.heat-month {
+  grid-row: 1;
+  line-height: 1.2;
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+/* A name over the last columns grows leftwards, so it stays inside the card. */
+.heat-month-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.heat-weekday {
+  grid-column: 1;
+  align-self: center;
+  line-height: 0;
+  padding-right: 0.25rem;
+}
+
+.heat-cell,
+.heat-key {
+  aspect-ratio: 1;
+  border-radius: 25%;
+  background: var(--heat-0);
+}
+.heat-cell[data-level="1"],
+.heat-key[data-level="1"] {
+  background: var(--heat-1);
+}
+.heat-cell[data-level="2"],
+.heat-key[data-level="2"] {
+  background: var(--heat-2);
+}
+.heat-cell[data-level="3"],
+.heat-key[data-level="3"] {
+  background: var(--heat-3);
+}
+.heat-cell[data-level="4"],
+.heat-key[data-level="4"] {
+  background: var(--heat-4);
+}
+.heat-cell[data-today] {
+  outline: 1.5px solid var(--foreground);
+}
+.heat-cell[data-active] {
+  outline: 2px solid var(--foreground);
+}
+
+.heat-key {
+  display: inline-block;
+  width: 0.625rem;
+}
+
+/* The two sets of month names: one for each width. */
+.heat-older,
+.heat-wide {
+  display: none;
+}
+
+.heat-tip {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+@media (min-width: 64rem) {
+  .heat-grid {
+    --weeks: 52;
+    --first: 0;
+    gap: 1.5px;
+  }
+  .heat-older,
+  .heat-wide {
+    display: block;
+  }
+  .heat-wide.heat-month-end {
+    display: flex;
+  }
+  .heat-narrow {
+    display: none;
+  }
+}
+
+/* The narrowest right column (about 1024–1180 px): thinner gaps and every other month's name. */
+@media (min-width: 64rem) {
+  @container (max-width: 23rem) {
+    .heat-grid {
+      gap: 1px;
+    }
+    .heat-wide.heat-month-alt {
+      visibility: hidden;
+    }
+  }
+}

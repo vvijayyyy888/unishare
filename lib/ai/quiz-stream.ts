@@ -1,4 +1,5 @@
 import "server-only";
+import { recordActivity } from "../record-activity";
 import type { QuizType } from "../study-options";
 import { quizSchema } from "./schemas";
 import { aiJson, claimCounted, claimInFlight, inFlightKey, optionsKey, readCache, writeCache, type AiAction, type AiRequestContext } from "./server";
@@ -19,9 +20,11 @@ export interface QuizDeps {
   writeCache: typeof writeCache;
   claimCounted: typeof claimCounted;
   quiz: typeof quiz;
+  /** Counts a finished quiz on the activity heatmap (lib/record-activity.ts). */
+  record?: typeof recordActivity;
 }
 
-const APP: QuizDeps = { readCache, writeCache, claimCounted, quiz };
+const APP: QuizDeps = { readCache, writeCache, claimCounted, quiz, record: recordActivity };
 
 /**
  * The quiz route after its login and access checks (app/api/ai/quiz):
@@ -44,7 +47,10 @@ export async function quizResponse(request: Request, ctx: AiRequestContext<QuizB
   if (followUp && action === "lookup") return aiJson({ questions: null, cached: false });
   if (!followUp && action !== "regenerate") {
     const saved = await deps.readCache(ctx.supabase, cacheKey, quizSchema);
-    if (saved) return aiJson({ questions: saved.questions, estimatedTopics: saved.estimatedTopics ?? undefined, cached: true });
+    if (saved) {
+      if (action === "generate") deps.record?.(ctx.userId, "generate");
+      return aiJson({ questions: saved.questions, estimatedTopics: saved.estimatedTopics ?? undefined, cached: true });
+    }
     if (action === "lookup") return aiJson({ questions: null, cached: false });
   }
 
@@ -65,6 +71,7 @@ export async function quizResponse(request: Request, ctx: AiRequestContext<QuizB
         );
         if (!followUp) await deps.writeCache(cacheKey, result, ctx.tool.provider);
         send({ type: "done", questions: result.questions, estimatedTopics: result.estimatedTopics ?? undefined, cached: false });
+        deps.record?.(ctx.userId, "generate");
       } catch (err) {
         send(errorEvent(err, "quiz"));
       }

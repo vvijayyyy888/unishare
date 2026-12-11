@@ -15,7 +15,9 @@ export async function GET() {
     console.error("[settings] couldn't read:", error.code);
     return json({ error: "Your settings couldn't be loaded." }, 500);
   }
-  return json({ settings: data ? cleanAppearance(data.settings) : null });
+  const saved = data ? cleanAppearance(data.settings) : null;
+  // A row kept only for the timezone holds no appearance: nothing is saved yet.
+  return json({ settings: saved && Object.keys(saved).length ? saved : null });
 }
 
 /** Saves the signed-in user's appearance. Only theme, text size and font, with allowed values; anything else is refused. */
