@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { activityStats, addDays, describeDay, formatDay, levelOf, monthLabels, SMALL_WEEKS, WEEKS, weekLayout, type ActivityDay } from "@/lib/activity";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { activityStats, addDays, describeDay, formatDay, gridLabel, levelOf, monthLabels, SMALL_WEEKS, WEEKS, weekLayout, type ActivityDay } from "@/lib/activity";
 import "./activity.css";
 
 /** The first column shown under 1024 px. */
@@ -16,6 +16,15 @@ type Tip = { day: string; x: number; y: number; across: number; spoken: boolean 
 const cell = (column: number, row: number) => ({ "--col": column, gridRow: row + 2 }) as CSSProperties;
 const dayAt = (target: EventTarget) => (target as HTMLElement).dataset.day;
 
+/** Tailwind's lg: from here up the whole year shows, below it half (activity.css). */
+const WIDE = "(min-width: 64rem)";
+function watchWidth(changed: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+const isWide = () => window.matchMedia(WIDE).matches;
+
 /**
  * The signed-in user's own study activity: a square for each day (weeks across, Sunday to
  * Saturday down) with active days and streaks. Everything comes from the server with the page.
@@ -27,6 +36,8 @@ export default function ActivityCard({ days, today }: { days: ActivityDay[]; tod
   const listed = days.filter((d) => d.total > 0 && d.day >= columns[0][0]! && d.day <= today);
   const [tip, setTip] = useState<Tip | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // Which grid is on screen, for its label (the server writes it for the whole year).
+  const wide = useSyncExternalStore(watchWidth, isWide, () => true);
 
   // A tap or click anywhere else closes the tooltip.
   const open = tip !== null;
@@ -48,7 +59,7 @@ export default function ActivityCard({ days, today }: { days: ActivityDay[]; tod
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === "Escape") return setTip(null);
-    const first = columns[window.matchMedia("(min-width: 64rem)").matches ? 0 : FIRST_SMALL][0]!;
+    const first = columns[wide ? 0 : FIRST_SMALL][0]!;
     const step = STEPS[event.key];
     let next = event.key === "Home" ? first : event.key === "End" ? today : step ? addDays(tip?.day ?? today, step) : null;
     if (!next) return;
@@ -91,7 +102,7 @@ export default function ActivityCard({ days, today }: { days: ActivityDay[]; tod
           <div
             role="img"
             tabIndex={0}
-            aria-label={`${stats.inGrid} active ${stats.inGrid === 1 ? "day" : "days"} in the last year, current streak ${stats.current} ${stats.current === 1 ? "day" : "days"}`}
+            aria-label={gridLabel(days, today, wide ? WEEKS : SMALL_WEEKS, stats.current)}
             className="heat-grid rounded-md"
             onPointerMove={(e) => {
               const day = e.pointerType === "mouse" ? dayAt(e.target) : undefined;
@@ -157,7 +168,7 @@ export default function ActivityCard({ days, today }: { days: ActivityDay[]; tod
       {/* The same numbers for screen readers. The wrapper hides it: a table won't shrink to a pixel itself. */}
       <div className="sr-only">
         <table>
-          <caption>{listed.length ? "Activity by day. Days that aren't listed had none." : "No activity in the last year."}</caption>
+          <caption>{listed.length ? `Activity by day over the last ${WEEKS} weeks. Days that aren't listed had none.` : `No activity in the last ${WEEKS} weeks.`}</caption>
           {listed.length > 0 && (
             <>
               <thead>

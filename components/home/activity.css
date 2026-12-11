@@ -1,19 +1,23 @@
 /* The activity heatmap on Home (ActivityCard.tsx), its classes all "heat": the theme's neutral for a day with nothing,
-   purple steps for the rest. Half a year under 1024 px (Tailwind's lg), a whole one from there. */
+   purple steps for the rest, each at least 3:1 against the card. Half a year under 1024 px (Tailwind's lg),
+   a whole one from there. */
 .heat {
   --heat-0: var(--subtle);
-  --heat-1: #c4b5fd;
-  --heat-2: #a78bfa;
-  --heat-3: #7c3aed;
-  --heat-4: #5b21b6;
+  --heat-0-edge: transparent;
+  --heat-1: #9d74f7;
+  --heat-2: #7c3aed;
+  --heat-3: #5b21b6;
+  --heat-4: #2e1065;
   container-type: inline-size;
 }
 
 .dark .heat {
-  --heat-1: #4c1d95;
-  --heat-2: #6d28d9;
-  --heat-3: #7c3aed;
-  --heat-4: #a78bfa;
+  --heat-0: #14101f;
+  --heat-0-edge: rgb(255 255 255 / 0.1);
+  --heat-1: #7c3aed;
+  --heat-2: #8b5cf6;
+  --heat-3: #a78bfa;
+  --heat-4: #ddd6fe;
 }
 
 /* A column of weekday names, then one per week; rows are the month names, then Sunday to Saturday. */
@@ -59,6 +63,10 @@
   border-radius: 25%;
   background: var(--heat-0);
 }
+.heat-cell[data-level="0"],
+.heat-key[data-level="0"] {
+  box-shadow: inset 0 0 0 1px var(--heat-0-edge);
+}
 .heat-cell[data-level="1"],
 .heat-key[data-level="1"] {
   background: var(--heat-1);
@@ -75,8 +83,10 @@
 .heat-key[data-level="4"] {
   background: var(--heat-4);
 }
+/* A gap inside today's ring, so it still reads on the strongest level. */
 .heat-cell[data-today] {
   outline: 1.5px solid var(--foreground);
+  outline-offset: 1px;
 }
 .heat-cell[data-active] {
   outline: 2px solid var(--foreground);

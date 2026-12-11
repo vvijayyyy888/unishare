@@ -142,7 +142,7 @@ export const COPYRIGHT: PolicyPage = {
 
 export const PRIVACY: PolicyPage = {
   title: "Privacy policy",
-  updated: "2026-11-19",
+  updated: "2026-12-11",
   related: [
     { href: "/terms", label: "terms of service" },
     { href: "/rules", label: "community rules" },
@@ -167,6 +167,7 @@ export const PRIVACY: PolicyPage = {
         "- What you upload: the files, the text read from them (including text read from images and scanned PDFs), and the details you add: title, description, course, professor, year, term, language and visibility.",
         "- What you make in the app: your Library folders and saved materials, and the mind maps you save.",
         "- Your settings: the theme, text size and font you choose in Settings, saved with your account when you are signed in.",
+        "- Study activity: daily activity counts per kind (view, generate, tutor, upload, save), when each day's counts last changed, and your timezone, for the activity heatmap on Home. No material titles or content are stored in this activity data, and the heatmap is visible only to you.",
         "- Feedback you send from Settings: your message, its topic, and whether you want a reply (if so, we answer at your account's email address).",
         "- Usage records: which AI tool you used and when (for the daily limit), and when you used server conversions and file previews (for their daily limits).",
         "- Reports and appeals: the reason and details you give. A copyright notice also includes the rights holder's name, contact email and the original work. For reports we store a salted hash of the sender's IP address, never the address itself, to limit abuse.",
@@ -208,7 +209,8 @@ export const PRIVACY: PolicyPage = {
       id: "storage",
       heading: "Cookies and storage on your device",
       body: [
-        "We use cookies only to keep you signed in. The app also remembers a few settings in your browser's storage: the theme, whether the sidebar is open, and how the material view is laid out. These stay on your device.",
+        "We use a cookie to keep you signed in, and a small functional cookie on your device that remembers which materials you already opened today, so views are not counted twice in your activity heatmap. It stores only hashed (scrambled) material ids, with the date and your timezone, so it never carries your material ids in readable form, and it expires 2 days after the last view it recorded.",
+        "The app also remembers a few things in your browser's storage: the theme, whether the sidebar is open, how the material view is laid out, and a timezone it couldn't save (so it doesn't keep trying). These stay on your device.",
         "The theme, text size and font you choose in Settings are kept in your browser's storage too. When you are signed in, they are also saved with your account, so they follow you to your other devices.",
       ],
     },
@@ -218,6 +220,7 @@ export const PRIVACY: PolicyPage = {
       body: [
         "- Records of AI tool use are deleted after 7 days.",
         "- Materials stay until you delete them or they're removed for breaking the rules. Deleting a material deletes its files and saved results.",
+        "- Activity counts are kept until you delete your account, and are deleted with it.",
         "TODO: decide how long accounts, conversion and preview records, reports and moderation records are kept, and how long backups last.",
       ],
     },
@@ -226,7 +229,7 @@ export const PRIVACY: PolicyPage = {
       heading: "Your choices and rights",
       body: [
         "- You can edit your profile, change a material's visibility, or delete your materials at any time.",
-        "- You can delete your account yourself in Settings → Account. That deletes your materials and their files, your Library, your settings and feedback, and your profile. Reports you filed and moderation records are kept without your name.",
+        "- You can delete your account yourself in Settings → Account. That deletes your materials and their files, your Library, your settings and feedback, your activity history, and your profile. Reports you filed and moderation records are kept without your name.",
         "- To get a copy of your data or correct it, contact us.",
         "TODO: list the rights your privacy law gives, how requests are answered, and how quickly.",
       ],

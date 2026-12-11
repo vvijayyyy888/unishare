@@ -116,16 +116,35 @@ export function activityStats(days: ActivityDay[], today: string) {
   };
 }
 
+/** What a screen reader hears for the grid: the weeks it shows, and the active days in those. */
+export function gridLabel(days: ActivityDay[], today: string, weeks: number, currentStreak: number): string {
+  const from = weekLayout(today, weeks)[0][0]!;
+  const active = days.filter((d) => d.total > 0 && d.day >= from && d.day <= today).length;
+  const unit = (n: number) => (n === 1 ? "day" : "days");
+  return `${active} active ${unit(active)} in the last ${weeks} weeks, current streak ${currentStreak} ${unit(currentStreak)}`;
+}
+
 /** Enough for a day of reading; the cookie stays under its size limit. */
 const VIEWS_REMEMBERED = 200;
 
-/**
- * "Once per material per day" is remembered in a cookie, as the database keeps no material ids.
- * The value is "day:hash.hash". Returns the new value, or null if this one was already counted.
- */
-export function noteView(cookie: string | undefined, day: string, hash: string): string | null {
-  const [seenDay, list = ""] = (cookie ?? "").split(":");
-  const seen = seenDay === day ? list.split(".").filter(Boolean) : [];
+// "Once per material per day" is remembered in a cookie, as the database keeps no material ids.
+// The value is "day:zone:hash.hash". The zone the day was worked out in is kept with it, so a
+// repeat view is told from a new day without asking the database for the timezone.
+function readViews(cookie: string | undefined) {
+  const [day = "", zone = "", list = ""] = (cookie ?? "").split(":");
+  return { day, zone, seen: list.split(".").filter(Boolean) };
+}
+
+/** Whether this browser has counted this one already, on what is still the same day. */
+export function viewCounted(cookie: string | undefined, hash: string, at: Date): boolean {
+  const { day, zone, seen } = readViews(cookie);
+  return seen.includes(hash) && day === dayInTimeZone(at, zone);
+}
+
+/** The cookie's new value after counting one, or null if it was already counted that day. */
+export function noteView(cookie: string | undefined, day: string, zone: string, hash: string): string | null {
+  const kept = readViews(cookie);
+  const seen = kept.day === day ? kept.seen : [];
   if (seen.includes(hash)) return null;
-  return `${day}:${[...seen, hash].slice(-VIEWS_REMEMBERED).join(".")}`;
+  return `${day}:${zone}:${[...seen, hash].slice(-VIEWS_REMEMBERED).join(".")}`;
 }

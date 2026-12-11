@@ -2,7 +2,7 @@
 // grid, the once-a-day view cookie, and what the backfill would add.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activityStats, addDays, dayInTimeZone, describeDay, isTimeZone, levelOf, monthLabels, noteView, weekLayout, type ActivityDay } from "@/lib/activity";
+import { activityStats, addDays, dayInTimeZone, describeDay, gridLabel, isTimeZone, levelOf, monthLabels, noteView, viewCounted, weekLayout, type ActivityDay } from "@/lib/activity";
 import { planActivityBackfill, type PastEvent } from "@/lib/activity-backfill";
 
 const on = (...days: string[]): ActivityDay[] => days.map((day) => ({ day, total: 1 }));
@@ -100,18 +100,38 @@ test("month names sit above the first week of each month, without two on top of 
   assert.deepEqual(monthLabels(weekLayout("2026-12-20"))[0], { column: 1, label: "Jan" });
 });
 
+test("the screen reader's label names the weeks the grid shows and counts the active days in those", () => {
+  // From Friday 2026-12-11, 52 weeks start on 2025-12-14 and 26 on 2026-06-14.
+  const days = on("2026-12-11", "2026-12-10", "2026-06-14", "2026-06-13", "2025-12-14", "2025-12-13");
+  assert.equal(gridLabel(days, "2026-12-11", 52, 2), "5 active days in the last 52 weeks, current streak 2 days");
+  assert.equal(gridLabel(days, "2026-12-11", 26, 2), "3 active days in the last 26 weeks, current streak 2 days");
+  assert.equal(gridLabel(on("2026-12-11"), "2026-12-11", 26, 1), "1 active day in the last 26 weeks, current streak 1 day");
+  assert.equal(gridLabel([], "2026-12-11", 52, 0), "0 active days in the last 52 weeks, current streak 0 days");
+});
+
 test("an opened material counts once a day, however often it is opened", () => {
-  const first = noteView(undefined, "2026-12-11", "aaa");
-  assert.equal(first, "2026-12-11:aaa");
-  assert.equal(noteView(first!, "2026-12-11", "aaa"), null);
-  const second = noteView(first!, "2026-12-11", "bbb");
-  assert.equal(second, "2026-12-11:aaa.bbb");
-  assert.equal(noteView(second!, "2026-12-12", "aaa"), "2026-12-12:aaa", "a new day starts again");
-  assert.equal(noteView("nonsense", "2026-12-11", "aaa"), "2026-12-11:aaa");
+  const first = noteView(undefined, "2026-12-11", "Asia/Seoul", "aaa");
+  assert.equal(first, "2026-12-11:Asia/Seoul:aaa");
+  assert.equal(noteView(first!, "2026-12-11", "Asia/Seoul", "aaa"), null);
+  const second = noteView(first!, "2026-12-11", "Asia/Seoul", "bbb");
+  assert.equal(second, "2026-12-11:Asia/Seoul:aaa.bbb");
+  assert.equal(noteView(second!, "2026-12-12", "Asia/Seoul", "aaa"), "2026-12-12:Asia/Seoul:aaa", "a new day starts again");
+  assert.equal(noteView("nonsense", "2026-12-11", "UTC", "aaa"), "2026-12-11:UTC:aaa");
   let cookie = "";
-  for (let i = 0; i < 300; i++) cookie = noteView(cookie, "2026-12-11", `hash-${String(i).padStart(6, "0")}`) ?? cookie;
-  assert.equal(cookie.split(":")[1].split(".").length, 200);
-  assert.ok(cookie.length < 4000, "it still fits in a cookie");
+  for (let i = 0; i < 300; i++) cookie = noteView(cookie, "2026-12-11", "America/Argentina/Buenos_Aires", `hash-${String(i).padStart(6, "0")}`) ?? cookie;
+  assert.equal(cookie.split(":")[2].split(".").length, 200);
+  assert.ok(encodeURIComponent(cookie).length < 4000, "it still fits in a cookie");
+});
+
+test("the cookie alone says a view was counted, until midnight in the zone it was counted in", () => {
+  const cookie = noteView(undefined, "2026-12-11", "Asia/Seoul", "aaa")!;
+  assert.ok(viewCounted(cookie, "aaa", new Date("2026-12-11T14:59:59Z")), "23:59 in Seoul");
+  assert.ok(!viewCounted(cookie, "aaa", new Date("2026-12-11T15:00:00Z")), "midnight there: a new day");
+  const morning = new Date("2026-12-11T01:00:00Z");
+  assert.ok(!viewCounted(cookie, "bbb", morning), "another material");
+  assert.ok(!viewCounted(undefined, "aaa", morning));
+  assert.ok(!viewCounted("2026-12-11:aaa", "aaa", morning), "the earlier value without a zone isn't trusted");
+  assert.ok(!viewCounted("nonsense", "aaa", morning));
 });
 
 test("backfill: the timestamps' counts per day in each user's timezone, less what is recorded already", () => {
