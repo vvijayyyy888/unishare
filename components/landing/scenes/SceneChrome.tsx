@@ -52,7 +52,7 @@ export default function SceneChrome({
       <div className="sc-canvas">
         <aside className="sc-side" aria-hidden="true">
           <span className="sc-logo">
-            <Logo size="inherit" />
+            <Logo size="inherit" animate={false} />
           </span>
           {NAV.map((item) => (
             <span key={item.label} className="sc-nav" {...(item.label === active ? { "data-active": "" } : {})}>

@@ -68,10 +68,6 @@
   --focus: #6d28d9;
   --paper: #ffffff;
 
-  /* The logo (components/Logo.tsx): the U, and its dot and ring. */
-  --logo-primary: #6d28d9;
-  --logo-accent: #7c3aed;
-
   /* Glass. Light has none: every glass surface is the plain surface it always was (the top bar is
      the page colour, a little see-through, as before). The dark theme sets the real values. */
   --glass: var(--card);
@@ -146,9 +142,6 @@
 
   --accent: #a78bfa;
   --focus: #a78bfa;
-
-  --logo-primary: #7c3aed;
-  --logo-accent: #a78bfa;
 
   /* Glass: neutral white at 5%, a 1px white-10% border, a 1px highlight along the top edge, blur 16px
      with a little more colour, and a soft shadow. No purple in any of it. --glass-float is for
@@ -327,6 +320,71 @@
     background: var(--glass-card);
     border-color: var(--glass-border);
     box-shadow: var(--glass-shadow);
+  }
+}
+
+/* ---- The logo (components/Logo.tsx): the cap and the name, in the colour of the text ----
+   The name takes the font chosen in Settings → General wherever the logo is, the landing and legal
+   pages included (the rest of the text changes only inside the app). A logo style puts a display font
+   on the name instead (components/logo/LogoMotion.tsx). Sizes are in em of the logo's text size. */
+@layer components {
+  .us-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3em;
+    min-height: 1lh;
+    vertical-align: top;
+    color: var(--foreground);
+  }
+  .us-cap {
+    flex: none;
+    height: 1.33em;
+    aspect-ratio: 195 / 133;
+  }
+  /* The box is the height of the name; the cap it melts into draws beyond it, top and bottom. */
+  .us-word {
+    flex: none;
+    width: 4.5em;
+    height: 1.18em;
+    overflow: visible;
+    font-family: var(--font-geist-sans), sans-serif;
+    font-weight: 800;
+  }
+  html[data-font="system"] .us-word {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  html[data-font="inter"] .us-word {
+    font-family: var(--font-inter), sans-serif;
+  }
+  html[data-font="dm-sans"] .us-word {
+    font-family: var(--font-dm-sans), sans-serif;
+  }
+  html[data-font="jakarta"] .us-word {
+    font-family: var(--font-jakarta), sans-serif;
+  }
+  html[data-font="atkinson"] .us-word {
+    font-family: var(--font-atkinson), sans-serif;
+  }
+  html[data-font="lora"] .us-word {
+    font-family: var(--font-lora), serif;
+  }
+  html[data-font="mono"] .us-word {
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+  }
+  .us-hero {
+    display: flex;
+    font-size: clamp(2rem, 9vw, 3.25rem);
+    line-height: 1;
+  }
+  /* The hero is the name alone, except where nothing moves: there the cap stands beside it. */
+  .us-hero > .us-cap {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .us-hero > .us-cap {
+      display: block;
+    }
   }
 }
 
@@ -703,24 +761,6 @@ html[data-font="mono"] [data-app] {
     html[data-font="mono"] .app-topbar:has(.topbar-signup) .topbar-theme {
       display: none;
     }
-  }
-}
-
-/* A narrow phone can't fit the name beside the top bar's buttons. The logo takes only the room they
-   leave, and where the name doesn't fit there it drops to a second line that isn't shown: the mark
-   stays, and the name is still read out. */
-@media (width < 48rem) {
-  .app-topbar-brand {
-    flex: 1 1 0%;
-    min-width: 1.125rem;
-    max-width: max-content;
-  }
-  .app-topbar-brand > .logo {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    height: 1.75rem;
-    overflow: hidden;
   }
 }
 

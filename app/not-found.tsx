@@ -3,8 +3,8 @@ import Logo from "@/components/Logo";
 
 /**
  * Addresses with no page. It sits outside both layouts (no sidebar, no site
- * header), and Next.js sends it with every route, so it stays plain markup with
- * no client components.
+ * header), and Next.js sends it with every route, so it stays plain markup: the
+ * only script is the logo's, which every page has.
  */
 export default function NotFound() {
   return (

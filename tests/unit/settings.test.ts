@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import { characterCount, checkFeedback, FEEDBACK_MAX, FEEDBACK_MIN } from "@/lib/feedback";
-import { appearanceScript, cleanAppearance, FONT_KEY, FONTS, TEXT_SIZE_KEY, TEXT_SIZES, textSizeStep } from "@/lib/settings";
+import { appearanceScript, cleanAppearance, FONT_KEY, FONTS, LOGO_STYLE_KEY, TEXT_SIZE_KEY, TEXT_SIZES, textSizeStep } from "@/lib/settings";
 import { parseSettings } from "@/lib/settings-schema";
 
 /** Runs the inline script against a fake <html> and storage; returns the attributes it set. */
@@ -38,6 +38,17 @@ test("the inline script applies a saved text size and font before the first pain
 test("the inline script leaves the defaults alone (no attribute for Default size or font)", () => {
   assert.deepEqual(runScript({ [TEXT_SIZE_KEY]: "m", [FONT_KEY]: "default" }), {});
   assert.deepEqual(runScript({}), {});
+});
+
+test("the inline script applies a saved logo style, and only a known one", () => {
+  assert.deepEqual(runScript({ [LOGO_STYLE_KEY]: "syne" }), { "data-logo-style": "syne" });
+  assert.deepEqual(runScript({ [LOGO_STYLE_KEY]: "match" }), {});
+  assert.deepEqual(runScript({ [LOGO_STYLE_KEY]: "papyrus" }), {});
+});
+
+test("the logo style stays on the device: the account's settings don't take it", () => {
+  assert.equal(parseSettings({ font: "inter", logoStyle: "syne" }).ok, false);
+  assert.deepEqual(cleanAppearance({ font: "inter", logoStyle: "syne" }), { font: "inter" });
 });
 
 test("the inline script ignores unknown or broken values", () => {

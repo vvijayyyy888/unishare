@@ -94,7 +94,7 @@ const measure = (page) =>
       overflow: document.documentElement.scrollWidth - innerWidth,
       sectionHeight: section.getBoundingClientRect().height,
       stage: !!document.querySelector("[data-hero-stage], .hs-box, .hs-canvas"),
-      pictures: section.querySelectorAll("img, svg, canvas, video, iframe").length,
+      pictures: [...section.querySelectorAll("img, svg, canvas, video, iframe")].filter((el) => !el.closest(".us-logo")).length,
       h1: { ...rect(h1), ...style(h1), align: getComputedStyle(h1).textAlign, wrap: getComputedStyle(h1).textWrap, rows: lines(h1), over: h1.scrollWidth - h1.clientWidth, color: getComputedStyle(h1).color },
       sub: { ...rect(sub), font: num(getComputedStyle(sub).fontSize), align: getComputedStyle(sub).textAlign, rows: lines(sub), color: getComputedStyle(sub).color },
       pageBg: getComputedStyle(document.body).backgroundColor,
