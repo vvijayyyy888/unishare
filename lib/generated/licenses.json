@@ -1,5 +1,5 @@
 {
- "count": 278,
+ "count": 279,
  "packages": [
   {
    "name": "@anthropic-ai/sdk",
@@ -570,6 +570,12 @@
    "version": "1.4.0",
    "license": "ISC",
    "direct": false
+  },
+  {
+   "name": "@vercel/analytics",
+   "version": "2.0.1",
+   "license": "MIT",
+   "direct": true
   },
   {
    "name": "@xmldom/xmldom",
