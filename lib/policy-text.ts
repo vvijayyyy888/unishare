@@ -142,7 +142,7 @@ export const COPYRIGHT: PolicyPage = {
 
 export const PRIVACY: PolicyPage = {
   title: "Privacy policy",
-  updated: "2026-12-11",
+  updated: "2026-12-17",
   related: [
     { href: "/terms", label: "terms of service" },
     { href: "/rules", label: "community rules" },
@@ -154,8 +154,9 @@ export const PRIVACY: PolicyPage = {
       id: "who",
       heading: "Who runs UniShare",
       body: [
-        "UniShare is run by the operator named in the footer of every page.",
-        "TODO: add the operator's legal name, address and a privacy contact, and say which privacy law applies (for example Korea's Personal Information Protection Act).",
+        "UniShare is run by the operator named in the footer of every page. For anything about your privacy, write to the contact address in the footer.",
+        "Korea's Personal Information Protection Act applies to how we handle your information.",
+        "TODO: add the operator's legal name and address.",
       ],
     },
     {
@@ -168,6 +169,8 @@ export const PRIVACY: PolicyPage = {
         "- What you make in the app: your Library folders and saved materials, and the mind maps you save.",
         "- Your settings: the theme, text size and font you choose in Settings, saved with your account when you are signed in.",
         "- Study activity: daily activity counts per kind (view, generate, tutor, upload, save), when each day's counts last changed, and your timezone, for the activity heatmap on Home. No material titles or content are stored in this activity data, and the heatmap is visible only to you.",
+        "- Your conversations with the AI Tutor.",
+        "- Search data made from uploads: the text of long materials cut into pieces, and lists of numbers (\"embeddings\") made from those pieces and from public materials' details.",
         "- Feedback you send from Settings: your message, its topic, and whether you want a reply (if so, we answer at your account's email address).",
         "- Usage records: which AI tool you used and when (for the daily limit), and when you used server conversions and file previews (for their daily limits).",
         "- Reports and appeals: the reason and details you give. A copyright notice also includes the rights holder's name, contact email and the original work. For reports we store a salted hash of the sender's IP address, never the address itself, to limit abuse.",
@@ -188,10 +191,18 @@ export const PRIVACY: PolicyPage = {
       id: "ai",
       heading: "AI features",
       body: [
-        "When you use a study tool (summary, quiz, mind map, core concepts, tutor, or reading text from an image), the material's text or the image, and your question, are sent to an AI provider, which sends back the result.",
+        "Some parts of UniShare use Google's Gemini AI service. To do their work, they send data to Google:",
+        "- Study tools (summary, quiz, mind map, core concepts): the material's title and text, and for some scanned PDFs the file itself. A new round of quiz questions also sends the topics and questions you have already had, so they are not repeated.",
+        "- AI Tutor: your question, the last messages of your chat with it (up to 10), and the material's title and text. For a long material, only the parts that match your question are sent with it.",
+        "- Reading text from images and scanned PDFs: the file itself and its name.",
+        "- Preparing long materials for the Tutor: when you upload a material with a lot of text (about 6,000 characters or more), its text is sent to Google so that the Tutor can search it. This happens even if the material is private, and even if you never use the Tutor.",
+        "- Search by meaning, your uploads: when you upload or edit a public material, or make a material public, its title, course, university, professor, type, language, description and the start of its text (or its saved summary) are sent so that others can find it. Private materials are not sent for this.",
+        "- Search by meaning, your searches: when you are signed in and submit a search in Browse or Books (press Enter, or choose \"Search for…\"), the words you searched are sent to Google. Suggestions while you type, and searches while signed out, do not send them to Google.",
+        "We do not add your name or email address to what is sent. Text inside files is sent as it is, including any names or other personal details in it.",
+        "We currently use the free tier of the Gemini API. On this free tier, Google may use what is sent, and the answers, to improve its products and machine learning, and people at Google may read them. Google keeps this data under its own terms: https://ai.google.dev/gemini-api/terms",
+        "Do not upload or type anything you would not want to share with Google, including personal or confidential information.",
         "Saved results are kept with the material, so other signed-in people who can open the material see them without waiting.",
         "AI results can contain mistakes. Check them against the original material.",
-        "TODO: the app currently uses Google Gemini. While it uses the free tier of the Gemini API, Google may use what is sent to improve its products. Move to a paid plan before inviting users, or say so here. If you enable another provider (Groq or Anthropic), list it here too.",
       ],
     },
     {
@@ -199,10 +210,12 @@ export const PRIVACY: PolicyPage = {
       heading: "Services that process data for us",
       body: [
         "- Supabase: database, sign-in and file storage.",
-        "- Google (Gemini): the AI study tools and reading text from images.",
+        "- Vercel: hosting. It runs the website and the app, so your requests, including your IP address, pass through it.",
+        "- Google (Gemini API): the AI study tools and Tutor, reading text from images and scans, and search by meaning.",
         "- CloudConvert: converting files on the server and making PDF previews of PowerPoint and Word files. The file is sent to CloudConvert for the conversion.",
         "- Google sign-in, if you choose to use it.",
-        "TODO: add the hosting provider, and where each service stores data.",
+        "Some of these companies process data outside Korea.",
+        "TODO: say which countries Supabase, Vercel, Google and CloudConvert store data in.",
       ],
     },
     {
@@ -221,7 +234,10 @@ export const PRIVACY: PolicyPage = {
         "- Records of AI tool use are deleted after 7 days.",
         "- Materials stay until you delete them or they're removed for breaking the rules. Deleting a material deletes its files and saved results.",
         "- Activity counts are kept until you delete your account, and are deleted with it.",
-        "TODO: decide how long accounts, conversion and preview records, reports and moderation records are kept, and how long backups last.",
+        "- Search data and Tutor conversations are deleted when the material is deleted, or when your account is deleted. We do not save your searches to your account.",
+        "- Your account, and the records of your conversions and file previews, are kept until you delete your account.",
+        "- Reports and moderation records are not deleted automatically. When you delete your account, they are kept without your name.",
+        "- Copies in our database provider's backups are removed on its schedule.",
       ],
     },
     {
@@ -229,15 +245,15 @@ export const PRIVACY: PolicyPage = {
       heading: "Your choices and rights",
       body: [
         "- You can edit your profile, change a material's visibility, or delete your materials at any time.",
-        "- You can delete your account yourself in Settings → Account. That deletes your materials and their files, your Library, your settings and feedback, your activity history, and your profile. Reports you filed and moderation records are kept without your name.",
+        "- You can delete your account yourself in Settings → Account. That deletes your materials and their files, your Library, your settings and feedback, your activity history, your Tutor conversations, and your profile. Reports you filed and moderation records are kept without your name.",
         "- To get a copy of your data or correct it, contact us.",
-        "TODO: list the rights your privacy law gives, how requests are answered, and how quickly.",
+        "Under Korea's Personal Information Protection Act you can ask to see, correct or delete your personal information, ask us to stop processing it, and withdraw your consent. Write to the contact address in the footer. We answer within 10 days.",
       ],
     },
     {
       id: "age",
       heading: "Age",
-      body: ["TODO: set a minimum age for accounts, depending on the law that applies, and say what happens if a younger person signs up."],
+      body: ["You must be at least 18 to make an account. UniShare is not meant for anyone younger. If we learn that an account belongs to someone under 18, we close it and delete its data."],
     },
     {
       id: "changes",
@@ -252,7 +268,7 @@ export const PRIVACY: PolicyPage = {
 
 export const TERMS: PolicyPage = {
   title: "Terms of service",
-  updated: "2026-12-01",
+  updated: "2026-12-17",
   related: [
     { href: "/privacy", label: "privacy policy" },
     { href: "/rules", label: "community rules" },
@@ -265,7 +281,7 @@ export const TERMS: PolicyPage = {
       heading: "Using UniShare",
       body: [
         "You can browse public materials without an account. To upload, save materials or use the study tools you need an account, and you're responsible for what happens under it.",
-        "TODO: set the minimum age and any other eligibility rules.",
+        "You must be at least 18 to make an account and use the study tools.",
       ],
     },
     {
@@ -275,7 +291,7 @@ export const TERMS: PolicyPage = {
         "You keep the rights you have in what you upload.",
         "By uploading, you allow UniShare to store your material, read its text, process it with the AI tools, make previews, and show it to others: to everyone if it's public, only to you if it's private. This permission ends when you delete the material, except for copies kept in backups for a limited time.",
         "You must have the right to share everything you upload, and you're responsible for it. See the community rules.",
-        "TODO: have a lawyer word this licence, including what happens to AI results made from a material that is later deleted.",
+        "AI results saved with a material are deleted when the material is deleted.",
       ],
     },
     {
@@ -314,7 +330,8 @@ export const TERMS: PolicyPage = {
       heading: "Changes to the service",
       body: [
         "UniShare is provided as it is. Features, limits and these terms can change; important changes are announced in the app.",
-        "TODO: add the disclaimers and limits of liability that apply under your law, and the notice period for changes to these terms.",
+        "To the extent the law allows, we do not promise that UniShare will always be available or free of errors, or that materials and AI results are correct, and we are not liable for loss that comes from relying on them. Nothing here limits liability that the law does not let us limit, such as for harm we cause on purpose or through gross negligence.",
+        "We announce changes to these terms in the app at least 7 days before they take effect, or 30 days before for a change that is against your interest.",
       ],
     },
     {
@@ -325,7 +342,7 @@ export const TERMS: PolicyPage = {
     {
       id: "law",
       heading: "Law and disputes",
-      body: ["TODO: name the governing law and the courts or process for disputes."],
+      body: ["The laws of the Republic of Korea govern these terms. Disputes go to the court that has jurisdiction under Korea's Civil Procedure Act."],
     },
   ],
 };
